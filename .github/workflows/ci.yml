@@ -1,0 +1,127 @@
+name: CI
+
+# Host-only verification for the Calium fork. Nothing here publishes, uploads
+# build outputs, signs a release or talks to a Calium/Nuvio production service.
+on:
+  push:
+    branches: [main, cmp-rewrite]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".github/ISSUE_TEMPLATE/**"
+  pull_request:
+    branches: [main, cmp-rewrite]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".github/ISSUE_TEMPLATE/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Gradle 9 runs --no-daemon builds in a single-use daemon whose JVM options
+  # come from org.gradle.jvmargs, not GRADLE_OPTS. Passing the property as a
+  # system property through GRADLE_OPTS is Gradle's documented override for
+  # daemon memory (https://docs.gradle.org/9.4.1/userguide/build_environment.html).
+  # The checked-in gradle.properties targets a 64 GB workstation.
+  GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"'
+  # Locale-sensitive assertions in the host suite assume engine-independent en-US.
+  JAVA_TOOL_OPTIONS: "-Duser.language=en -Duser.country=US"
+  ANDROID_PLATFORM_PACKAGE: "platforms;android-37.1"
+  ANDROID_BUILD_TOOLS_PACKAGE: "build-tools;37.0.0"
+  ANDROID_BUILD_TOOLS_VERSION: "37.0.0"
+
+jobs:
+  verify:
+    name: Host tests and fixture build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6.1.0
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager_cmd="$(command -v sdkmanager || true)"
+          if [ -z "${sdkmanager_cmd}" ]; then
+            sdkmanager_cmd="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          # Avoid `yes | sdkmanager`: with the runner's `bash -o pipefail`,
+          # `yes` exits 141 on SIGPIPE and fails the step after a successful run.
+          for _ in $(seq 1 20); do echo y; done \
+            | "${sdkmanager_cmd}" --licenses >/dev/null
+          "${sdkmanager_cmd}" --install "${ANDROID_PLATFORM_PACKAGE}" "${ANDROID_BUILD_TOOLS_PACKAGE}"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6.4.1
+
+      # The wrapper splits GRADLE_OPTS with xargs. Fail before a long build if
+      # the daemon heap override did not survive as one argument.
+      - name: Check daemon JVM override
+        run: |
+          printf '%s\n' "${GRADLE_OPTS}" | xargs -n1 \
+            | grep -Fx -- '-Dorg.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8'
+
+      - name: Run Android host tests
+        run: >
+          ./gradlew --no-daemon --console=plain --stacktrace
+          -Pkotlin.daemon.jvmargs=-Xmx3g
+          :composeApp:testAndroidHostTest
+          -Pnuvio.android.distribution=full
+
+      - name: Summarize host test results
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob
+          import xml.etree.ElementTree as ET
+
+          files = glob.glob("composeApp/build/test-results/testAndroidHostTest/TEST-*.xml")
+          totals = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
+          for path in files:
+              root = ET.parse(path).getroot()
+              for key in totals:
+                  totals[key] += int(root.get(key, 0))
+          print(
+              f"Host tests: {totals['tests']} tests, {totals['failures']} failures, "
+              f"{totals['errors']} errors, {totals['skipped']} skipped, {len(files)} suites"
+          )
+          PY
+
+      # No local.properties, keystore, Supabase, Trakt, Sentry or release secrets
+      # are required: fixture mode compiles the default runtime config and the
+      # debug build is signed with the Android debug key.
+      - name: Build fixture fullDebug APK
+        run: >
+          ./gradlew --no-daemon --console=plain --stacktrace
+          -Pkotlin.daemon.jvmargs=-Xmx3g
+          :androidApp:assembleFullDebug
+          -Pnuvio.android.distribution=full
+          -PCALIUM_BACKEND_ORIGIN=fixture
+
+      - name: Verify APK identity
+        run: |
+          apk="androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk"
+          test -f "${apk}"
+          "${ANDROID_HOME}/build-tools/${ANDROID_BUILD_TOOLS_VERSION}/aapt2" dump badging "${apk}" \
+            | grep -F "package: name='com.calium.nuvio.debug'"
+          {
+            echo "### Fixture APK"
+            echo
+            echo '```'
+            sha256sum "${apk}"
+            du -h "${apk}"
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"

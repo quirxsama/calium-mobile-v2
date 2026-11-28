@@ -24,6 +24,9 @@ This repository contains the sealed source minus build outputs, caches,
 `local.properties`, upstream AltStore feeds, internal handoff notes, unused
 upstream Stremio reference docs, unused design-reference assets, obsolete
 release/store scripts, and dead gitlinks that had no `.gitmodules` mapping.
+Of the 2,327 sealed files, 2,260 are present byte-identically; 8 governance
+files (README, CONTRIBUTING, .gitignore, NOTICE, issue/PR templates) were
+replaced with the Calium versions, and 59 were excluded as listed above.
 `MPVKit` is retained as a Git submodule entry at its original commit
 `da4b7da256a5d67dee74f576762ceb9067fc7a71`; its contents are not vendored.
 

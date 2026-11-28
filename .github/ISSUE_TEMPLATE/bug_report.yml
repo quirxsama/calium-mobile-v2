@@ -1,0 +1,114 @@
+name: Bug report
+description: Report a reproducible bug in a build from this repository.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Calium is an independent fork with no release channel. Reports are accepted only for builds
+        from this repository; upstream Nuvio releases and store builds belong to
+        [Nuvio Mobile](https://github.com/NuvioMedia/NuvioMobile).
+
+        One bug per issue. Do not paste private media links, tokens, account data, or credentials.
+        Calium is verified on emulators only; a physical-device-only report may not be actionable.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-flight checks
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: This build came from this repository, not an upstream Nuvio release.
+          required: true
+        - label: This is one bug, not several unrelated problems.
+          required: true
+        - label: This is not specific to one third-party source or add-on.
+          required: true
+
+  - type: input
+    id: app_version
+    attributes:
+      label: Commit or build
+      description: Commit hash, or the exact build command/flavor used.
+      placeholder: "e.g. main@abc1234, assembleFullDebug fixture build"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Android emulator
+        - iOS simulator
+        - Other (not part of the verified path)
+    validations:
+      required: true
+
+  - type: input
+    id: os_version
+    attributes:
+      label: Emulator / OS version
+      placeholder: "e.g. Android 16 emulator, iOS 26 simulator"
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Navigate to ...
+        3. Tap ...
+        4. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: Include visible error text and whether the app froze, crashed, or ignored input.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: Frequency
+      options:
+        - Always
+        - Often
+        - Sometimes
+        - Once
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Required for crashes or freezes. Android emulator example below.
+      render: shell
+      placeholder: adb logcat -d | tail -n 300
+    validations:
+      required: false
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Additional context
+      description: Screenshots or recordings are welcome. Remove personal data first.
+    validations:
+      required: false

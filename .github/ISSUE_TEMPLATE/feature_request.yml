@@ -1,0 +1,52 @@
+name: Feature request
+description: Propose a change for consideration (not an implementation request).
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Calium is maintained by one developer and does not follow a public roadmap. Feature
+        proposals are informational only: there is no guarantee of review or implementation.
+
+        Do not open a pull request for a feature, redesign, or product-direction change. Only
+        small bug fixes with an existing issue are accepted; see CONTRIBUTING.md.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Playback
+        - Streams / sources
+        - Subtitles
+        - Downloads / offline
+        - Library / progress
+        - Social / rooms
+        - Settings
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What concrete problem would this solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false
