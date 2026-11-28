@@ -1,0 +1,19 @@
+<resources>
+    <string name="calium_notifications_app_name">Calium</string>
+    <string name="calium_notifications_social_channel_name">Sosyal bildirimler</string>
+    <string name="calium_notifications_social_channel_description">Takipler, takip istekleri ve izleme odası davetleri.</string>
+    <string name="calium_notifications_episodes_channel_name">Yeni bölüm bildirimleri</string>
+    <string name="calium_notifications_episodes_channel_description">Calium\'da favorine eklediğin dizilerin yeni bölümleri.</string>
+    <string name="calium_notifications_episode_title">Yeni bölüm: %1$s</string>
+    <string name="calium_notifications_episode_body">Sezon %1$d, bölüm %2$d yayında.</string>
+    <string name="calium_notifications_settings_section">Bildirimler</string>
+    <string name="calium_notifications_settings_alerts_title">Sosyal ve yeni bölüm uyarıları</string>
+    <string name="calium_notifications_settings_alerts_description">Okunmamış sosyal hareketler ve Calium\'da favorine eklediğin dizilerin yeni bölümleri için yerel bildirim göster. Uygulama açıkken yaklaşık 45 saniyede bir kontrol edilir.</string>
+    <string name="calium_notifications_settings_auto_download_title">Yeni bölümleri otomatik indir</string>
+    <string name="calium_notifications_settings_auto_download_description">Her kontrolde varsayılan Calium kalitesiyle bir yeni favori bölümü indir. Açtığında mevcut birikim indirilmez.</string>
+    <string name="calium_notifications_settings_signed_out">Bu hesabın bildirim ayarlarını yönetmek için Calium\'a giriş yap.</string>
+    <string name="calium_notifications_settings_account_pending">Bu hesabın bildirim ayarları bekleniyor.</string>
+    <string name="calium_notifications_settings_permission_retry">Bildirimlere izin ver</string>
+    <string name="calium_notifications_settings_permission_disable">Uyarıları kapat</string>
+    <string name="calium_notifications_settings_permission_denied">Bildirim izni kapalı. Uyarı almak için sistem ayarlarından bildirimlere izin ver.</string>
+</resources>

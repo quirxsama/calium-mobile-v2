@@ -1,0 +1,4 @@
+<resources>
+    <!-- Calium shell identity. Launcher label only; upstream icons stay until Calium assets land. -->
+    <string name="app_name">Calium</string>
+</resources>

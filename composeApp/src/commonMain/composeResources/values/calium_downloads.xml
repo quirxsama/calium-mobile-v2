@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calium_download_action">Download</string>
+    <string name="calium_download_options_title">Download options</string>
+    <string name="calium_download_loading">Scanning audio and quality options…</string>
+    <string name="calium_download_audio_section">Audio &amp; dubbing</string>
+    <string name="calium_download_quality_section">Resolution / quality</string>
+    <string name="calium_download_episode_button">Download episode • %1$s</string>
+    <string name="calium_download_episode_button_plain">Download episode</string>
+    <string name="calium_download_season_button">Download season (%1$d episodes)</string>
+    <string name="calium_download_selected_button">Download selected (%1$d)</string>
+    <string name="calium_download_retry">Try again</string>
+    <string name="calium_download_error">Could not load download options. Check your connection and try again.</string>
+    <string name="calium_download_provider_unavailable">Calium is not available in this session.</string>
+    <string name="calium_download_no_source">No downloadable source was found for this episode.</string>
+    <string name="calium_download_unsupported_platform">This source format cannot be saved offline on this device.</string>
+    <string name="calium_download_cancel_batch">Cancel</string>
+    <string name="calium_download_queue_progress">Preparing %1$d of %2$d…</string>
+    <string name="calium_download_queued">Added %1$d to downloads</string>
+    <string name="calium_download_already">Already in downloads</string>
+    <string name="calium_download_summary">Added %1$d • already saved %2$d • unavailable %3$d • failed %4$d</string>
+    <string name="calium_download_cancelled">Queue cancelled • added %1$d</string>
+    <string name="calium_download_close">Close</string>
+    <string name="calium_download_failed">Could not add the download. Try again.</string>
+</resources>

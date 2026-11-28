@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calium_download_action">İndir</string>
+    <string name="calium_download_options_title">İndirme seçenekleri</string>
+    <string name="calium_download_loading">Ses ve kalite seçenekleri taranıyor…</string>
+    <string name="calium_download_audio_section">Ses ve dublaj</string>
+    <string name="calium_download_quality_section">Çözünürlük / kalite</string>
+    <string name="calium_download_episode_button">Bölümü indir • %1$s</string>
+    <string name="calium_download_episode_button_plain">Bölümü indir</string>
+    <string name="calium_download_season_button">Sezonu indir (%1$d bölüm)</string>
+    <string name="calium_download_selected_button">Seçilenleri indir (%1$d)</string>
+    <string name="calium_download_retry">Tekrar dene</string>
+    <string name="calium_download_error">İndirme seçenekleri alınamadı. Bağlantınızı kontrol edip yeniden deneyin.</string>
+    <string name="calium_download_provider_unavailable">Calium bu oturumda kullanılamıyor.</string>
+    <string name="calium_download_no_source">Bu bölüm için indirilebilir kaynak bulunamadı.</string>
+    <string name="calium_download_unsupported_platform">Bu kaynak biçimi bu cihazda çevrimdışı kaydedilemiyor.</string>
+    <string name="calium_download_cancel_batch">İptal</string>
+    <string name="calium_download_queue_progress">%1$d / %2$d hazırlanıyor…</string>
+    <string name="calium_download_queued">İndirmelere %1$d eklendi</string>
+    <string name="calium_download_already">Zaten indirmelerde</string>
+    <string name="calium_download_summary">%1$d eklendi • %2$d zaten kayıtlı • %3$d kullanılamıyor • %4$d başarısız</string>
+    <string name="calium_download_cancelled">Sıra iptal edildi • %1$d eklendi</string>
+    <string name="calium_download_close">Kapat</string>
+    <string name="calium_download_failed">İndirme eklenemedi. Tekrar deneyin.</string>
+</resources>

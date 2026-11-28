@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The full flavor used to request REQUEST_INSTALL_PACKAGES for the upstream self-updater.
+         Calium disables that updater, so the app no longer asks to install APKs. -->
+
+</manifest>

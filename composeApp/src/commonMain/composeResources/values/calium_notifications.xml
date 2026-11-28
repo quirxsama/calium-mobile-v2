@@ -1,0 +1,19 @@
+<resources>
+    <string name="calium_notifications_app_name">Calium</string>
+    <string name="calium_notifications_social_channel_name">Social notifications</string>
+    <string name="calium_notifications_social_channel_description">Follows, follow requests and watch-room invites.</string>
+    <string name="calium_notifications_episodes_channel_name">New episode notifications</string>
+    <string name="calium_notifications_episodes_channel_description">New episodes of series you favorited on Calium.</string>
+    <string name="calium_notifications_episode_title">New episode: %1$s</string>
+    <string name="calium_notifications_episode_body">Season %1$d, episode %2$d is out.</string>
+    <string name="calium_notifications_settings_section">Notifications</string>
+    <string name="calium_notifications_settings_alerts_title">Social and new episode alerts</string>
+    <string name="calium_notifications_settings_alerts_description">Show a local notification for unread social activity and new episodes of series you favorited on Calium. Checked about every 45 seconds while the app is open.</string>
+    <string name="calium_notifications_settings_auto_download_title">Auto-download new episodes</string>
+    <string name="calium_notifications_settings_auto_download_description">Download one new favorite episode per check using your default Calium quality. Enabling this never downloads the current backlog.</string>
+    <string name="calium_notifications_settings_signed_out">Sign in to Calium to manage notification settings for this account.</string>
+    <string name="calium_notifications_settings_account_pending">Waiting for this account\'s notification settings.</string>
+    <string name="calium_notifications_settings_permission_retry">Allow notifications</string>
+    <string name="calium_notifications_settings_permission_disable">Turn off alerts</string>
+    <string name="calium_notifications_settings_permission_denied">Notification permission is off. Allow notifications in system settings to receive alerts.</string>
+</resources>

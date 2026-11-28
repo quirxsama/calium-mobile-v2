@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calium_library_tab_saved">Saved</string>
+    <string name="calium_library_tab_history">History</string>
+    <string name="calium_library_tab_tracking">Tracking</string>
+
+    <string name="calium_history_sync">Sync history</string>
+    <string name="calium_history_clear">Clear history</string>
+    <string name="calium_history_empty_title">No watch history yet</string>
+    <string name="calium_history_empty_message">Episodes you watch will appear here. Signed in, your history also syncs with your Calium account.</string>
+    <string name="calium_history_completed">Watched</string>
+    <string name="calium_history_resume">Resume</string>
+    <string name="calium_history_replay">Play again</string>
+    <string name="calium_history_remove">Remove from history</string>
+    <string name="calium_history_remove_title">Remove from history?</string>
+    <string name="calium_history_remove_message">“%1$s” will be removed from your watch history.</string>
+    <string name="calium_history_clear_title">Clear watch history?</string>
+    <string name="calium_history_clear_message">All watch history on this account will be removed. This cannot be undone.</string>
+    <string name="calium_history_clear_confirm">Clear history</string>
+    <string name="calium_history_cancel">Cancel</string>
+
+    <string name="calium_library_tracking_placeholder_title">Tracking library</string>
+    <string name="calium_library_tracking_placeholder_message">Your tracking list will appear here once tracking is available for this account.</string>
+</resources>

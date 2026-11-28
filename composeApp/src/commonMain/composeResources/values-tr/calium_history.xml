@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calium_library_tab_saved">Kaydedilenler</string>
+    <string name="calium_library_tab_history">Geçmiş</string>
+    <string name="calium_library_tab_tracking">Takip</string>
+
+    <string name="calium_history_sync">Geçmişi eşitle</string>
+    <string name="calium_history_clear">Geçmişi temizle</string>
+    <string name="calium_history_empty_title">Henüz izleme geçmişin yok</string>
+    <string name="calium_history_empty_message">İzlediğin bölümler burada listelenecek. Giriş yaptığında geçmişin Calium hesabınla da eşitlenir.</string>
+    <string name="calium_history_completed">İzlenen</string>
+    <string name="calium_history_resume">Devam et</string>
+    <string name="calium_history_replay">Yeniden oynat</string>
+    <string name="calium_history_remove">Geçmişten kaldır</string>
+    <string name="calium_history_remove_title">Geçmişten kaldırılsın mı?</string>
+    <string name="calium_history_remove_message">“%1$s” izleme geçmişinden kaldırılacak.</string>
+    <string name="calium_history_clear_title">İzleme geçmişi temizlensin mi?</string>
+    <string name="calium_history_clear_message">Bu hesaptaki tüm izleme geçmişi silinecek. Bu işlem geri alınamaz.</string>
+    <string name="calium_history_clear_confirm">Geçmişi temizle</string>
+    <string name="calium_history_cancel">Vazgeç</string>
+
+    <string name="calium_library_tracking_placeholder_title">Takip kütüphanesi</string>
+    <string name="calium_library_tracking_placeholder_message">Takip listen, bu hesap için takip kullanılabilir olduğunda burada görünecek.</string>
+</resources>

@@ -1,0 +1,106 @@
+Calium Mobile V2
+================
+
+Source provenance
+-----------------
+
+This repository is a fresh-root source snapshot of the Calium fork of Nuvio
+Mobile. It does not import the upstream Git history. The pinned upstream
+base is:
+
+- Repository: https://github.com/NuvioMedia/NuvioMobile
+- Branch: `cmp-rewrite`
+- Commit: `6d2fdab63d5eeb4e2daaed3f0adedc0c61f100cf`
+
+The Calium source was sealed as gate17 on 2026-11-28 14:38 +03:
+
+- QA source snapshot: `source-snapshots/20261128-143816/Calium-Nuvio`
+  (2,327 files, HEAD `6d2fdab6`)
+- `source-manifest.sha256` SHA-256:
+  `cb0a5feea419b5e49224876bb6a3ec45fbeb8f0dce39fce56fa81cffebc7e082`
+  (the manifest itself is held in the QA archive, not in this repository)
+
+This repository contains the sealed source minus build outputs, caches,
+`local.properties`, upstream AltStore feeds, internal handoff notes, unused
+upstream Stremio reference docs, unused design-reference assets, obsolete
+release/store scripts, and dead gitlinks that had no `.gitmodules` mapping.
+`MPVKit` is retained as a Git submodule entry at its original commit
+`da4b7da256a5d67dee74f576762ceb9067fc7a71`; its contents are not vendored.
+
+License
+-------
+
+Nuvio Mobile is licensed under the GNU General Public License, version 3.
+The complete license text is in LICENSE. Calium source-code modifications
+were authored by Quirx, the sole Calium developer. To the extent Quirx holds
+copyright in those modifications, they are provided under GPL-3.0 as part of
+this work.
+
+This notice does not assert ownership of the Calium name or of Calium
+artwork. The "Nuvio" name, logo and other upstream marks remain the property
+of Nuvio Media. No trademark rights are claimed in the Calium name. Calium is
+an independent fork and is not published, sponsored or endorsed by Nuvio
+Media.
+
+Asset provenance
+----------------
+
+The Calium launcher and splash artwork originates from the Calium-mobile
+project. The production source of that artwork and any third-party terms that
+apply to it are not recorded in this repository. Do not redistribute the
+artwork, or binaries containing it, until that provenance and the
+redistribution terms have been documented.
+
+Development status and publication blocker
+------------------------------------------
+
+This is a private development source milestone. It contains no APK, IPA,
+release, signing configuration, store feed, or published CI artifact, and it
+must not be distributed as a build of Calium.
+
+It is **not** a complete corresponding-source distribution for the prebuilt
+native artifacts listed below. The following must be resolved before any
+binary is distributed:
+
+- Publish the exact build inputs for the Nuvio-rebuilt Media3 decoder
+  artifacts that bundle FFmpeg, or replace them with reproducible builds.
+- Record the build inputs for the Android `libmpv`/FFmpeg native libraries
+  shipped inside `mpv-android-lib` 0.2.1 and verify the published binaries
+  against them.
+- Document the Calium artwork provenance and redistribution terms.
+- Add a Calium release signing identity and release process.
+
+Third-party artifact inventory
+------------------------------
+
+- Nuvio Engine `lib-nuvio-engine-android-0.1.7.aar`, GPL-3.0. SHA-256
+  `6c14145adde5755f16d179b33bacf75e3b1b1fae81afa1b611ca96beaba1cc47`,
+  byte-identical to the `v0.1.7` release asset from
+  https://github.com/NuvioMedia/nuvio-engine.
+- nuvio-libass `nuvio-libass-release.aar`, v0.0.13, GPL-3.0 integration
+  derived from Plezy with Apache-2.0 and ISC components. SHA-256
+  `4d3a51b7fd4bdf94399bbcf7cc1ee9b231a0f0b72725772d9f5efe0ff717c029`,
+  byte-identical to the v0.0.13 release asset from
+  https://github.com/NuvioMedia/nuvio-libass.
+- AndroidX Media3 1.8.0 local AARs (common, exoplayer, extractor, ui,
+  datasource, decoder av1/ffmpeg/iamf/mpegh), Apache-2.0, Nuvio-rebuilt from
+  https://github.com/androidx/media. The FFmpeg native libraries inside the
+  decoder artifact are the unresolved source-input item above.
+- `mpv-android-lib` 0.2.1 (Maven `io.github.abdallahmehiz`), MIT wrapper with
+  GPL/LGPL `libmpv` and FFmpeg native libraries, from
+  https://github.com/abdallahmehiz/mpv-android.
+- MPVKit submodule `da4b7da256a5d67dee74f576762ceb9067fc7a71`; its LGPL
+  product resolves `Libmpv` from a pinned https://github.com/WhiteGiso/MPVKit
+  release. mpv and FFmpeg source: https://github.com/mpv-player/mpv and
+  https://ffmpeg.org.
+- sherpa-onnx 1.13.8 (Apache-2.0), downloaded during the build with the
+  SHA-256 pinned in `composeApp/build.gradle.kts`, from
+  https://github.com/k2-fsa/sherpa-onnx.
+- QuickJS (MIT) through quickjs-kt (Apache-2.0), from
+  https://github.com/dokar3/quickjs-kt.
+- Noto Sans CJK SC and Noto Sans (SIL Open Font License 1.1) for iOS
+  subtitles; the license text ships in
+  `iosApp/iosApp/Resources/Fonts/OFL.txt`.
+
+Other Maven dependencies are pinned in `gradle/libs.versions.toml`; their
+licenses are attributed in the application's licenses screen.
