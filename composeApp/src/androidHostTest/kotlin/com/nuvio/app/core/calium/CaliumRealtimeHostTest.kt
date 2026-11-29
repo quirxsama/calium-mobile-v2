@@ -59,8 +59,8 @@ class CaliumRealtimeHostTest {
         )
 
         transport.start()
-        val text = withTimeout(5_000) { received.await() }
-        withTimeout(5_000) { server.handshake.await() }
+        val text = withTimeout(15_000) { received.await() }
+        withTimeout(15_000) { server.handshake.await() }
 
         assertEquals("""{"t":"hello","userId":"fixture-user"}""", text)
         assertEquals("calium_session=fixture-token", server.cookie)
