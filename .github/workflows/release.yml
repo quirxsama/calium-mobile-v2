@@ -1,0 +1,138 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".github/ISSUE_TEMPLATE/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"'
+  JAVA_TOOL_OPTIONS: "-Duser.language=en -Duser.country=US"
+  ANDROID_PLATFORM_PACKAGE: "platforms;android-37.1"
+  ANDROID_BUILD_TOOLS_PACKAGE: "build-tools;37.0.0"
+  ANDROID_BUILD_TOOLS_VERSION: "37.0.0"
+
+jobs:
+  release:
+    name: Signed release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6.1.0
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager_cmd="$(command -v sdkmanager || true)"
+          if [ -z "${sdkmanager_cmd}" ]; then
+            sdkmanager_cmd="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          for _ in $(seq 1 20); do echo y; done \
+            | "${sdkmanager_cmd}" --licenses >/dev/null
+          "${sdkmanager_cmd}" --install "${ANDROID_PLATFORM_PACKAGE}" "${ANDROID_BUILD_TOOLS_PACKAGE}"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6.4.1
+
+      - name: Restore release signing key
+        env:
+          CALIUM_KEYSTORE_B64: ${{ secrets.CALIUM_KEYSTORE_B64 }}
+          CALIUM_STORE_PASSWORD: ${{ secrets.CALIUM_STORE_PASSWORD }}
+          CALIUM_KEY_ALIAS: ${{ secrets.CALIUM_KEY_ALIAS }}
+          CALIUM_KEY_PASSWORD: ${{ secrets.CALIUM_KEY_PASSWORD }}
+        run: |
+          test -n "${CALIUM_KEYSTORE_B64}"
+          mkdir -p "${RUNNER_TEMP}/calium-signing"
+          printf '%s' "${CALIUM_KEYSTORE_B64}" | base64 --decode \
+            > "${RUNNER_TEMP}/calium-signing/calium-release.jks"
+          {
+            printf 'sdk.dir=%s\n' "${ANDROID_HOME}"
+            printf 'NUVIO_RELEASE_STORE_FILE=%s\n' "${RUNNER_TEMP}/calium-signing/calium-release.jks"
+            printf 'NUVIO_RELEASE_STORE_PASSWORD=%s\n' "${CALIUM_STORE_PASSWORD}"
+            printf 'NUVIO_RELEASE_KEY_ALIAS=%s\n' "${CALIUM_KEY_ALIAS}"
+            printf 'NUVIO_RELEASE_KEY_PASSWORD=%s\n' "${CALIUM_KEY_PASSWORD}"
+          } > local.properties
+          chmod 600 local.properties
+
+      - name: Read version
+        id: version
+        run: |
+          version="$(sed -n 's/^MARKETING_VERSION=//p' iosApp/Configuration/Version.xcconfig | tr -d '[:space:]')"
+          code="$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig | tr -d '[:space:]')"
+          test -n "${version}"
+          test -n "${code}"
+          echo "name=${version}" >> "${GITHUB_OUTPUT}"
+          echo "code=${code}" >> "${GITHUB_OUTPUT}"
+
+      - name: Build signed full release
+        run: >
+          ./gradlew --no-daemon --console=plain --stacktrace
+          -Pkotlin.daemon.jvmargs=-Xmx3g
+          :androidApp:assembleFullRelease
+          -Pnuvio.android.distribution=full
+          -PCALIUM_BACKEND_ORIGIN=live
+
+      - name: Verify signed APKs
+        run: |
+          shopt -s nullglob
+          apks=(androidApp/build/outputs/apk/full/release/*.apk)
+          test "${#apks[@]}" -gt 0
+          aapt2="${ANDROID_HOME}/build-tools/${ANDROID_BUILD_TOOLS_VERSION}/aapt2"
+          for apk in "${apks[@]}"; do
+            "${aapt2}" dump badging "${apk}" | grep -F "package: name='com.calium.nuvio'"
+            "${ANDROID_HOME}/build-tools/${ANDROID_BUILD_TOOLS_VERSION}/apksigner" verify --print-certs "${apk}"
+          done
+          sha256sum "${apks[@]}" | tee release-sha256.txt
+
+      - name: Build release notes from commit messages
+        run: |
+          version="${{ steps.version.outputs.name }}"
+          code="${{ steps.version.outputs.code }}"
+          previous="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
+          {
+            echo "## Değişiklikler"
+            echo
+            if [ -n "${previous}" ]; then
+              git log --pretty=format:'- %s (%h)' "${previous}..HEAD"
+            else
+              git log --pretty=format:'- %s (%h)' -30 HEAD
+            fi
+            echo
+            echo
+            echo "**Sürüm:** ${version} (${code})"
+            echo "**Commit:** \`${GITHUB_SHA}\`"
+            echo
+            echo "APK imzası bu deponun release anahtarıyla yapılmıştır."
+          } > release-notes.md
+          cat release-notes.md
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.name }}-${{ github.run_number }}
+          name: Calium ${{ steps.version.outputs.name }} (${{ steps.version.outputs.code }}) · build ${{ github.run_number }}
+          body_path: release-notes.md
+          files: |
+            androidApp/build/outputs/apk/full/release/*.apk
+            release-sha256.txt
+          draft: false
+          prerelease: false
