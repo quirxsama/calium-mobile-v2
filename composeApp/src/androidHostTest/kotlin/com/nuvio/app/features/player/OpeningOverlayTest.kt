@@ -43,7 +43,7 @@ class OpeningOverlayTest {
                     logo = null,
                     title = "Example movie",
                     onBack = { closed = true },
-                    horizontalSafePadding = 0.dp,
+                    horizontalSafeInsets = PlayerHorizontalSafeInsets.None,
                     message = if (statusVisible.value) "Finding stream source" else null,
                 )
             }
@@ -67,7 +67,7 @@ class OpeningOverlayTest {
                     logo = null,
                     title = "Example movie",
                     onBack = {},
-                    horizontalSafePadding = 0.dp,
+                    horizontalSafeInsets = PlayerHorizontalSafeInsets.None,
                     message = subtitleLoadingStatusMessage(
                         SubtitleLoadingProgress(total = 3, completed = 1, addonName = "Example addon"),
                     ),
@@ -134,7 +134,7 @@ class OpeningOverlayTest {
                         logo = null,
                         title = "Example title",
                         onBack = {},
-                        horizontalSafePadding = 0.dp,
+                        horizontalSafeInsets = PlayerHorizontalSafeInsets.None,
                         message = message.value,
                         progress = progress.value,
                         modifier = Modifier.testTag("opening-overlay"),

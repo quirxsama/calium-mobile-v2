@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.CaliumShellPolicy
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.features.player.skip.AutoSkipSegmentType
 import com.nuvio.app.features.player.skip.NextEpisodeThresholdMode
@@ -52,12 +53,21 @@ data class PlayerSettingsUiState(
     val caliumDefaultQuality: CaliumQualityPreference = CaliumQualityPreference.P1080,
     val preferredSubtitleLanguage: String = SubtitleLanguageOption.NONE,
     val secondaryPreferredSubtitleLanguage: String? = null,
+    /** True once the user chose a subtitle language, so the Calium Turkish default must not apply. */
+    val preferredSubtitleLanguageExplicit: Boolean = false,
+    val caliumExperimentalSubtitles: Boolean = false,
     val subtitleStyle: SubtitleStyleState = SubtitleStyleState.DEFAULT,
+    /**
+     * True while the stored size is still Calium's reference size (no explicit size choice), so the
+     * player applies the original's viewport conversion. Colour/weight/background changes do not
+     * clear it; only a size change does.
+     */
+    val caliumDefaultSubtitleSizeActive: Boolean = false,
     val assSubtitleStyle: SubtitleStyleState = SubtitleStyleState.DEFAULT,
     val streamReuseLastLinkEnabled: Boolean = false,
     val streamReuseLastLinkCacheHours: Int = 24,
     val androidPlaybackEngine: AndroidPlaybackEngine = AndroidPlaybackEngine.ExoPlayer,
-    val autoSwitchPlaybackEngineOnError: Boolean = true,
+    val autoSwitchPlaybackEngineOnError: Boolean = false,
     val streamAutoPlayFallbackOnFailure: Boolean = false,
     val streamAutoPlayFallbackMaxSources: Int = DEFAULT_SOURCE_FALLBACK_MAX_SOURCES,
     val streamAutoPlayFallbackStartupTimeoutSeconds: Int = DEFAULT_SOURCE_STARTUP_TIMEOUT_SECONDS,
@@ -170,12 +180,17 @@ object PlayerSettingsRepository {
     private var caliumDefaultQuality = CaliumQualityPreference.P1080
     private var preferredSubtitleLanguage = SubtitleLanguageOption.NONE
     private var secondaryPreferredSubtitleLanguage: String? = null
+    private var preferredSubtitleLanguageExplicit = false
+    private var caliumExperimentalSubtitles = false
+    private var subtitleStyleCustomized: Boolean? = null
+    /** True once the user changes the subtitle size; a visual-only change never sets it. */
+    private var subtitleFontSizeExplicit = false
     private var subtitleStyle = SubtitleStyleState.DEFAULT
     private var assSubtitleStyle = SubtitleStyleState.DEFAULT
     private var streamReuseLastLinkEnabled = false
     private var streamReuseLastLinkCacheHours = 24
     private var androidPlaybackEngine = AndroidPlaybackEngine.ExoPlayer
-    private var autoSwitchPlaybackEngineOnError = true
+    private var autoSwitchPlaybackEngineOnError = false
     private var streamAutoPlayFallbackOnFailure = false
     private var streamAutoPlayFallbackMaxSources = DEFAULT_SOURCE_FALLBACK_MAX_SOURCES
     private var streamAutoPlayFallbackStartupTimeoutSeconds = DEFAULT_SOURCE_STARTUP_TIMEOUT_SECONDS
@@ -275,12 +290,16 @@ object PlayerSettingsRepository {
         caliumDefaultQuality = CaliumQualityPreference.P1080
         preferredSubtitleLanguage = SubtitleLanguageOption.NONE
         secondaryPreferredSubtitleLanguage = null
-        subtitleStyle = SubtitleStyleState.DEFAULT
+        preferredSubtitleLanguageExplicit = false
+        caliumExperimentalSubtitles = false
+        subtitleStyleCustomized = null
+        subtitleFontSizeExplicit = false
+        subtitleStyle = caliumDefaultSubtitleStyle()
         assSubtitleStyle = SubtitleStyleState.DEFAULT
         streamReuseLastLinkEnabled = false
         streamReuseLastLinkCacheHours = 24
         androidPlaybackEngine = AndroidPlaybackEngine.ExoPlayer
-        autoSwitchPlaybackEngineOnError = true
+        autoSwitchPlaybackEngineOnError = false
         streamAutoPlayFallbackOnFailure = false
         streamAutoPlayFallbackMaxSources = DEFAULT_SOURCE_FALLBACK_MAX_SOURCES
         streamAutoPlayFallbackStartupTimeoutSeconds = DEFAULT_SOURCE_STARTUP_TIMEOUT_SECONDS
@@ -382,12 +401,19 @@ object PlayerSettingsRepository {
         caliumDefaultQuality = CaliumQualityPreference.fromStoredValue(
             PlayerSettingsStorage.loadCaliumDefaultQuality(),
         ) ?: CaliumQualityPreference.P1080
+        // Presence of the stored key is the migration signal: older builds only wrote this setting
+        // when the user changed it, so a missing value means "never chosen" and lets the Calium
+        // Turkish default apply. A stored value, including `none`, is an explicit choice.
+        val storedPreferredSubtitleLanguage = PlayerSettingsStorage.loadPreferredSubtitleLanguage()
         preferredSubtitleLanguage =
-            normalizeLanguageCode(PlayerSettingsStorage.loadPreferredSubtitleLanguage())
+            normalizeLanguageCode(storedPreferredSubtitleLanguage)
                 ?: SubtitleLanguageOption.NONE
         secondaryPreferredSubtitleLanguage =
             normalizeLanguageCode(PlayerSettingsStorage.loadSecondaryPreferredSubtitleLanguage())
-        subtitleStyle = SubtitleStyleState(
+        preferredSubtitleLanguageExplicit =
+            storedPreferredSubtitleLanguage != null || secondaryPreferredSubtitleLanguage != null
+        caliumExperimentalSubtitles = PlayerSettingsStorage.loadCaliumExperimentalSubtitles() ?: false
+        val storedSubtitleStyle = SubtitleStyleState(
             textColor = subtitleColorFromStorage(PlayerSettingsStorage.loadSubtitleTextColor())
                 ?: SubtitleStyleState.DEFAULT.textColor,
             backgroundColor = subtitleColorFromStorage(PlayerSettingsStorage.loadSubtitleBackgroundColor())
@@ -412,13 +438,52 @@ object PlayerSettingsRepository {
                 ?: SubtitleStyleState.DEFAULT.showOnlyPreferredLanguages,
             appearance = decodeSubtitleAppearance(PlayerSettingsStorage.loadSubtitleAppearance()),
         )
+        // Calium's Flutter player style is the default until the user changes a visual subtitle
+        // option. A legacy profile without the flag keeps a genuinely customised appearance;
+        // values equal to the Nuvio default are not treated as custom.
+        val storedCustomized = PlayerSettingsStorage.loadSubtitleStyleCustomized()
+        subtitleStyleCustomized = inferSubtitleStyleCustomized(storedCustomized, storedSubtitleStyle)
+        if (storedCustomized == null) {
+            // Persist the migration decision so a later behaviour-toggle save (which also writes
+            // the visual fields) cannot be mistaken for a custom style on the next launch.
+            PlayerSettingsStorage.saveSubtitleStyleCustomized(subtitleStyleCustomized == true)
+        }
+        // Size conversion follows the size preference only. Migration: an uncustomised profile is
+        // on the reference size; a customised profile counts as an explicit size unless it still
+        // stores the Calium reference (40), which is what a colour-only change would have written.
+        val storedFontSizeExplicit = PlayerSettingsStorage.loadSubtitleFontSizeExplicit()
+        subtitleFontSizeExplicit = storedFontSizeExplicit
+            ?: (
+                subtitleStyleCustomized == true &&
+                    storedSubtitleStyle.fontSizeSp != CaliumDefaultSubtitleStyle.fontSizeSp
+                )
+        if (storedFontSizeExplicit == null) {
+            PlayerSettingsStorage.saveSubtitleFontSizeExplicit(subtitleFontSizeExplicit)
+        }
+        val useCaliumStyle = useCaliumDefaultSubtitleStyle(
+            caliumShellEnabled = CaliumShellPolicy.caliumSessionEnabled,
+            customized = subtitleStyleCustomized == true,
+        )
+        subtitleStyle = if (useCaliumStyle) {
+            caliumDefaultSubtitleStyle(
+                stripSdh = storedSubtitleStyle.stripSdh,
+                useForcedSubtitles = storedSubtitleStyle.useForcedSubtitles,
+                showOnlyPreferredLanguages = storedSubtitleStyle.showOnlyPreferredLanguages,
+            )
+        } else {
+            storedSubtitleStyle
+        }
         assSubtitleStyle = decodeAssSubtitleStyle(PlayerSettingsStorage.loadAssSubtitleStyle())
         streamReuseLastLinkEnabled = PlayerSettingsStorage.loadStreamReuseLastLinkEnabled() ?: false
         streamReuseLastLinkCacheHours = PlayerSettingsStorage.loadStreamReuseLastLinkCacheHours() ?: 24
-        androidPlaybackEngine = PlayerSettingsStorage.loadAndroidPlaybackEngine()
-            ?.let { runCatching { AndroidPlaybackEngine.valueOf(it) }.getOrNull() }
-            ?: AndroidPlaybackEngine.ExoPlayer
-        autoSwitchPlaybackEngineOnError = PlayerSettingsStorage.loadAutoSwitchPlaybackEngineOnError() ?: true
+        androidPlaybackEngine = AndroidPlaybackEngine.ExoPlayer
+        // Calium Android ships a single engine. Rewrite any value stored by an older Nuvio build
+        // (Auto or libmpv) so a saved preference can never select a player this build omits.
+        val storedEngineName = PlayerSettingsStorage.loadAndroidPlaybackEngine()
+        if (storedEngineName != null && storedEngineName != AndroidPlaybackEngine.ExoPlayer.name) {
+            PlayerSettingsStorage.saveAndroidPlaybackEngine(AndroidPlaybackEngine.ExoPlayer.name)
+        }
+        autoSwitchPlaybackEngineOnError = false
         streamAutoPlayFallbackOnFailure = PlayerSettingsStorage.loadStreamAutoPlayFallbackOnFailure() ?: false
         streamAutoPlayFallbackMaxSources = PlayerSettingsStorage.loadStreamAutoPlayFallbackMaxSources()
             ?.coerceIn(SOURCE_FALLBACK_MAX_SOURCES_RANGE)
@@ -514,6 +579,27 @@ object PlayerSettingsRepository {
         nextEpisodeThresholdPercent = PlayerSettingsStorage.loadNextEpisodeThresholdPercent() ?: 99f
         nextEpisodeThresholdMinutesBeforeEnd = PlayerSettingsStorage.loadNextEpisodeThresholdMinutesBeforeEnd() ?: 2f
         preloadNextEpisodeSources = PlayerSettingsStorage.loadPreloadNextEpisodeSources() ?: false
+        if (CaliumShellPolicy.caliumSessionEnabled) {
+            // Calium resolves sources through its own provider, so the signed-link reuse cache and
+            // the add-on next-episode fallback/reuse/preload have no reachable controls. Clear
+            // leftovers imported from a Nuvio profile so they cannot keep acting in the background.
+            if (streamReuseLastLinkEnabled) {
+                streamReuseLastLinkEnabled = false
+                PlayerSettingsStorage.saveStreamReuseLastLinkEnabled(false)
+            }
+            if (streamAutoPlayNextEpisodeFallbackEnabled) {
+                streamAutoPlayNextEpisodeFallbackEnabled = false
+                PlayerSettingsStorage.saveStreamAutoPlayNextEpisodeFallbackEnabled(false)
+            }
+            if (streamAutoPlayReuseBingeGroup) {
+                streamAutoPlayReuseBingeGroup = false
+                PlayerSettingsStorage.saveStreamAutoPlayReuseBingeGroup(false)
+            }
+            if (preloadNextEpisodeSources) {
+                preloadNextEpisodeSources = false
+                PlayerSettingsStorage.savePreloadNextEpisodeSources(false)
+            }
+        }
         useLibass = PlayerSettingsStorage.loadUseLibass() ?: true
         libassRenderType = PlayerSettingsStorage.loadLibassRenderType() ?: "CUES"
         libassRenderScale = PlayerSettingsStorage.loadLibassRenderScale() ?: "FULL"
@@ -694,10 +780,27 @@ object PlayerSettingsRepository {
         PlayerSettingsStorage.saveCaliumDefaultQuality(quality.storedValue)
     }
 
+    fun setCaliumExperimentalSubtitles(enabled: Boolean) {
+        ensureLoaded()
+        if (caliumExperimentalSubtitles == enabled) return
+        caliumExperimentalSubtitles = enabled
+        publish()
+        PlayerSettingsStorage.saveCaliumExperimentalSubtitles(enabled)
+    }
+
     fun setPreferredSubtitleLanguage(language: String) {
         ensureLoaded()
         val normalized = normalizeLanguageCode(language) ?: SubtitleLanguageOption.NONE
-        if (preferredSubtitleLanguage == normalized) return
+        val wasExplicit = preferredSubtitleLanguageExplicit
+        // Choosing the already-selected value (usually `none` on a profile that never picked a
+        // language) is still an explicit decision and must stop the Calium Turkish default.
+        preferredSubtitleLanguageExplicit = true
+        if (preferredSubtitleLanguage == normalized) {
+            // Persist anyway: the stored key's presence is the explicit-choice marker.
+            PlayerSettingsStorage.savePreferredSubtitleLanguage(normalized)
+            if (!wasExplicit) publish()
+            return
+        }
         preferredSubtitleLanguage = normalized
         publish()
         PlayerSettingsStorage.savePreferredSubtitleLanguage(normalized)
@@ -706,7 +809,13 @@ object PlayerSettingsRepository {
     fun setSecondaryPreferredSubtitleLanguage(language: String?) {
         ensureLoaded()
         val normalized = normalizeLanguageCode(language)
-        if (secondaryPreferredSubtitleLanguage == normalized) return
+        val wasExplicit = preferredSubtitleLanguageExplicit
+        // Configuring a secondary language is also a subtitle choice that outranks the default.
+        preferredSubtitleLanguageExplicit = true
+        if (secondaryPreferredSubtitleLanguage == normalized) {
+            if (!wasExplicit) publish()
+            return
+        }
         secondaryPreferredSubtitleLanguage = normalized
         publish()
         PlayerSettingsStorage.saveSecondaryPreferredSubtitleLanguage(normalized)
@@ -721,20 +830,72 @@ object PlayerSettingsRepository {
             appearance = style.appearance.normalized(),
         )
         if (subtitleStyle == normalized) return
+        val visualChanged = subtitleStyle.visualSignature() != normalized.visualSignature()
+        val sizeChanged = subtitleStyle.fontSizeSp != normalized.fontSizeSp
+        val wasCustomized = subtitleStyleCustomized
+        val nowCustomized = wasCustomized == true || visualChanged
         subtitleStyle = normalized
+        if (wasCustomized != nowCustomized) {
+            subtitleStyleCustomized = nowCustomized
+            PlayerSettingsStorage.saveSubtitleStyleCustomized(nowCustomized)
+        }
+        // A size change is the only thing that ends the Calium reference-size conversion. A colour
+        // or weight change keeps the current rendered size and the viewport factor alive.
+        if (sizeChanged && !subtitleFontSizeExplicit) {
+            subtitleFontSizeExplicit = true
+            PlayerSettingsStorage.saveSubtitleFontSizeExplicit(true)
+        }
         publish()
-        PlayerSettingsStorage.saveSubtitleTextColor(normalized.textColor.toStorageHexString())
-        PlayerSettingsStorage.saveSubtitleBackgroundColor(normalized.backgroundColor.toStorageHexString())
-        PlayerSettingsStorage.saveSubtitleAppearance(normalized.appearance.encode())
-        PlayerSettingsStorage.saveSubtitleOutlineColor(normalized.outlineColor.toStorageHexString())
-        PlayerSettingsStorage.saveSubtitleOutlineEnabled(normalized.outlineEnabled)
-        PlayerSettingsStorage.saveSubtitleOutlineWidth(normalized.outlineWidth)
-        PlayerSettingsStorage.saveSubtitleBold(normalized.bold)
-        PlayerSettingsStorage.saveSubtitleFontSizeSp(normalized.fontSizeSp)
-        PlayerSettingsStorage.saveSubtitleBottomOffset(normalized.bottomOffset)
-        PlayerSettingsStorage.saveSubtitleStripSdh(normalized.stripSdh)
-        PlayerSettingsStorage.saveSubtitleUseForcedSubtitles(normalized.useForcedSubtitles)
-        PlayerSettingsStorage.saveSubtitleShowOnlyPreferredLanguages(normalized.showOnlyPreferredLanguages)
+        persistSubtitleStyleFields(normalized)
+    }
+
+    /**
+     * Restores the shell's default appearance and its reference size conversion. Used by the
+     * "Reset appearance" actions; a generic style write cannot reset the size marker because a
+     * manual size of 40 is a valid explicit choice.
+     */
+    fun resetSubtitleAppearance() {
+        ensureLoaded()
+        val behaviour = subtitleStyle
+        val reset = if (CaliumShellPolicy.caliumSessionEnabled) {
+            caliumDefaultSubtitleStyle(
+                stripSdh = behaviour.stripSdh,
+                useForcedSubtitles = behaviour.useForcedSubtitles,
+                showOnlyPreferredLanguages = behaviour.showOnlyPreferredLanguages,
+            )
+        } else {
+            SubtitleStyleState.DEFAULT.copy(
+                stripSdh = behaviour.stripSdh,
+                useForcedSubtitles = behaviour.useForcedSubtitles,
+                showOnlyPreferredLanguages = behaviour.showOnlyPreferredLanguages,
+            )
+        }
+        subtitleStyle = reset
+        if (subtitleStyleCustomized != false) {
+            subtitleStyleCustomized = false
+            PlayerSettingsStorage.saveSubtitleStyleCustomized(false)
+        }
+        if (subtitleFontSizeExplicit) {
+            subtitleFontSizeExplicit = false
+            PlayerSettingsStorage.saveSubtitleFontSizeExplicit(false)
+        }
+        publish()
+        persistSubtitleStyleFields(reset)
+    }
+
+    private fun persistSubtitleStyleFields(style: SubtitleStyleState) {
+        PlayerSettingsStorage.saveSubtitleTextColor(style.textColor.toStorageHexString())
+        PlayerSettingsStorage.saveSubtitleBackgroundColor(style.backgroundColor.toStorageHexString())
+        PlayerSettingsStorage.saveSubtitleAppearance(style.appearance.encode())
+        PlayerSettingsStorage.saveSubtitleOutlineColor(style.outlineColor.toStorageHexString())
+        PlayerSettingsStorage.saveSubtitleOutlineEnabled(style.outlineEnabled)
+        PlayerSettingsStorage.saveSubtitleOutlineWidth(style.outlineWidth)
+        PlayerSettingsStorage.saveSubtitleBold(style.bold)
+        PlayerSettingsStorage.saveSubtitleFontSizeSp(style.fontSizeSp)
+        PlayerSettingsStorage.saveSubtitleBottomOffset(style.bottomOffset)
+        PlayerSettingsStorage.saveSubtitleStripSdh(style.stripSdh)
+        PlayerSettingsStorage.saveSubtitleUseForcedSubtitles(style.useForcedSubtitles)
+        PlayerSettingsStorage.saveSubtitleShowOnlyPreferredLanguages(style.showOnlyPreferredLanguages)
     }
 
     fun setAssSubtitleStyle(style: SubtitleStyleState) {
@@ -758,6 +919,20 @@ object PlayerSettingsRepository {
         PlayerSettingsStorage.saveAssSubtitleStyle(normalized.encodeAssStyle())
     }
 
+    fun resetAssSubtitleStyle() {
+        ensureLoaded()
+        val behaviour = subtitleStyle
+        val reset = SubtitleStyleState.DEFAULT.copy(
+            stripSdh = behaviour.stripSdh,
+            useForcedSubtitles = behaviour.useForcedSubtitles,
+            showOnlyPreferredLanguages = behaviour.showOnlyPreferredLanguages,
+        )
+        if (assSubtitleStyle == reset) return
+        assSubtitleStyle = reset
+        publish()
+        PlayerSettingsStorage.saveAssSubtitleStyle(reset.encodeAssStyle())
+    }
+
     fun setStreamReuseLastLinkEnabled(enabled: Boolean) {
         ensureLoaded()
         if (streamReuseLastLinkEnabled == enabled) return
@@ -772,22 +947,6 @@ object PlayerSettingsRepository {
         streamReuseLastLinkCacheHours = hours
         publish()
         PlayerSettingsStorage.saveStreamReuseLastLinkCacheHours(hours)
-    }
-
-    fun setAndroidPlaybackEngine(engine: AndroidPlaybackEngine) {
-        ensureLoaded()
-        if (androidPlaybackEngine == engine) return
-        androidPlaybackEngine = engine
-        publish()
-        PlayerSettingsStorage.saveAndroidPlaybackEngine(engine.name)
-    }
-
-    fun setAutoSwitchPlaybackEngineOnError(enabled: Boolean) {
-        ensureLoaded()
-        if (autoSwitchPlaybackEngineOnError == enabled) return
-        autoSwitchPlaybackEngineOnError = enabled
-        publish()
-        PlayerSettingsStorage.saveAutoSwitchPlaybackEngineOnError(enabled)
     }
 
     fun setStreamAutoPlayFallbackOnFailure(enabled: Boolean) {
@@ -1442,7 +1601,13 @@ object PlayerSettingsRepository {
             caliumDefaultQuality = caliumDefaultQuality,
             preferredSubtitleLanguage = preferredSubtitleLanguage,
             secondaryPreferredSubtitleLanguage = secondaryPreferredSubtitleLanguage,
+            preferredSubtitleLanguageExplicit = preferredSubtitleLanguageExplicit,
+            caliumExperimentalSubtitles = caliumExperimentalSubtitles,
             subtitleStyle = subtitleStyle,
+            caliumDefaultSubtitleSizeActive =
+                CaliumShellPolicy.caliumSessionEnabled &&
+                    !subtitleFontSizeExplicit &&
+                    subtitleStyle.fontSizeSp == CaliumDefaultSubtitleStyle.fontSizeSp,
             assSubtitleStyle = assSubtitleStyle.copy(
                 stripSdh = subtitleStyle.stripSdh,
                 useForcedSubtitles = subtitleStyle.useForcedSubtitles,

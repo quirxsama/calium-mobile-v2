@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.compose.ui.Modifier
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.StreamSubtitle
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.WatchProgressStorage
 import kotlinx.coroutines.CoroutineScope
@@ -198,6 +199,160 @@ class PlayerSubtitleRestoreTest {
         assertEquals(listOf(episodeOneSubtitle.url), controller.subtitleUrls)
     }
 
+    @Test
+    fun caliumPlaybackSelectsTheTurkishStreamSubtitleWhenNoLanguageWasChosen() {
+        val runtime = runtime(caliumPlayback = true)
+        val controller = runtime.playerController as RecordingController
+        val turkish = episodeOneSubtitle.copy(
+            id = "episode-1-tr",
+            url = "https://example.com/episode-1-tr.srt",
+            language = "tr",
+            display = "Türkçe",
+        )
+        runtime.playerSettingsUiState = runtime.playerSettingsUiState.copy(
+            preferredSubtitleLanguage = SubtitleLanguageOption.NONE,
+            preferredSubtitleLanguageExplicit = false,
+            subtitleStyle = SubtitleStyleState(useForcedSubtitles = false),
+        )
+        runtime.addonSubtitles = listOf(episodeOneSubtitle, turkish)
+        runtime.playbackSnapshot = PlayerPlaybackSnapshot(isLoading = false)
+
+        runtime.refreshTracks()
+
+        assertEquals(listOf(turkish.url), controller.subtitleUrls)
+        assertTrue(runtime.preferredSubtitleSelectionApplied)
+        assertFalse(runtime.isUserExplicitSubtitleSelection)
+    }
+
+    @Test
+    fun caliumPlaybackKeepsAnExplicitOffPreference() {
+        val runtime = runtime(caliumPlayback = true)
+        val controller = runtime.playerController as RecordingController
+        runtime.playerSettingsUiState = runtime.playerSettingsUiState.copy(
+            preferredSubtitleLanguage = SubtitleLanguageOption.NONE,
+            preferredSubtitleLanguageExplicit = true,
+            subtitleStyle = SubtitleStyleState(useForcedSubtitles = false),
+        )
+        runtime.addonSubtitles = listOf(
+            episodeOneSubtitle.copy(language = "tr", display = "Türkçe"),
+        )
+        runtime.playbackSnapshot = PlayerPlaybackSnapshot(isLoading = false)
+
+        runtime.refreshTracks()
+
+        assertTrue(controller.subtitleUrls.isEmpty())
+        assertEquals(emptyList(), controller.subtitleSelections)
+        assertTrue(runtime.preferredSubtitleSelectionApplied)
+    }
+
+    @Test
+    fun caliumPlaybackKeepsAnExplicitLanguagePreference() {
+        val runtime = runtime(caliumPlayback = true)
+        val controller = runtime.playerController as RecordingController
+        val turkish = episodeOneSubtitle.copy(
+            id = "episode-1-tr",
+            url = "https://example.com/episode-1-tr.srt",
+            language = "tr",
+            display = "Türkçe",
+        )
+        runtime.playerSettingsUiState = runtime.playerSettingsUiState.copy(
+            preferredSubtitleLanguage = "en",
+            preferredSubtitleLanguageExplicit = true,
+            subtitleStyle = SubtitleStyleState(useForcedSubtitles = false),
+        )
+        runtime.addonSubtitles = listOf(turkish, episodeOneSubtitle)
+        runtime.playbackSnapshot = PlayerPlaybackSnapshot(isLoading = false)
+
+        runtime.refreshTracks()
+
+        assertEquals(listOf(episodeOneSubtitle.url), controller.subtitleUrls)
+    }
+
+    @Test
+    fun caliumPlaybackKeepsAManualOffChoiceForTheTitle() {
+        val runtime = runtime(caliumPlayback = true)
+        val controller = runtime.playerController as RecordingController
+        runtime.persistInternalSubtitlePreference(null)
+        runtime.playerSettingsUiState = runtime.playerSettingsUiState.copy(
+            preferredSubtitleLanguage = SubtitleLanguageOption.NONE,
+            preferredSubtitleLanguageExplicit = false,
+            subtitleStyle = SubtitleStyleState(useForcedSubtitles = false),
+        )
+        runtime.addonSubtitles = listOf(
+            episodeOneSubtitle.copy(language = "tr", display = "Türkçe"),
+        )
+        runtime.playbackSnapshot = PlayerPlaybackSnapshot(isLoading = false)
+
+        runtime.refreshTracks()
+
+        assertTrue(controller.subtitleUrls.isEmpty())
+        assertEquals(listOf(-1), controller.subtitleSelections)
+        assertTrue(runtime.isUserExplicitSubtitleSelection)
+    }
+
+    @Test
+    fun caliumPlaybackSelectsTurkishFromTheExternalListWhenCommunitySearchIsOff() {
+        val runtime = runtime(caliumPlayback = true)
+        val controller = runtime.playerController as RecordingController
+        runtime.playerSettingsUiState = runtime.playerSettingsUiState.copy(
+            preferredSubtitleLanguage = SubtitleLanguageOption.NONE,
+            preferredSubtitleLanguageExplicit = false,
+            subtitleStyle = SubtitleStyleState(useForcedSubtitles = false),
+        )
+        // Community/OpenSubtitles list is empty; only the provider sidecars arrive as args.
+        val external = listOf(
+            StreamSubtitle(url = "https://example.com/e1-en.srt", language = "en", name = "English"),
+            StreamSubtitle(url = "https://example.com/e1-tr.srt", language = "tr", name = "Türkçe"),
+        )
+        runtime.externalSubtitles = external
+        runtime.addonSubtitles = mergeStreamAndAddonSubtitles(emptyList(), external)
+        runtime.playbackSnapshot = PlayerPlaybackSnapshot(isLoading = false)
+
+        runtime.refreshTracks()
+
+        assertEquals(listOf("https://example.com/e1-tr.srt"), controller.subtitleUrls)
+    }
+
+    @Test
+    fun caliumPlaybackLeavesSubtitlesOffWhenTheExternalListHasNoTurkish() {
+        val runtime = runtime(caliumPlayback = true)
+        val controller = runtime.playerController as RecordingController
+        runtime.playerSettingsUiState = runtime.playerSettingsUiState.copy(
+            preferredSubtitleLanguage = SubtitleLanguageOption.NONE,
+            preferredSubtitleLanguageExplicit = false,
+            subtitleStyle = SubtitleStyleState(useForcedSubtitles = false),
+        )
+        val external = listOf(
+            StreamSubtitle(url = "https://example.com/e1-en.srt", language = "en", name = "English"),
+        )
+        runtime.externalSubtitles = external
+        runtime.addonSubtitles = mergeStreamAndAddonSubtitles(emptyList(), external)
+        runtime.playbackSnapshot = PlayerPlaybackSnapshot(isLoading = false)
+
+        runtime.refreshTracks()
+
+        assertTrue(controller.subtitleUrls.isEmpty())
+    }
+
+    @Test
+    fun nonCaliumPlaybackDoesNotDefaultToTurkish() {
+        val runtime = runtime()
+        val controller = runtime.playerController as RecordingController
+        runtime.playerSettingsUiState = runtime.playerSettingsUiState.copy(
+            preferredSubtitleLanguage = SubtitleLanguageOption.NONE,
+            preferredSubtitleLanguageExplicit = false,
+            subtitleStyle = SubtitleStyleState(useForcedSubtitles = false),
+        )
+        runtime.addonSubtitles = listOf(
+            episodeOneSubtitle.copy(language = "tr", display = "Türkçe"),
+        )
+        runtime.playbackSnapshot = PlayerPlaybackSnapshot(isLoading = false)
+
+        runtime.refreshTracks()
+
+        assertTrue(controller.subtitleUrls.isEmpty())
+    }
+
     private fun advanceToEpisodeTwo(runtime: PlayerScreenRuntime): RecordingController {
         runtime.switchToEpisodeStream(
             StreamItem(url = "https://example.com/episode-2.mp4", addonName = "Test", addonId = "test"),
@@ -212,7 +367,7 @@ class PlayerSubtitleRestoreTest {
         }
     }
 
-    private fun runtime() = PlayerScreenRuntime(
+    private fun runtime(caliumPlayback: Boolean = false) = PlayerScreenRuntime(
         PlayerScreenArgs(
             profileId = 1,
             title = "Series",
@@ -221,7 +376,7 @@ class PlayerSubtitleRestoreTest {
             sourceHeaders = emptyMap(),
             sourceResponseHeaders = emptyMap(),
             streamType = null,
-            providerName = "Test",
+            providerName = if (caliumPlayback) "Calium" else "Test",
             streamTitle = "Episode 1",
             streamSubtitle = null,
             initialBingeGroup = null,
@@ -241,7 +396,7 @@ class PlayerSubtitleRestoreTest {
             videoId = "tt2026:1:1",
             parentMetaId = "tt2026",
             parentMetaType = "series",
-            providerAddonId = "test",
+            providerAddonId = if (caliumPlayback) CALIUM_PLAYER_PROVIDER_ID else "test",
             torrentInfoHash = null,
             torrentFileIdx = null,
             torrentFilename = null,

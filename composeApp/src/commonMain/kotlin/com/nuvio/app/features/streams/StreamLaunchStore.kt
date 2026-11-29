@@ -19,6 +19,11 @@ data class StreamLaunch(
     val resumeProgressFraction: Float? = null,
     val manualSelection: Boolean = false,
     val startFromBeginning: Boolean = false,
+    /**
+     * When true, [resumePositionMs] is an exact player handoff (room host start) and wins over
+     * saved progress/fraction in the stream chooser. Ordinary launches leave it false.
+     */
+    val resumePositionIsExact: Boolean = false,
 )
 
 object StreamLaunchStore {

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.streams.StreamItem
@@ -54,6 +55,27 @@ private fun saturatingProgress(value: Long, midpoint: Long): Float {
 
 internal val PlayerSideGestureSystemEdgeExclusion = 72.dp
 internal val PlayerSliderOverlayGap = 12.dp
+/** Gap between provider action cards stacked in the same screen corner (Next Episode above Skip Intro). */
+internal val PlayerOverlayStackGap = 10.dp
+
+/**
+ * Bottom padding for provider cards (skip/next/song).
+ *
+ * [hudTimelineAnchorHeight] is the measured distance from the window bottom to the top of the
+ * HUD seek bar. With the HUD up it keeps the cards just above the timeline - the equivalent of
+ * the original Calium player's `bottom: 85` - instead of above the whole bottom column, which
+ * pushed the Next Episode card toward the top of a short landscape window. The authored constant
+ * stays the floor before the first measurement and while the HUD is hidden.
+ */
+internal fun playerOverlayBottomPadding(
+    basePadding: Dp,
+    hudTimelineAnchorHeight: Dp,
+    gap: Dp = PlayerOverlayStackGap,
+): Dp = if (hudTimelineAnchorHeight > 0.dp) {
+    maxOf(basePadding, hudTimelineAnchorHeight + gap)
+} else {
+    basePadding
+}
 internal val PlayerTimeRowHeight = 36.dp
 internal val PlayerActionRowHeight = 50.dp
 

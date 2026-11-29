@@ -55,6 +55,39 @@ fun NetworkCondition.messageForEmptyState(): String =
         else -> stringResource(Res.string.network_please_check_connection)
     }
 
+/**
+ * Server reachability is only asserted when at least one REST endpoint is configured.
+ *
+ * A build without a hosted backend configured (the Calium shell ships no Supabase URL) has an
+ * empty endpoint list. Treating that empty result as "all servers failed" downgraded every
+ * launch to [NetworkCondition.ServersUnreachable] even though the catalog itself was reachable:
+ * the first probe replaced the real error with the offline card, fired the unreachable toast,
+ * and never published [NetworkCondition.Online], so the reconnect paths that key on that
+ * transition were skipped.
+ *
+ * With no configured endpoint the only verifiable fact is that the device network path is up, so
+ * the result is [NetworkCondition.Online] as an OS-level answer. It is deliberately not a claim
+ * that any backend answered: the feature that owns a request must still surface its own failure
+ * and retry (home/catalog/search already do), and must not convert a content error into a
+ * connectivity message. An empty list is not a reachability signal in either direction; a
+ * first-party probe is not used here because the only cheap Calium guest GETs are the catalog
+ * endpoints the home feed already fetches, so a probe would add startup traffic and turn one
+ * flaky request into a false "servers unreachable".
+ */
+internal suspend fun resolveServerCondition(
+    internetReachable: Boolean,
+    serverUrls: List<String>,
+    probeServer: suspend (String) -> Boolean,
+): NetworkCondition {
+    if (!internetReachable) return NetworkCondition.NoInternet
+    if (serverUrls.isEmpty()) return NetworkCondition.Online
+    return if (serverUrls.any { url -> probeServer(url) }) {
+        NetworkCondition.Online
+    } else {
+        NetworkCondition.ServersUnreachable
+    }
+}
+
 object NetworkStatusRepository {
     private const val REQUEST_TIMEOUT_MS = 4_500L
     private const val FOREGROUND_REFRESH_DELAY_MS = 6_000L
@@ -131,22 +164,14 @@ object NetworkStatusRepository {
     }
 
     private suspend fun probeCondition(): NetworkCondition {
-        val internetReachable = probePublicInternet()
-        if (!internetReachable) {
-            return NetworkCondition.NoInternet
-        }
-
-        val supabaseReachable = SupabaseEndpointConfig.restEndpointUrls().any { url ->
-            probeReachable(
-                url = url,
-                headers = mapOf("apikey" to ServerConfigurationRepository.active.value.publishableKey),
-            )
-        }
-        if (!supabaseReachable) {
-            return NetworkCondition.ServersUnreachable
-        }
-
-        return NetworkCondition.Online
+        val headers = mapOf(
+            "apikey" to ServerConfigurationRepository.active.value.publishableKey,
+        )
+        return resolveServerCondition(
+            internetReachable = probePublicInternet(),
+            serverUrls = SupabaseEndpointConfig.restEndpointUrls(),
+            probeServer = { url -> probeReachable(url, headers) },
+        )
     }
 
     private suspend fun probePublicInternet(): Boolean =

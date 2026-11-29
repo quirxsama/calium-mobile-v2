@@ -309,6 +309,7 @@
     <string name="collections_pinned">Sabitlendi</string>
     <string name="collections_tab_all">Tümü</string>
     <string name="collections_your_collections">Koleksiyonların</string>
+    <string name="compose_about_calium_developer">Calium geliştiricisi: Quirx</string>
     <string name="compose_about_made_with">Tapframe ve arkadaşları tarafından ❤️ ile yapıldı</string>
     <string name="compose_about_version_format">Sürüm %1$s (%2$s)</string>
     <string name="compose_action_off">Kapalı</string>
@@ -494,6 +495,7 @@
     <string name="settings_licenses_attributions_section_data">VERİ &amp; SERVİSLER</string>
     <string name="settings_licenses_attributions_section_playback">OYNATMA LİSANSI</string>
     <string name="settings_licenses_attributions_nuvio_title">Nuvio Mobil</string>
+    <string name="settings_licenses_attributions_nuvio_credit">Nuvio Mobil, Tapframe ve arkadaşları tarafından ❤️ ile yapıldı.</string>
     <string name="settings_licenses_attributions_nuvio_body">Kaynak kodları ve lisans koşulları proje deposunda bulunabilir.</string>
     <string name="settings_licenses_attributions_nuvio_license">GNU Genel Kamu Lisansı v3.0 kapsamında lisanslanmıştır.</string>
     <string name="settings_licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>
@@ -989,12 +991,19 @@
     <string name="settings_playback_calium_audio">Varsayılan ses</string>
     <string name="settings_playback_calium_audio_original">Orijinal ses</string>
     <string name="settings_playback_calium_audio_turkish">Türkçe dublaj</string>
+    <string name="settings_playback_calium_audio_english">İngilizce dublaj</string>
+    <string name="settings_playback_calium_audio_japanese">Japonca ses</string>
     <string name="settings_playback_calium_audio_original_description">Sağlayıcıda varsa orijinal dil sesini kullanır.</string>
     <string name="settings_playback_calium_audio_turkish_description">Sağlayıcıda varsa Türkçe dublajı kullanır; yoksa orijinal sesi oynatır.</string>
+    <string name="settings_playback_calium_audio_english_description">Sağlayıcıda varsa İngilizce dublajı kullanır; yoksa orijinal sesi oynatır.</string>
+    <string name="settings_playback_calium_audio_japanese_description">Sağlayıcıda varsa Japonca sesi kullanır; yoksa orijinal sesi oynatır.</string>
     <string name="settings_playback_calium_quality">Varsayılan kalite</string>
     <string name="settings_playback_calium_quality_best">En iyi kalite</string>
     <string name="settings_playback_calium_quality_best_description">Sağlayıcının sunduğu en yüksek kaliteyi kullanır.</string>
+    <string name="settings_playback_calium_quality_high_description">Yalnızca sağlayıcı bu çözünürlüğü sunuyorsa kullanılır; yoksa en iyi kullanılabilir kalite oynatılır.</string>
     <string name="settings_playback_calium_quality_fallback_description">Bu kalite yoksa en iyi kullanılabilir kaliteye geçer.</string>
+    <string name="settings_playback_calium_experimental_subtitles">Deneysel altyazı araması</string>
+    <string name="settings_playback_calium_experimental_subtitles_description">Ek altyazılar için OpenSubtitles arar. Calium altyazıları varsayılan kalır; topluluk sonuçları eşleşmeyebilir.</string>
     <string name="settings_playback_preferred_subtitle_language">Tercih edilen altyazı dili</string>
     <string name="settings_playback_presets">Hazır ayarlar</string>
     <string name="settings_playback_regex_matches_against">Yayın adı, etiketi, açıklaması, eklentisi ve URL'siyle eşleşir.</string>
@@ -2538,7 +2547,7 @@ Bu özelliği tamamen kendi sorumluluğunuzda kullanırsınız. P2P istediğiniz
     <string name="settings_playback_page_buffer_description">Bellek, arabelleğe alma ve disk önbelleği</string>
     <string name="settings_playback_page_p2p">P2P akışı</string>
     <string name="settings_playback_page_p2p_description">Torrent oynatma, profil ve önbellek</string>
-    <string name="settings_appearance_description">Temalar, uygulama simgesi ve dil</string>
+    <string name="settings_appearance_description">Temalar ve dil</string>
     <string name="settings_appearance_title">Görünüm</string>
     <string name="subtitle_appearance">Görünüm</string>
     <string name="subtitle_preview">Önizleme</string>
@@ -2614,4 +2623,49 @@ Bu özelliği tamamen kendi sorumluluğunuzda kullanırsınız. P2P istediğiniz
     <string name="calium_calendar_today">Bugün</string>
     <string name="calium_calendar_tomorrow">Yarın</string>
     <string name="calium_calendar_yesterday">Dün</string>
+    <string name="calium_calendar_loading">Yayınlar yükleniyor&#8230;</string>
+    <string name="calium_calendar_previous_day">Önceki gün</string>
+    <string name="calium_calendar_next_day">Sonraki gün</string>
+    <string name="calium_calendar_on_air">Yayında</string>
+    <plurals name="calium_calendar_release_count">
+        <item quantity="one">%1$d yayın</item>
+        <item quantity="other">%1$d yayın</item>
+    </plurals>
+    <string name="downloads_delete_message">Cihazda %1$s boş yer açılır.</string>
+    <string name="downloads_delete_title">%1$s silinsin mi?</string>
+    <string name="downloads_downloading_count">%1$d indiriliyor</string>
+    <string name="downloads_empty_message">Bir yayına uzun basıp çevrimdışı izlemek için Dosyayı indir'i seç.</string>
+    <string name="downloads_pause_all">Tümünü duraklat</string>
+    <string name="downloads_resume_all">Tümüne devam et</string>
+    <string name="downloads_section_downloaded">İndirilenler</string>
+    <string name="downloads_speed">%1$s/sn</string>
+    <string name="downloads_watched_count">%1$d izlendi</string>
+    <string name="episodes_filler">Dolgu</string>
+    <string name="theme_calium">Calium</string>
+    <string name="calium_details_load_failed">Bu Calium yapımı yüklenemedi.</string>
+    <string name="calium_home_top_ranked">En Popüler</string>
+    <string name="calium_home_latest">Son Bölümler</string>
+    <string name="calium_home_seasonal">Sezonluk</string>
+    <string name="calium_home_trdub">Türkçe Dublaj</string>
+    <string name="calium_home_action">Aksiyon</string>
+    <string name="calium_home_isekai">Isekai</string>
+    <string name="calium_discover_genres">Türler</string>
+    <string name="calium_type_trdub">Türkçe Dublaj</string>
+    <string name="calium_type_genre">Tür</string>
+    <string name="calium_calendar_title">Yayın Takvimi</string>
+    <string name="calium_calendar_empty_title">Planlanmış bölüm yok</string>
+    <string name="calium_calendar_empty_message">Calium takviminde yaklaşan bölüm bulunmuyor.</string>
+    <string name="calium_calendar_unavailable_title">Takvim kullanılamıyor</string>
+    <string name="calium_calendar_unavailable_message">Calium bu sürümde bağlı değil.</string>
+    <string name="calium_calendar_error_title">Takvim yüklenemedi</string>
+    <string name="calium_calendar_error_message">Bağlantını kontrol edip tekrar dene.</string>
+    <string name="subtitle_customize_ass">ASS/SSA stilini özelleştir</string>
+    <plurals name="downloads_episodes">
+        <item quantity="one">%1$d bölüm</item>
+        <item quantity="other">%1$d bölüm</item>
+    </plurals>
+    <plurals name="downloads_titles">
+        <item quantity="one">%1$d yapım</item>
+        <item quantity="other">%1$d yapım</item>
+    </plurals>
 </resources>

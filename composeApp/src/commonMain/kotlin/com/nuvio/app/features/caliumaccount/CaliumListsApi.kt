@@ -18,6 +18,31 @@ internal class CaliumListsApi(
         return envelope.lists.map { it.toSummary() }
     }
 
+    /**
+     * Lists the viewer liked via the optional `/api/lists/liked` route.
+     *
+     * The status is checked before decoding because an older server answers with Next's HTML
+     * 404, which would otherwise surface as an invalid-response error instead of "unavailable".
+     */
+    suspend fun likedLists(token: String): List<CaliumListSummary> {
+        val response = requestRaw(token, CaliumHttpMethod.Get, CaliumPaths.LIKED_LISTS)
+        if (response.status == 404 || response.status == 405) {
+            throw CaliumAccountException.Http(
+                response.status,
+                "Beğenilen listeler bu sunucuda kullanılamıyor.",
+            )
+        }
+        return handleResponse(response).lists.map { it.toSummary() }
+    }
+
+    /** Removes the viewer's like. Used by the Library liked section; owned lists are unaffected. */
+    suspend fun unlike(token: String, listId: String): Boolean {
+        val envelope = handleResponse(
+            requestRaw(token, CaliumHttpMethod.Delete, likePath(listId)),
+        )
+        return envelope.liked == false
+    }
+
     suspend fun detail(token: String, listId: String): CaliumListDetail =
         request(token, CaliumHttpMethod.Get, listPath(listId)).toDetail()
 
@@ -97,9 +122,16 @@ internal class CaliumListsApi(
         path: String,
         body: String? = null,
     ): CaliumListsEnvelope = handleResponse(
-        executor.executeSafely(
-            CaliumRequest(method = method, path = path, body = body, bearerToken = token),
-        ),
+        requestRaw(token, method, path, body),
+    )
+
+    private suspend fun requestRaw(
+        token: String,
+        method: CaliumHttpMethod,
+        path: String,
+        body: String? = null,
+    ): CaliumResponse = executor.executeSafely(
+        CaliumRequest(method = method, path = path, body = body, bearerToken = token),
     )
 
     private fun handleResponse(response: CaliumResponse): CaliumListsEnvelope {
@@ -132,6 +164,8 @@ internal class CaliumListsApi(
             ?.takeIf { it.isNotBlank() }
 
     private fun listPath(listId: String): String = "${CaliumPaths.LISTS}/${requireListId(listId)}"
+
+    private fun likePath(listId: String): String = "${listPath(listId)}/like"
 
     private fun itemsPath(listId: String): String = "${listPath(listId)}/items"
 

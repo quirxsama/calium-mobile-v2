@@ -31,6 +31,7 @@ internal fun caliumRoomPlaybackSource(
     episodeNumber: Int?,
     episodeTitle: String?,
     poster: String?,
+    startPositionMs: Long? = null,
 ): CaliumRoomCreateSource? {
     if (CaliumContentIds.rawAnimeId(contentId) == null) return null
     val canonicalContentId = contentId?.trim().orEmpty()
@@ -51,6 +52,7 @@ internal fun caliumRoomPlaybackSource(
         episodeTitle = if (isMovie) null else episodeTitle?.trim()?.takeIf { it.isNotEmpty() },
         poster = poster?.trim()?.takeIf { it.isNotEmpty() },
         isPublic = false,
+        startPositionMs = startPositionMs?.takeIf { it > 0L },
     )
 }
 
@@ -68,6 +70,7 @@ internal fun PlayerScreenRuntime.caliumRoomCreateSource(): CaliumRoomCreateSourc
         episodeNumber = activeEpisodeNumber,
         episodeTitle = activeEpisodeTitle,
         poster = poster,
+        startPositionMs = (scrubbingPositionMs ?: playbackSnapshot.positionMs).takeIf { it > 0L },
     )
 }
 
@@ -102,14 +105,25 @@ internal fun PlayerScreenRuntime.claimCaliumRoomAction(): CaliumRoomCreateSource
  */
 internal fun PlayerScreenRuntime.openCaliumRoomFromPlayback(): Boolean {
     val source = claimCaliumRoomAction() ?: return false
-    if (!CaliumRoomCreation.open(source)) {
+    if (!CaliumRoomCreation.isAvailable()) {
         releaseCaliumRoomAction()
         scope.launch { NuvioToastController.show(getString(Res.string.party_unavailable)) }
         return false
     }
+    // Flush before handing the create action to the shell. The source already carries the exact
+    // position, so progress thresholds/completion projection cannot change what the room starts
+    // with. Restore playback if the shell disappears between the checkout and the call.
+    val wasPlaying = shouldPlay || playbackSnapshot.isPlaying
     shouldPlay = false
     playerController?.pause()
     flushWatchProgress()
+    if (!CaliumRoomCreation.open(source)) {
+        shouldPlay = wasPlaying
+        if (wasPlaying) playerController?.play()
+        releaseCaliumRoomAction()
+        scope.launch { NuvioToastController.show(getString(Res.string.party_unavailable)) }
+        return false
+    }
     scope.launch {
         delay(CaliumRoomActionSettleMs)
         releaseCaliumRoomAction()

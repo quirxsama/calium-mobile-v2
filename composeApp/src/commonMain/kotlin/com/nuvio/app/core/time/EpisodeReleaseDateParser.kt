@@ -45,6 +45,17 @@ internal fun parseEpisodeReleaseEpochMs(raw: String?): Long? {
             ?.let(::isoDateAtUtcMidnightEpochMs)
 }
 
+/**
+ * Epoch of a release value only when it is a fully specified timestamp
+ * (zoned, or local with seconds). The date-only/embedded-date fallbacks of
+ * [parseEpisodeReleaseEpochMs] are excluded so callers cannot mistake a
+ * truncated value (`2026-01-01 20:30`, `2026-01-01T20:30`) for a real clock.
+ */
+internal fun parseEpisodeReleaseExactEpochMs(raw: String?): Long? {
+    val value = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return parseZonedIsoDateTimeToEpochMs(value) ?: parseLocalIsoDateTimeToEpochMs(value)
+}
+
 internal fun isEpisodeReleaseAired(
     raw: String?,
     nowEpochMs: Long = EpisodeReleaseDatePlatform.nowEpochMs(),

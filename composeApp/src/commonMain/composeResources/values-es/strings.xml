@@ -2487,7 +2487,7 @@
     <string name="settings_playback_page_buffer_description">Memoria, almacenamiento en búfer y caché en disco</string>
     <string name="settings_playback_page_p2p">Transmisión P2P</string>
     <string name="settings_playback_page_p2p_description">Reproducción de torrents, perfil y caché</string>
-    <string name="settings_appearance_description">Temas, icono de la app e idioma</string>
+    <string name="settings_appearance_description">Temas e idioma</string>
     <string name="settings_appearance_title">Apariencia</string>
     <string name="subtitle_appearance">Apariencia</string>
     <string name="subtitle_preview">Vista previa</string>

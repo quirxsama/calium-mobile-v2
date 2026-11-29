@@ -2514,7 +2514,7 @@
     <string name="settings_playback_page_buffer_description">内存、缓冲与磁盘缓存</string>
     <string name="settings_playback_page_p2p">P2P 串流</string>
     <string name="settings_playback_page_p2p_description">种子播放、模式与缓存</string>
-    <string name="settings_appearance_description">主题、应用图标与语言</string>
+    <string name="settings_appearance_description">主题与语言</string>
     <string name="settings_appearance_title">外观</string>
     <string name="subtitle_appearance">外观</string>
     <string name="subtitle_preview">预览</string>

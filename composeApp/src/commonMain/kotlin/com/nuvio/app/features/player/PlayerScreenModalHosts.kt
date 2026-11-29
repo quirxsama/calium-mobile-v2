@@ -99,6 +99,8 @@ internal fun PlayerScreenModalHosts(
     onSubmitIntroEndTimeChanged: (String) -> Unit,
     onSubmitIntroDismissed: () -> Unit,
     onSubmitIntroSuccess: () -> Unit,
+    subtitleFontSizeDisplaySp: Int = subtitleStyle.fontSizeSp,
+    onSubtitleStyleReset: (() -> Unit)? = null,
 ) {
     if (pendingP2pSwitch != null) {
         P2pConsentDialog(
@@ -161,6 +163,8 @@ internal fun PlayerScreenModalHosts(
         onAddonSubtitleSelected = onAddonSubtitleSelected,
         onFetchAddonSubtitles = onFetchAddonSubtitles,
         onStyleChanged = onSubtitleStyleChanged,
+        subtitleFontSizeDisplaySp = subtitleFontSizeDisplaySp,
+        onStyleReset = onSubtitleStyleReset,
         onSubtitleDelayChanged = onSubtitleDelayChanged,
         onSubtitleDelayReset = onSubtitleDelayReset,
         onAutoSyncCapture = onAutoSyncCapture,

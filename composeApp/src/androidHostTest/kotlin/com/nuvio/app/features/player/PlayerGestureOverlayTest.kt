@@ -82,7 +82,7 @@ class PlayerGestureOverlayTest {
                         currentFeedback = currentFeedback,
                         renderedFeedback = runtime.renderedGestureFeedback,
                         useLegacyLayout = useLegacyLayout.value,
-                        horizontalSafePadding = 0.dp,
+                        horizontalSafeInsets = PlayerHorizontalSafeInsets.None,
                         horizontalPadding = 0.dp,
                     )
                 }

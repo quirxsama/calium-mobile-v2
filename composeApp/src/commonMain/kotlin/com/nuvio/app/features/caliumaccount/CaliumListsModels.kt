@@ -71,7 +71,15 @@ internal data class CaliumListSummary(
     val isPublic: Boolean,
     val itemCount: Int,
     val likeCount: Int,
-)
+    /** Present for liked lists (`/api/lists/liked`); null for the caller's own lists. */
+    val ownerUsername: String? = null,
+    val ownerDisplayName: String? = null,
+    val ownerAvatarUrl: String? = null,
+) {
+    val ownerName: String?
+        get() = ownerDisplayName?.takeIf { it.isNotBlank() }
+            ?: ownerUsername?.takeIf { it.isNotBlank() }
+}
 
 internal data class CaliumListEntry(
     val animeId: String,
@@ -95,6 +103,9 @@ internal fun CaliumUserListWire.toSummary(): CaliumListSummary = CaliumListSumma
     // The detail route only includes `_count.likes`; the list route includes item counts.
     itemCount = if (items.isNotEmpty()) items.size else counts?.items ?: 0,
     likeCount = counts?.likes ?: 0,
+    ownerUsername = user?.username?.takeIf { it.isNotBlank() },
+    ownerDisplayName = user?.displayName?.takeIf { it.isNotBlank() },
+    ownerAvatarUrl = user?.avatarUrl?.takeIf { it.isNotBlank() },
 )
 
 internal fun CaliumListItemWire.toEntry(): CaliumListEntry = CaliumListEntry(

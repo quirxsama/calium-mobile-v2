@@ -28,6 +28,9 @@ internal object CaliumRoomCreation {
         }
     }
 
+    /** Whether a Calium shell is currently hosting room creation. */
+    fun isAvailable(): Boolean = active?.second != null
+
     /** Returns false when no Calium shell is hosting room creation. */
     fun open(source: CaliumRoomCreateSource): Boolean {
         val handler = active?.second ?: return false

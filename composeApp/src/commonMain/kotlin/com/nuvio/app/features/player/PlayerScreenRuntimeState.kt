@@ -109,10 +109,16 @@ internal class PlayerScreenRuntime(
     var addonSubtitles by mutableStateOf<List<AddonSubtitle>>(emptyList())
     var isLoadingAddonSubtitles by mutableStateOf(false)
 
-    var horizontalSafePadding: Dp = 0.dp
+    var horizontalSafeInsets: PlayerHorizontalSafeInsets = PlayerHorizontalSafeInsets.None
     var metrics: PlayerLayoutMetrics = PlayerLayoutMetrics.fromWidth(0.dp)
-    var sliderEdgePadding: Dp = 0.dp
+    var sliderEdgeInsets: PlayerHorizontalSafeInsets = PlayerHorizontalSafeInsets.None
     var overlayBottomPadding: Dp = 0.dp
+    /**
+     * Distance from the window bottom to the top of the HUD timeline, measured while the HUD is
+     * up. Provider cards are anchored just above the seek bar instead of above the whole column,
+     * so they sit next to the HUD rather than near the top of a short landscape window.
+     */
+    var hudTimelineAnchorHeight by mutableStateOf(0.dp)
     var sideGestureSystemEdgeExclusionPx: Float = 0f
     var horizontalSeekSystemEdgeExclusionPx: Float = 0f
     var resizeModeFitLabel: String = ""
@@ -168,6 +174,10 @@ internal class PlayerScreenRuntime(
     var shouldPlay by mutableStateOf(true)
     var resizeMode by mutableStateOf(playerSettingsUiState.resizeMode)
     var layoutSize by mutableStateOf(IntSize.Zero)
+    /** `media_kit`-equivalent viewport factor for the Calium reference subtitle size (0..1). */
+    var subtitleViewportScale by mutableStateOf(1f)
+    /** Platform font scale, removed for the reference size because the original replaced it. */
+    var subtitleFontScale by mutableStateOf(1f)
     var playbackSnapshot by mutableStateOf(PlayerPlaybackSnapshot())
     var playbackSnapshotKey by mutableStateOf<PlaybackKey?>(null)
     var playerController by mutableStateOf<PlayerEngineController?>(null)
@@ -209,7 +219,6 @@ internal class PlayerScreenRuntime(
     /** The source whose chapters [chapters] holds, so a rebuffer does not read them again. */
     var chaptersLoadedForSourceUrl: String? = null
     var showSubmitIntroModal by mutableStateOf(false)
-    var showSwitchEngineConfirm by mutableStateOf(false)
     var submitIntroSegmentType by mutableStateOf("intro")
     var submitIntroStartTimeStr by mutableStateOf("00:00")
     var submitIntroEndTimeStr by mutableStateOf("00:00")
@@ -262,6 +271,15 @@ internal class PlayerScreenRuntime(
     var showParentalGuide by mutableStateOf(false)
     var parentalGuideHasShown by mutableStateOf(false)
     var playbackStartedForParentalGuide by mutableStateOf(false)
+    /** One-shot "this episode is filler" banner for the current episode. */
+    var showFillerBanner by mutableStateOf(false)
+    /** Episode the filler banner state below belongs to; a new id restarts the one-shot decision. */
+    var fillerBannerEpisodeId by mutableStateOf<String?>(null)
+    /**
+     * The episode's banner decision is final (raised, known not-filler, or the opening passed).
+     * An [EpisodeFillerState.Unknown] payload never sets this, so a late payload can still decide.
+     */
+    var fillerBannerSpent by mutableStateOf(false)
     var nextEpisodeInfo by mutableStateOf<NextEpisodeInfo?>(null)
     var showNextEpisodeCard by mutableStateOf(false)
     var nextEpisodeCardDismissed by mutableStateOf(false)
@@ -270,6 +288,8 @@ internal class PlayerScreenRuntime(
     var nextEpisodeAutoPlayCountdown by mutableStateOf<Int?>(null)
     var nextEpisodeAutoPlayJob by mutableStateOf<Job?>(null)
     var nextEpisodeAutoPlayAutomatic by mutableStateOf(false)
+    /** Next episode the in-flight auto request was started for; a stale manual tap must not cancel it. */
+    var nextEpisodeAutoPlayTargetVideoId by mutableStateOf<String?>(null)
     var nextEpisodePreloadJob by mutableStateOf<Job?>(null)
     var nextEpisodePreloadTriggered by mutableStateOf(false)
     var pendingP2pSwitch by mutableStateOf<PendingPlayerP2pSwitch?>(null)
@@ -282,6 +302,13 @@ internal class PlayerScreenRuntime(
     var sourceFallbackAttempts = 0
     val sourceFallbackTriedKeys = mutableSetOf<String>()
     var sourceFallbackJob: Job? = null
+
+    /** Bounded provider-backed recovery for a Calium source that failed or whose link expired. */
+    var caliumRecoveryJob by mutableStateOf<Job?>(null)
+    var caliumRecoveryVideoId: String? = null
+    var caliumRecoveryAttempts = 0
+    var caliumRecoveryAttemptedSourceUrl: String? = null
+    val caliumRecoveryTriedUrls = mutableSetOf<String>()
 
     var showAudioModal by mutableStateOf(false)
     var showSubtitleModal by mutableStateOf(false)
@@ -301,9 +328,6 @@ internal class PlayerScreenRuntime(
     var pendingSeekTarget: Pair<Long, TimeMark>? = null
     var streamMediaInfo by mutableStateOf(PlayerMediaInfo())
     var playbackEngineOverride by mutableStateOf<AndroidPlaybackEngine?>(null)
-    var engineFailoverTriggered by mutableStateOf(false)
-    var engineFailoverDisarmed by mutableStateOf(false)
-    var engineFailoverSourceIdentity: String? = null
     var pendingEngineSwitchTrackPreference by mutableStateOf<PendingEngineSwitchTrackPreference?>(null)
     var audioTracks by mutableStateOf<List<AudioTrack>>(emptyList())
     var serverAudioTracks by mutableStateOf<List<AudioTrack>>(emptyList())

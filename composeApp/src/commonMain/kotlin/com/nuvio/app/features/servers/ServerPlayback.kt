@@ -1,8 +1,6 @@
 package com.nuvio.app.features.servers
 
 import co.touchlab.kermit.Logger
-import com.nuvio.app.features.player.AndroidPlaybackEngine
-import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamProxyHeaders
 import com.nuvio.app.isIos
@@ -152,8 +150,8 @@ internal object ServerPlayback {
     private fun List<ServerTrack>.selectedIndex(): Int? = firstOrNull { it.selected }?.index
 
     private fun capabilities() = ServerPlayerCapabilities(
-        directPlayAll = isIos ||
-            PlayerSettingsRepository.uiState.value.androidPlaybackEngine == AndroidPlaybackEngine.Libmpv,
+        // Calium Android decodes with ExoPlayer, which cannot play every server codec direct.
+        directPlayAll = isIos,
     )
 
     /** A queued report with its enqueue order, so stale progress reports can be skipped. */

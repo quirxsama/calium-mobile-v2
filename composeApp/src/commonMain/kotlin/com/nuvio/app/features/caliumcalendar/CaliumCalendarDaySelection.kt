@@ -63,6 +63,16 @@ internal fun calendarRelativeDay(
 }
 
 /**
+ * Index reached by stepping [delta] rows from [index], or null when the step
+ * would leave the calendar. Used by the day header's previous/next actions.
+ */
+internal fun calendarDayStepTarget(index: Int, delta: Int, dayCount: Int): Int? {
+    if (dayCount <= 0) return null
+    val target = index + delta
+    return target.takeIf { it in 0 until dayCount }
+}
+
+/**
  * Scroll offset that centers a day chip, clamped to the strip's scroll range.
  *
  * Mirrors Flutter's `_tabScrollOffset` in the mobile tab bar: the offset is the

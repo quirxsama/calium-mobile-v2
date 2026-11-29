@@ -19,9 +19,6 @@ import com.nuvio.app.features.watching.domain.isShortPlaceholderDuration
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.player_engine_switching_automatic_message
-import nuvio.composeapp.generated.resources.player_engine_switching_manual_message
 import kotlin.math.abs
 import kotlin.time.TimeSource
 
@@ -141,9 +138,6 @@ internal fun PlayerScreenRuntime.resetIdentityStateIfNeeded() {
     val sourceIdentity = sourcePlaybackKey
     if (lastResetSourcePlaybackIdentity != sourceIdentity) {
         lastResetSourcePlaybackIdentity = sourceIdentity
-        engineFailoverTriggered = false
-        engineFailoverDisarmed = false
-        engineFailoverSourceIdentity = null
         playbackEngineOverride = null
         autoFetchedAddonSubtitlesForKey = null
     }
@@ -499,75 +493,6 @@ internal fun PlayerScreenRuntime.persistPlaybackProgressTick() {
         action = null,
         percent = currentPlaybackProgressPercent(),
     )
-}
-
-internal val AndroidPlaybackEngine.switchTarget: AndroidPlaybackEngine
-    get() = if (this == AndroidPlaybackEngine.Libmpv) AndroidPlaybackEngine.ExoPlayer else AndroidPlaybackEngine.Libmpv
-
-internal fun PlayerScreenRuntime.switchPlaybackEngine() {
-    val target = playerController?.playbackEngine?.switchTarget ?: return
-    flushWatchProgress()
-    if (initialSeekApplied) {
-        activeInitialPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
-        activeInitialProgressFraction = null
-    }
-    // Capture the current track selection so it can be restored on the new engine.
-    rememberCurrentTrackPreferenceForEngineSwitch(target)
-    playbackEngineOverride = target
-    // A manual switch is an explicit user decision: never let the automatic engine
-    // failover drag the user back to the engine they just switched away from.
-    engineFailoverDisarmed = true
-    showGestureFeedback(
-        GestureFeedbackState(
-            messageRes = Res.string.player_engine_switching_manual_message,
-            messageArgs = listOf(target.label),
-        ),
-    )
-}
-
-/**
- * Switches to the opposite playback engine after a playback error, when the
- * "auto-switch engine on playback error" setting is enabled. Applies whichever engine is
- * selected; fires at most once per source, after the engine's own retries, and never after a
- * manual engine switch.
- *
- * @return true when the failover was started and the caller should swallow the error.
- */
-internal fun PlayerScreenRuntime.maybeFailoverPlaybackEngine(
-    resolvedAutoEngine: AndroidPlaybackEngine?,
-): Boolean {
-    if (!playerSettingsUiState.autoSwitchPlaybackEngineOnError) return false
-    if (engineFailoverDisarmed) return false
-    val sourceIdentity = activePlaybackIdentity
-    if (engineFailoverSourceIdentity == sourceIdentity) return false
-
-    val current = playerController?.playbackEngine
-        ?: playbackEngineOverride
-        ?: resolvedAutoEngine
-        ?: playerSettingsUiState.androidPlaybackEngine
-    val target = if (current == AndroidPlaybackEngine.Libmpv) {
-        AndroidPlaybackEngine.ExoPlayer
-    } else {
-        AndroidPlaybackEngine.Libmpv
-    }
-
-    engineFailoverTriggered = true
-    engineFailoverSourceIdentity = sourceIdentity
-    flushWatchProgress()
-    if (initialSeekApplied) {
-        activeInitialPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
-        activeInitialProgressFraction = null
-    }
-    // Capture the current track selection so it can be restored on the new engine.
-    rememberCurrentTrackPreferenceForEngineSwitch(target)
-    playbackEngineOverride = target
-    showGestureFeedback(
-        GestureFeedbackState(
-            messageRes = Res.string.player_engine_switching_automatic_message,
-            messageArgs = listOf(target.label),
-        ),
-    )
-    return true
 }
 
 internal fun PlayerScreenRuntime.openStreamInfo() {

@@ -24,18 +24,15 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.p2p.P2pSettingsRepository
-import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.isIos
 import com.nuvio.app.supportsPosterNavigationMotion
 import nuvio.composeapp.generated.resources.*
@@ -116,11 +113,7 @@ internal fun settingsSearchEntries(
 
     val categories = SettingsCategory.entries.associateWith { stringResource(it.labelRes) }
     val pageTitles = SettingsPage.entries.associateWith { stringResource(it.titleRes) }
-    val playerSettings by remember {
-        PlayerSettingsRepository.ensureLoaded()
-        PlayerSettingsRepository.uiState
-    }.collectAsStateWithLifecycle()
-    val playbackSections = visiblePlaybackSections(isIos, playerSettings.androidPlaybackEngine, P2pSettingsRepository.isVisible)
+    val playbackSections = visiblePlaybackSections(isIos, P2pSettingsRepository.isVisible)
     val entries = mutableListOf<SettingsSearchEntry>()
 
     fun add(
@@ -395,13 +388,6 @@ internal fun settingsSearchEntries(
             section = stringResource(Res.string.settings_appearance_nav_bar_style),
         )
     }
-    addRow(
-        page = SettingsPage.Appearance,
-        key = "app-icon",
-        title = stringResource(Res.string.settings_appearance_app_icon),
-        pageLabel = appearancePage,
-        section = stringResource(Res.string.settings_appearance_section_display),
-    )
     if (!isIos) {
         addRow(
             page = SettingsPage.Layout,
@@ -658,7 +644,6 @@ internal fun settingsSearchEntries(
             section = playbackDecoder,
             page = SettingsPage.PlaybackVideo,
             rows = listOf(
-                PlaybackSearchRow("auto-switch-engine", stringResource(Res.string.settings_playback_auto_switch_engine_on_error), stringResource(Res.string.settings_playback_auto_switch_engine_on_error_description), page = SettingsPage.PlaybackPlayer),
                 PlaybackSearchRow("decoder-priority", stringResource(Res.string.settings_playback_decoder_priority)),
                 PlaybackSearchRow("dv7-hevc", stringResource(Res.string.settings_playback_map_dv7_to_hevc), stringResource(Res.string.settings_playback_map_dv7_to_hevc_description)),
                 PlaybackSearchRow("tunneled-playback", stringResource(Res.string.settings_playback_tunneled_playback), stringResource(Res.string.settings_playback_tunneled_playback_description)),

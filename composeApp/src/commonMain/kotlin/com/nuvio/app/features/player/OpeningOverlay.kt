@@ -44,7 +44,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -62,7 +61,7 @@ internal fun OpeningOverlay(
     logo: String?,
     title: String?,
     onBack: () -> Unit,
-    horizontalSafePadding: Dp,
+    horizontalSafeInsets: PlayerHorizontalSafeInsets,
     modifier: Modifier = Modifier,
     message: String? = null,
     progress: Float? = null,
@@ -123,7 +122,7 @@ internal fun OpeningOverlay(
                 .align(Alignment.TopEnd)
                 .padding(LocalVerticalBarPadding.current)
                 .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Top))
-                .padding(top = 20.dp, start = horizontalSafePadding, end = horizontalSafePadding + 20.dp),
+                .padding(top = 20.dp, start = horizontalSafeInsets.start, end = horizontalSafeInsets.end + 20.dp),
             containerColor = Color.Black.copy(alpha = 0.3f),
             contentColor = Color.White,
             buttonSize = 44.dp,

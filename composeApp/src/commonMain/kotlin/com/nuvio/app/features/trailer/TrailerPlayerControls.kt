@@ -40,7 +40,8 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.nuvioTypeScale
 import com.nuvio.app.features.player.PlayPauseControlButton
 import com.nuvio.app.features.player.PlayerHeaderIconButton
-import com.nuvio.app.features.player.playerHorizontalSafePadding
+import com.nuvio.app.features.player.PlayerHorizontalSafeInsets
+import com.nuvio.app.features.player.playerHorizontalSafeInsets
 import com.nuvio.app.features.player.PlayerLayoutMetrics
 import com.nuvio.app.features.player.PlayerSeekBar
 import kotlinx.coroutines.delay
@@ -72,10 +73,10 @@ internal fun TrailerPlayerControls(
         ),
     ) {
         val metrics = PlayerLayoutMetrics.fromWidth(maxWidth)
-        val horizontalPadding = if (fullscreen) {
-            playerHorizontalSafePadding() + metrics.horizontalPadding
+        val horizontalSafeInsets = if (fullscreen) {
+            playerHorizontalSafeInsets().plus(metrics.horizontalPadding)
         } else {
-            8.dp
+            PlayerHorizontalSafeInsets(8.dp, 8.dp)
         }
         AnimatedVisibility(
             visible = controlsVisible || !state.snapshot.isPlaying || isScrubbing || !canControlPlayback,
@@ -88,7 +89,7 @@ internal fun TrailerPlayerControls(
                         modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
                             .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)))
                             .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Top))
-                            .padding(horizontal = horizontalPadding)
+                            .padding(start = horizontalSafeInsets.start, end = horizontalSafeInsets.end)
                             .padding(top = metrics.verticalPadding / 4),
                         verticalAlignment = Alignment.Top,
                     ) {
@@ -139,7 +140,7 @@ internal fun TrailerPlayerControls(
                                     WindowInsets.safeContent.only(WindowInsetsSides.Bottom),
                                 ) else Modifier,
                             )
-                            .padding(horizontal = horizontalPadding)
+                            .padding(start = horizontalSafeInsets.start, end = horizontalSafeInsets.end)
                             .padding(bottom = if (fullscreen) metrics.sliderBottomOffset else 4.dp),
                     ) {
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {

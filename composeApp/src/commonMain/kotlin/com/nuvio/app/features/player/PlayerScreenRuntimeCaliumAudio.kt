@@ -1,6 +1,7 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.runtime.LaunchedEffect
+import co.touchlab.kermit.Logger
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.player.skip.NextEpisodeInfo
@@ -11,42 +12,19 @@ import com.nuvio.app.features.streams.StreamsUiState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+private val caliumProviderLog = Logger.withTag("CaliumPlayerSources")
+
 /**
  * Player bridge for providers that ship every audio language as a separate stream URL with one
  * variant per quality (Calium). Only providers using this addon id are touched; every other source
  * keeps the engine's embedded audio track list untouched.
- *
- * The value must stay in sync with the Calium content provider's addon id; it is duplicated here
- * so the player tree does not depend on the content layer at compile time.
  */
-internal const val CALIUM_PLAYER_PROVIDER_ID = "calium"
-
 internal data class CaliumAudioSelection(
     val tracks: List<AudioTrack>,
     val selectedIndex: Int,
     val groups: List<CaliumAudioGroup>,
     val streams: List<StreamItem>,
 )
-
-internal fun StreamItem.toCaliumAudioVariantOrNull(): CaliumAudioVariant? {
-    if (!addonId.equals(CALIUM_PLAYER_PROVIDER_ID, ignoreCase = true)) return null
-    val url = playableDirectUrl ?: return null
-    val label = sourceName?.trim()?.takeIf { it.isNotEmpty() }
-        ?: description?.trim()?.takeIf { it.isNotEmpty() }
-        ?: addonName
-    val key = behaviorHints.bingeGroup?.trim()?.takeIf { it.isNotEmpty() }
-        ?: sourceName?.trim()?.takeIf { it.isNotEmpty() }
-        ?: label
-    return CaliumAudioVariant(
-        groupKey = key,
-        groupLabel = label,
-        qualityLabel = name?.trim()?.takeIf { it.isNotEmpty() },
-        url = url,
-    )
-}
-
-internal fun StreamItem.caliumAudioGroupKey(): String? =
-    toCaliumAudioVariantOrNull()?.groupKey
 
 /**
  * Timing for the episode that is actually playing. Provider timing for this exact video id wins;
@@ -129,6 +107,7 @@ internal suspend fun PlayerScreenRuntime.refreshProvidedSourceStreams(force: Boo
     providedSourceStreamsLoading = true
     providedSourceStreamsLoaded = false
     val sources = fetchProvidedSources(requestedVideoId, activeSeasonNumber, activeEpisodeNumber)
+        ?: PlayerProvidedSources()
     if (providedSourceRequestKey != key) return
     storeProvidedTiming(requestedVideoId, sources.timing)
     providedSourceStreams = sources.streams.filter { it.playableDirectUrl != null }
@@ -139,16 +118,26 @@ internal suspend fun PlayerScreenRuntime.refreshProvidedSourceStreams(force: Boo
 /** Streams and timing the provider exposes for a neighbouring episode, used by auto-next. */
 internal suspend fun PlayerScreenRuntime.fetchProvidedSourcesForEpisode(
     episode: NextEpisodeInfo,
-): PlayerProvidedSources = fetchProvidedSources(episode.videoId, episode.season, episode.episode)
+): PlayerProvidedSources =
+    fetchProvidedSources(episode.videoId, episode.season, episode.episode) ?: PlayerProvidedSources()
 
 /** Streams and timing the provider exposes for the episode that is playing, used by retry. */
 internal suspend fun PlayerScreenRuntime.fetchProvidedSourcesForActiveItem(): PlayerProvidedSources =
+    fetchProvidedSourcesForActiveItemOrNull() ?: PlayerProvidedSources()
+
+/**
+ * The same request, but null when the bridge itself failed (network, auth, a provider bug) instead
+ * of answering with no variants. Recovery uses it so a provider failure is not mistaken for "this
+ * URL has no replacement"; every other caller keeps the empty result it always got.
+ */
+internal suspend fun PlayerScreenRuntime.fetchProvidedSourcesForActiveItemOrNull(): PlayerProvidedSources? =
     fetchProvidedSources(activeVideoId, activeSeasonNumber, activeEpisodeNumber)
 
 /** Streams and timing the provider exposes for a specific episode, used by room switching. */
 internal suspend fun PlayerScreenRuntime.fetchProvidedSourcesForVideo(
     video: MetaVideo,
-): PlayerProvidedSources = fetchProvidedSources(video.id, video.season, video.episode)
+): PlayerProvidedSources =
+    fetchProvidedSources(video.id, video.season, video.episode) ?: PlayerProvidedSources()
 
 /** The next episode's stream that keeps the current language and quality, if the provider has it. */
 internal fun selectProvidedEpisodeStream(
@@ -186,7 +175,7 @@ private suspend fun PlayerScreenRuntime.fetchProvidedSources(
     videoId: String?,
     season: Int?,
     episode: Int?,
-): PlayerProvidedSources {
+): PlayerProvidedSources? {
     if (!PlayerSourceStreamsProvider.isInstalled) return PlayerProvidedSources()
     if (!isCaliumPlayback()) return PlayerProvidedSources()
     return try {
@@ -202,8 +191,12 @@ private suspend fun PlayerScreenRuntime.fetchProvidedSources(
         )
     } catch (error: CancellationException) {
         throw error
-    } catch (_: Exception) {
-        PlayerProvidedSources()
+    } catch (error: Exception) {
+        // The provider owns the network and the cache, so its failure is not the same as "no
+        // variants". Keep the reason visible in the log; only the type is recorded because a
+        // message can carry a signed media URL.
+        caliumProviderLog.w { "Provider sources failed: ${error::class.simpleName}" }
+        null
     }
 }
 
@@ -222,6 +215,7 @@ internal fun PlayerScreenRuntime.requestProvidedEpisodeSources(episode: MetaVide
     )
     scope.launch {
         val sources = fetchProvidedSources(episode.id, episode.season, episode.episode)
+            ?: PlayerProvidedSources()
         if (token != providedEpisodeRequestToken) return@launch
         storeProvidedTiming(episode.id, sources.timing)
         providedEpisodeStreamsUiState = providedStreamsUiState(
@@ -374,7 +368,7 @@ internal fun PlayerScreenRuntime.reconcileCaliumAudioDefaults() {
     if (groups.isEmpty()) return
 
     val group = groups.firstOrNull {
-        it.audioPreference() == playerSettingsUiState.caliumDefaultAudioGroup
+        it.matchesAudioPreference(playerSettingsUiState.caliumDefaultAudioGroup)
     } ?: return
     val variant = group.variantMatching(playerSettingsUiState.caliumDefaultQuality.storedValue)
     caliumDefaultReconciledKey = preferenceKey
@@ -418,9 +412,4 @@ internal fun PlayerScreenRuntime.BindCaliumAudioDefaults() {
     ) {
         reconcileCaliumAudioDefaults()
     }
-}
-
-internal fun CaliumAudioGroup.languageCodeOrNull(): String? {
-    val code = key.substringAfterLast(':').trim()
-    return code.takeIf { it.length in 2..3 && it.all(Char::isLetter) }
 }

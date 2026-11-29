@@ -2561,7 +2561,7 @@
     <string name="settings_playback_page_buffer_description">Пам’ять, буферизація та дисковий кеш</string>
     <string name="settings_playback_page_p2p">P2P-трансляція</string>
     <string name="settings_playback_page_p2p_description">Відтворення торрентів, профіль і кеш</string>
-    <string name="settings_appearance_description">Теми, іконка додатка та мова</string>
+    <string name="settings_appearance_description">Теми та мова</string>
     <string name="settings_appearance_title">Вигляд</string>
     <string name="subtitle_appearance">Вигляд</string>
     <string name="subtitle_preview">Попередній перегляд</string>

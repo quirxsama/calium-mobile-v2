@@ -339,6 +339,7 @@
     <string name="collections_pinned">Pinned</string>
     <string name="collections_tab_all">All</string>
     <string name="collections_your_collections">Your Collections</string>
+    <string name="compose_about_calium_developer">Calium developer: Quirx</string>
     <string name="compose_about_made_with">Made with ❤️ by Tapframe and friends</string>
     <string name="compose_about_version_format">Version %1$s (%2$s)</string>
     <string name="compose_action_off">Off</string>
@@ -589,6 +590,7 @@
     <string name="settings_licenses_attributions_haze_body">Used for background blur effects. Created by Chris Banes.</string>
     <string name="settings_licenses_attributions_haze_license">Licensed under the Apache License, Version 2.0.</string>
     <string name="settings_licenses_attributions_nuvio_title">Nuvio Mobile</string>
+    <string name="settings_licenses_attributions_nuvio_credit">Nuvio Mobile is made with ❤️ by Tapframe and friends.</string>
     <string name="settings_licenses_attributions_nuvio_body">Source code and license terms are available in the project repository.</string>
     <string name="settings_licenses_attributions_nuvio_license">Licensed under the GNU General Public License v3.0.</string>
     <string name="settings_licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>
@@ -1166,12 +1168,19 @@
     <string name="settings_playback_calium_audio">Default audio</string>
     <string name="settings_playback_calium_audio_original">Original audio</string>
     <string name="settings_playback_calium_audio_turkish">Turkish dub</string>
+    <string name="settings_playback_calium_audio_english">English dub</string>
+    <string name="settings_playback_calium_audio_japanese">Japanese audio</string>
     <string name="settings_playback_calium_audio_original_description">Uses the provider&apos;s original-language track when one is available.</string>
     <string name="settings_playback_calium_audio_turkish_description">Uses the Turkish dub when the provider has it; otherwise plays the original audio.</string>
+    <string name="settings_playback_calium_audio_english_description">Uses the English dub when the provider has it; otherwise plays the original audio.</string>
+    <string name="settings_playback_calium_audio_japanese_description">Uses the Japanese audio when the provider has it; otherwise plays the original audio.</string>
     <string name="settings_playback_calium_quality">Default quality</string>
     <string name="settings_playback_calium_quality_best">Best available</string>
     <string name="settings_playback_calium_quality_best_description">Uses the highest quality the provider offers.</string>
+    <string name="settings_playback_calium_quality_high_description">Used only when the provider offers this resolution; otherwise the best available quality plays.</string>
     <string name="settings_playback_calium_quality_fallback_description">Falls back to the best available quality when this one is missing.</string>
+    <string name="settings_playback_calium_experimental_subtitles">Experimental subtitle search</string>
+    <string name="settings_playback_calium_experimental_subtitles_description">Searches OpenSubtitles for extra subtitles. Calium subtitles stay the default; community results may not match.</string>
     <string name="settings_playback_preferred_subtitle_language">Preferred Language</string>
     <string name="settings_playback_presets">Presets</string>
     <string name="settings_playback_regex_matches_against">Matches against stream name/title/description/addon/url. Example: 4K|2160p|Remux</string>
@@ -1857,6 +1866,14 @@
     <string name="calium_calendar_today">Today</string>
     <string name="calium_calendar_tomorrow">Tomorrow</string>
     <string name="calium_calendar_yesterday">Yesterday</string>
+    <string name="calium_calendar_loading">Loading releases&#8230;</string>
+    <string name="calium_calendar_previous_day">Previous day</string>
+    <string name="calium_calendar_next_day">Next day</string>
+    <string name="calium_calendar_on_air">Airing</string>
+    <plurals name="calium_calendar_release_count">
+        <item quantity="one">%1$d release</item>
+        <item quantity="other">%1$d releases</item>
+    </plurals>
     <string name="details_networks">Networks</string>
     <string name="details_no_addon_meta">No addon provides meta for this content.</string>
     <string name="download_failed">Download failed</string>
@@ -2614,7 +2631,7 @@
     <string name="settings_playback_page_buffer_description">Memory, buffering, and disk cache</string>
     <string name="settings_playback_page_p2p">P2P streaming</string>
     <string name="settings_playback_page_p2p_description">Torrent playback, profile, and cache</string>
-    <string name="settings_appearance_description">Themes, app icon, and language</string>
+    <string name="settings_appearance_description">Themes and language</string>
     <string name="settings_appearance_title">Appearance</string>
     <string name="subtitle_appearance">Appearance</string>
     <string name="subtitle_preview">Preview</string>

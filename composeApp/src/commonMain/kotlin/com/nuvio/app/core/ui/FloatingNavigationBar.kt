@@ -15,6 +15,8 @@ internal class FloatingNavigationItem(
     val onClick: () -> Unit,
     val icon: ImageVector? = null,
     val drawable: DrawableResource? = null,
+    /** Unread count drawn as a badge on the item. Zero or less hides the badge. */
+    val badgeCount: Int = 0,
     val content: (@Composable (onClick: () -> Unit) -> Unit)? = null,
 )
 

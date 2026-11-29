@@ -2548,7 +2548,7 @@ Therefore, duplicate the values-he directory as values-iw. Keep both directories
     <string name="settings_playback_page_buffer_description">זיכרון, אגירה ומטמון דיסק</string>
     <string name="settings_playback_page_p2p">סטרימינג P2P</string>
     <string name="settings_playback_page_p2p_description">הפעלת טורנטים, פרופיל ומטמון</string>
-    <string name="settings_appearance_description">ערכות נושא, סמל אפליקציה ושפה</string>
+    <string name="settings_appearance_description">ערכות נושא ושפה</string>
     <string name="settings_appearance_title">מראה</string>
     <string name="subtitle_appearance">מראה</string>
     <string name="subtitle_preview">תצוגה מקדימה</string>

@@ -2534,7 +2534,7 @@
     <string name="settings_playback_page_buffer_description">Geheugen, buffering en schijfcache</string>
     <string name="settings_playback_page_p2p">P2P-streaming</string>
     <string name="settings_playback_page_p2p_description">Torrents afspelen, profiel en cache</string>
-    <string name="settings_appearance_description">Thema’s, app-pictogram en taal</string>
+    <string name="settings_appearance_description">Thema’s en taal</string>
     <string name="settings_appearance_title">Uiterlijk</string>
     <string name="subtitle_appearance">Uiterlijk</string>
     <string name="subtitle_preview">Voorbeeld</string>

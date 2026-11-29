@@ -130,6 +130,10 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         credentialRefreshJob?.cancel()
         credentialRefreshJob = null
         credentialRefreshAttemptedSourceUrl = null
+        // The item's attempt budget survives a switch; only the URL marker starts over.
+        caliumRecoveryJob?.cancel()
+        caliumRecoveryJob = null
+        caliumRecoveryAttemptedSourceUrl = null
         initialLoadCompleted = false
         lastProgressPersistEpochMs = 0L
         previousIsPlaying = false
@@ -165,9 +169,15 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         val startupTimeoutSeconds = playerSettingsUiState.streamAutoPlayFallbackStartupTimeoutSeconds
         delay(startupTimeoutSeconds * 1_000L)
         if (!initialLoadCompleted && errorMessage == null) {
-            tryFallbackToNextSourceAfterError(
-                getString(Res.string.player_error_source_startup_timeout, startupTimeoutSeconds),
+            val startupTimeoutMessage = getString(
+                Res.string.player_error_source_startup_timeout,
+                startupTimeoutSeconds,
             )
+            // Provider-owned Calium playback never reaches the add-on fallback: it either recovers
+            // through the provider or reports the timeout itself.
+            if (!handleCaliumPlaybackFailure(startupTimeoutMessage)) {
+                tryFallbackToNextSourceAfterError(startupTimeoutMessage)
+            }
         }
     }
 
@@ -264,7 +274,8 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     }
 
     val subtitlePreferenceKey = listOf(
-        playerSettingsUiState.preferredSubtitleLanguage,
+        effectivePreferredSubtitleLanguage,
+        playerSettingsUiState.preferredSubtitleLanguageExplicit.toString(),
         playerSettingsUiState.secondaryPreferredSubtitleLanguage.orEmpty(),
         subtitleStyle.useForcedSubtitles,
     ).joinToString("|")
@@ -284,7 +295,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         lastSubtitlePreferenceKey = subtitlePreferenceKey
 
         controller.applySubtitlePreferences(
-            preferredLanguage = playerSettingsUiState.preferredSubtitleLanguage,
+            preferredLanguage = effectivePreferredSubtitleLanguage,
             secondaryPreferredLanguage = playerSettingsUiState.secondaryPreferredSubtitleLanguage,
             useForcedSubtitles = subtitleStyle.useForcedSubtitles,
             autoSelectionApplied = preferredSubtitleSelectionApplied,
@@ -505,6 +516,7 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
         snapshotSignals.isPlaying,
         snapshotSignals.isLoading,
         showParentalGuide,
+        showFillerBanner,
         errorMessage,
     ) {
         if (
@@ -513,6 +525,7 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
             !playbackSnapshot.isPlaying ||
             playbackSnapshot.isLoading ||
             showParentalGuide ||
+            showFillerBanner ||
             errorMessage != null
         ) {
             return@LaunchedEffect
@@ -642,6 +655,56 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         }
     }
 
+    // The filler marker is decided once per episode, from the known parent payload. `Unknown`
+    // (payload not loaded yet) is not a decision: it is left pending so the payload can still
+    // decide inside the opening window. No timer is involved - the only bound is the playhead
+    // crossing [FillerBannerStartWindowMs], which spends the marker without raising it.
+    val episodeFillerState = remember(
+        activeVideoId,
+        activeSeasonNumber,
+        activeEpisodeNumber,
+        playerMetaVideos,
+    ) {
+        currentEpisodeFillerState()
+    }
+
+    LaunchedEffect(activeVideoId, episodeFillerState, playbackSnapshot.isPlaying, playerControlsLocked) {
+        val episodeId = activeVideoId ?: return@LaunchedEffect
+        if (fillerBannerEpisodeId != episodeId) {
+            // A new episode owns a fresh decision; a banner frame from the previous one is stale.
+            fillerBannerEpisodeId = episodeId
+            fillerBannerSpent = false
+            showFillerBanner = false
+        }
+        if (playerControlsLocked) {
+            // The locked overlay owns the frame; an already-raised banner must not replay when
+            // the controls are unlocked.
+            showFillerBanner = false
+            return@LaunchedEffect
+        }
+        if (fillerBannerSpent) return@LaunchedEffect
+        if (!playbackSnapshot.isPlaying) return@LaunchedEffect
+        if (playbackSnapshot.positionMs > FillerBannerStartWindowMs) {
+            // The opening is over (resume or jump): spend the marker without showing it.
+            fillerBannerSpent = true
+            return@LaunchedEffect
+        }
+        when (episodeFillerState) {
+            // Leave it pending: the provider payload has not arrived and must not be read as
+            // "not filler". A later payload/play-state change re-enters here inside the window.
+            EpisodeFillerState.Unknown -> Unit
+            EpisodeFillerState.NotFiller -> fillerBannerSpent = true
+            EpisodeFillerState.Filler -> {
+                fillerBannerSpent = true
+                showFillerBanner = fillerBannerApplies(
+                    fillerState = episodeFillerState,
+                    isPlaying = true,
+                    positionMs = playbackSnapshot.positionMs,
+                )
+            }
+        }
+    }
+
     // Provider variants/timing describe one item; drop other items' entries and the manual source
     // list when the player moves to another episode. Timing fetched for the new episode is kept.
     LaunchedEffect(activeVideoId) {
@@ -701,9 +764,17 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         }
     }
 
+    // Exact IMDb id available for this content, if any. It may arrive after the first
+    // composition (Calium resolves tmdb_id -> IMDb), so it is also a LaunchedEffect key.
+    val contentImdbId = parentMetaId.takeIf { it.startsWith("tt") }
+        ?: (metaUiState.meta ?: playerMeta)
+            ?.takeIf { it.id == parentMetaId }
+            ?.imdbId
+            ?.takeIf { it.startsWith("tt") }
+
     LaunchedEffect(
         activeVideoId, parentMetaId, parentMetaType, contentType, activeSeasonNumber, activeEpisodeNumber,
-        playerSettingsUiState.skipIntroEnabled, networkCondition, providedSourceTimings,
+        playerSettingsUiState.skipIntroEnabled, networkCondition, providedSourceTimings, contentImdbId,
     ) {
         skipIntervals = emptyList()
         apiSkipIntervals = emptyList()
@@ -723,7 +794,6 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         val providerTiming = sourceTimingForActiveItem()
         val sourceIntro = if (
             playerSettingsUiState.skipIntroEnabled &&
-            !(contentType ?: parentMetaType).equals("movie", ignoreCase = true) &&
             providerTiming != null
         ) {
             providerTiming.introSkipInterval()?.let(::listOf).orEmpty()
@@ -740,7 +810,10 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         val vid = activeVideoId
         if (!playerSettingsUiState.skipIntroEnabled) return@LaunchedEffect
         if ((contentType ?: parentMetaType).equals("movie", ignoreCase = true)) {
-            val api = SkipIntroRepository.getMovieSkipIntervals(parentMetaId, vid)
+            val api = SkipIntroRepository.getMovieSkipIntervals(
+                contentId = contentImdbId ?: parentMetaId,
+                videoId = vid,
+            )
             apiSkipIntervals = api
             recomputeMergedSkipIntervals()
             return@LaunchedEffect
@@ -752,11 +825,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         launch {
             // Bounded so a slow provider never stalls the player.
             val intervals = withTimeoutOrNull(SKIP_INTERVAL_RESOLVE_TIMEOUT_MS) {
-                val imdbFromContent = parentMetaId.takeIf { it.startsWith("tt") }
-                    ?: (metaUiState.meta ?: playerMeta)
-                        ?.takeIf { it.id == parentMetaId }
-                        ?.imdbId
-                        ?.takeIf { it.startsWith("tt") }
+                val imdbFromContent = contentImdbId
                 when {
                     vid.startsWith("mal:") -> {
                         val malId = vid.removePrefix("mal:").substringBefore(':')
@@ -767,7 +836,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
                         SkipIntroRepository.getSkipIntervalsForKitsu(kitsuId = kitsuId, episode = episode, imdbId = imdbFromContent, imdbSeason = season, imdbEpisode = episode)
                     }
                     else -> SkipIntroRepository.getSkipIntervals(
-                        imdbId = vid.substringBefore(':').takeIf { it.startsWith("tt") },
+                        imdbId = skipLookupImdbId(vid, imdbFromContent),
                         season = season,
                         episode = episode,
                     )
@@ -781,8 +850,9 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
     // Provider timing describes one item only. Recompute the lead for the episode that is playing
     // (and clear it when that episode has no marker), so a switch never keeps the old prompt time.
     LaunchedEffect(activeVideoId, playbackSnapshot.durationMs, providedSourceTimings) {
+        val timing = sourceTimingForActiveItem()
         nextEpisodePromptLeadMs = nextEpisodePromptLeadFromSource(
-            promptAtMs = sourceTimingForActiveItem()?.nextEpisodePromptAtMs,
+            promptAtMs = timing?.nextEpisodePromptAtMs,
             durationMs = playbackSnapshot.durationMs,
         )
     }

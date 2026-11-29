@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calium_episode_search_action">Search episodes</string>
+    <string name="calium_episode_search_subtitle">All seasons • %1$d episodes</string>
+    <string name="calium_episode_search_title">Search episodes</string>
+    <string name="calium_episode_search_placeholder">Title or episode number</string>
+    <string name="calium_episode_search_hint">Numbers match every season. Try 1050, S21E1050 or a title.</string>
+    <string name="calium_episode_search_results">%1$d matches</string>
+    <string name="calium_episode_search_empty">No episode matches “%1$s”.</string>
+    <string name="calium_episode_search_close">Close search</string>
+    <string name="calium_episode_search_clear">Clear search</string>
+    <string name="calium_episode_search_download_description">Download %1$s</string>
+    <string name="calium_episode_controls_sort_newest">Sort newest first</string>
+    <string name="calium_episode_controls_sort_oldest">Sort oldest first</string>
+    <string name="calium_episode_controls_select_all">Select all</string>
+    <string name="calium_episode_controls_deselect_all">Deselect all</string>
+</resources>

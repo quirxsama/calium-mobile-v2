@@ -2573,7 +2573,7 @@
     <string name="settings_playback_page_buffer_description">Memória, pufferelés és lemezgyorsítótár</string>
     <string name="settings_playback_page_p2p">P2P-streamelés</string>
     <string name="settings_playback_page_p2p_description">Torrentlejátszás, profil és gyorsítótár</string>
-    <string name="settings_appearance_description">Témák, alkalmazásikon és nyelv</string>
+    <string name="settings_appearance_description">Témák és nyelv</string>
     <string name="settings_appearance_title">Megjelenés</string>
     <string name="subtitle_appearance">Megjelenés</string>
     <string name="subtitle_preview">Előnézet</string>

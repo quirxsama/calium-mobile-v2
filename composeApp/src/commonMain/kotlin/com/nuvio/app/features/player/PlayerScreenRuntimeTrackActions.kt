@@ -1,7 +1,28 @@
 package com.nuvio.app.features.player
 
 internal val PlayerScreenRuntime.subtitleStyle: SubtitleStyleState
-    get() = playerSettingsUiState.subtitleStyle
+    get() = playerSettingsUiState.subtitleStyle.withCaliumViewportScale(
+        enabled = playerSettingsUiState.caliumDefaultSubtitleSizeActive,
+        viewportScale = subtitleViewportScale,
+        fontScale = subtitleFontScale,
+    )
+
+/**
+ * The language the player should pre-select. On Calium playback the original player defaulted to
+ * Turkish whenever the stream shipped it, but only while the user has never chosen a subtitle
+ * language. Stored `none`, any language, `device`, `forced` or a per-title pick always win.
+ */
+internal val PlayerScreenRuntime.effectivePreferredSubtitleLanguage: String
+    get() = if (
+        usesCaliumSubtitleLanguageDefault(
+            isCaliumPlayback = isCaliumPlayback(),
+            preferenceExplicit = playerSettingsUiState.preferredSubtitleLanguageExplicit,
+        )
+    ) {
+        CALIUM_DEFAULT_SUBTITLE_LANGUAGE
+    } else {
+        playerSettingsUiState.preferredSubtitleLanguage
+    }
 
 internal val PlayerScreenRuntime.isAssSubtitleStyleActive: Boolean
     get() {
@@ -11,17 +32,40 @@ internal val PlayerScreenRuntime.isAssSubtitleStyleActive: Boolean
     }
 
 internal val PlayerScreenRuntime.activeSubtitleStyle: SubtitleStyleState
-    get() = if (isAssSubtitleStyleActive) playerSettingsUiState.assSubtitleStyle else subtitleStyle
+    get() = if (isAssSubtitleStyleActive) {
+        // ASS keeps its own size model; the Calium reference conversion must not touch it.
+        subtitleStyleForControls
+    } else {
+        subtitleStyle
+    }
+
+/** Size shown by the appearance controls: the rendered size, not the stored reference. */
+internal val PlayerScreenRuntime.subtitleFontSizeForControls: Int
+    get() = activeSubtitleStyle.fontSizeSp
+
+/** Stored style for the controls/preview: the Calium reference size stays the editable model. */
+internal val PlayerScreenRuntime.subtitleStyleForControls: SubtitleStyleState
+    get() = if (isAssSubtitleStyleActive) playerSettingsUiState.assSubtitleStyle else playerSettingsUiState.subtitleStyle
 
 internal val PlayerScreenRuntime.activeAddonSubtitleType: String
     get() = contentType ?: parentMetaType
 
 internal val PlayerScreenRuntime.addonSubtitleFetchKey: String?
-    get() = buildAddonSubtitleFetchKey(
-        addons = addonsUiState.addons,
-        type = activeAddonSubtitleType,
-        videoId = activeVideoId,
-    )
+    get() {
+        val type = activeAddonSubtitleType.takeIf { it.isNotBlank() } ?: return null
+        val videoId = activeVideoId?.takeIf { it.isNotBlank() } ?: return null
+        // Calium always carries a key so switching the experiment off also clears the extra
+        // list through the same effect. The addon list itself is never consulted for Calium.
+        if (isCaliumPlayback()) {
+            return "calium-subtitles|$type|$videoId|" +
+                playerSettingsUiState.caliumExperimentalSubtitles
+        }
+        return buildAddonSubtitleFetchKey(
+            addons = addonsUiState.addons,
+            type = type,
+            videoId = videoId,
+        )
+    }
 
 internal val PlayerScreenRuntime.visibleAddonSubtitles: List<AddonSubtitle>
     get() {
@@ -205,20 +249,28 @@ private fun PlayerScreenRuntime.tryAutoSelectPreferredSubtitleFromAvailableTrack
 ) {
     if (isUserExplicitSubtitleSelection) return
 
-    val preferredSubtitleLanguage = normalizeLanguageCode(
-        playerSettingsUiState.preferredSubtitleLanguage,
+    val caliumDefaultLanguage = usesCaliumSubtitleLanguageDefault(
+        isCaliumPlayback = isCaliumPlayback(),
+        preferenceExplicit = playerSettingsUiState.preferredSubtitleLanguageExplicit,
     )
-    val preferredSubtitleTargets = if (
-        preferredSubtitleLanguage == SubtitleLanguageOption.NONE ||
-        preferredSubtitleLanguage == SubtitleLanguageOption.FORCED
-    ) {
-        emptyList()
+    val preferredSubtitleTargets = if (caliumDefaultLanguage) {
+        listOf(CALIUM_DEFAULT_SUBTITLE_LANGUAGE)
     } else {
-        resolvePreferredSubtitleLanguageTargets(
-            preferredSubtitleLanguage = playerSettingsUiState.preferredSubtitleLanguage,
-            secondaryPreferredSubtitleLanguage = playerSettingsUiState.secondaryPreferredSubtitleLanguage,
-            deviceLanguages = DeviceLanguagePreferences.preferredLanguageCodes(),
+        val preferredSubtitleLanguage = normalizeLanguageCode(
+            playerSettingsUiState.preferredSubtitleLanguage,
         )
+        if (
+            preferredSubtitleLanguage == SubtitleLanguageOption.NONE ||
+            preferredSubtitleLanguage == SubtitleLanguageOption.FORCED
+        ) {
+            emptyList()
+        } else {
+            resolvePreferredSubtitleLanguageTargets(
+                preferredSubtitleLanguage = playerSettingsUiState.preferredSubtitleLanguage,
+                secondaryPreferredSubtitleLanguage = playerSettingsUiState.secondaryPreferredSubtitleLanguage,
+                deviceLanguages = DeviceLanguagePreferences.preferredLanguageCodes(),
+            )
+        }
     }
     val primaryTarget = preferredSubtitleTargets.firstOrNull()
 
@@ -231,18 +283,28 @@ private fun PlayerScreenRuntime.tryAutoSelectPreferredSubtitleFromAvailableTrack
         val isPrimarySatisfied = primaryTarget != null && currentSelectedLang != null &&
             SubtitleLanguageMatching.matchesLanguageCode(currentSelectedLang, primaryTarget)
         val hasBetterAddonMatch = !isPrimarySatisfied && primaryTarget != null &&
-            addonSubtitles.any { SubtitleLanguageMatching.matchesLanguageCode(it.language, primaryTarget) }
+            addonSubtitles.any { subtitle ->
+                addonSubtitleMatchesSelectionTarget(subtitle, primaryTarget, caliumDefaultLanguage)
+            }
         if (!hasBetterAddonMatch) return
     }
 
     val selectedAudioTrack = audioTracks.firstOrNull { track -> track.index == selectedAudioIndex }
         ?: audioTracks.firstOrNull { it.isSelected }
-    val selectionPlan = resolveSubtitleAutoSelectionPlan(
-        selectedAudioTrack = selectedAudioTrack,
-        preferredAudioTargets = preferredAudioTargets,
-        preferredSubtitleTargets = preferredSubtitleTargets,
-        useForcedSubtitles = subtitleStyle.useForcedSubtitles,
-    )
+    val selectionPlan = if (caliumDefaultLanguage) {
+        // The original picked the plain Turkish track, never a forced-only one.
+        SubtitleAutoSelectionPlan(
+            targets = preferredSubtitleTargets,
+            mode = SubtitleAutoSelectionMode.NORMAL_ONLY,
+        )
+    } else {
+        resolveSubtitleAutoSelectionPlan(
+            selectedAudioTrack = selectedAudioTrack,
+            preferredAudioTargets = preferredAudioTargets,
+            preferredSubtitleTargets = preferredSubtitleTargets,
+            useForcedSubtitles = subtitleStyle.useForcedSubtitles,
+        )
+    }
     if (selectionPlan == null) {
         disableAutomaticSubtitleSelection()
         return
@@ -338,12 +400,13 @@ private fun PlayerScreenRuntime.tryAutoSelectPreferredSubtitleFromAvailableTrack
     val selectedAddonMatchesTarget = selectedAddon != null &&
         (!subtitleStyle.useForcedSubtitles || !addonSubtitleIsForced(selectedAddon)) &&
         selectionPlan.targets.any { target ->
-            SubtitleLanguageMatching.matchesLanguageCode(selectedAddon.language, target)
+            addonSubtitleMatchesSelectionTarget(selectedAddon, target, caliumDefaultLanguage)
         }
     if (selectedAddonMatchesTarget && selectedAddon != null) {
-        val selectedMatchesPrimary = SubtitleLanguageMatching.matchesLanguageCode(
-            selectedAddon.language,
+        val selectedMatchesPrimary = addonSubtitleMatchesSelectionTarget(
+            selectedAddon,
             selectionPlan.targets.first(),
+            caliumDefaultLanguage,
         )
         if (selectedMatchesPrimary) {
             preferredSubtitleSelectionApplied = true
@@ -358,7 +421,7 @@ private fun PlayerScreenRuntime.tryAutoSelectPreferredSubtitleFromAvailableTrack
     val addonMatch = selectionPlan.targets.firstNotNullOfOrNull { target ->
         addonSubtitles.firstOrNull { subtitle ->
             (!subtitleStyle.useForcedSubtitles || !addonSubtitleIsForced(subtitle)) &&
-                SubtitleLanguageMatching.matchesLanguageCode(subtitle.language, target)
+                addonSubtitleMatchesSelectionTarget(subtitle, target, caliumDefaultLanguage)
         }
     }
     if (addonMatch != null) {
@@ -374,6 +437,20 @@ private fun PlayerScreenRuntime.tryAutoSelectPreferredSubtitleFromAvailableTrack
         // Slower add-ons may still return a match, so only finish once loading is done.
         preferredSubtitleSelectionApplied = !isLoadingAddonSubtitles
     }
+}
+
+/**
+ * Target match for an add-on/stream subtitle. The Calium default only looks for Turkish and uses
+ * the original player's name-aware detection; every other path keeps the language-code matching.
+ */
+private fun addonSubtitleMatchesSelectionTarget(
+    subtitle: AddonSubtitle,
+    target: String,
+    caliumDefaultLanguage: Boolean,
+): Boolean = if (caliumDefaultLanguage) {
+    subtitle.isCaliumTurkishSubtitle()
+} else {
+    SubtitleLanguageMatching.matchesLanguageCode(subtitle.language, target)
 }
 
 private fun PlayerScreenRuntime.disableAutomaticSubtitleSelection() {

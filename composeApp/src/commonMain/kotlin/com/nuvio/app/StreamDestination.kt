@@ -122,6 +122,11 @@ internal fun StreamDestination(
         mutableStateOf(!shouldResolveEpisodeVideoId)
     }
 
+    // A room's Watch action owns this chooser. Its playback has to stay in the in-app player so the
+    // room can keep every member in sync, whatever the external-player preference says. Read from
+    // the launch the room armed; no player session is minted here.
+    val isRoomPlaybackLaunch = CaliumSocialSessionHolder.isRoomPlaybackLaunch(route.launchId)
+
     LaunchedEffect(
         launch.videoId,
         launch.parentMetaId,
@@ -175,6 +180,8 @@ internal fun StreamDestination(
 
     suspend fun serverResumePositionMs(stream: StreamItem): Long? {
         if (stream.serverTarget == null || launch.startFromBeginning) return null
+        // A room host's exact player handoff is newer than any server-side resume snapshot.
+        if (launch.resumePositionIsExact) return null
         val saved = WatchProgressRepository.progressForVideo(
             videoId = effectiveVideoId,
             parentMetaId = launch.parentMetaId,
@@ -325,7 +332,16 @@ internal fun StreamDestination(
             episode = launch.episodeNumber,
         )
         val maxAgeMs = playerSettings.streamReuseLastLinkCacheHours * 60L * 60L * 1000L
-        val cached = StreamLinkCacheRepository.getValid(cacheKey, maxAgeMs)
+        val cached = StreamLinkCacheRepository.getValid(cacheKey, maxAgeMs)?.let { entry ->
+            // A provider-signed link is not reusable: only the provider can re-sign it, and reusing
+            // a stale signature would bypass that fresh resolution. Drop the entry instead.
+            if (entry.addonId.isCaliumProviderAddonId()) {
+                StreamLinkCacheRepository.remove(cacheKey)
+                null
+            } else {
+                entry
+            }
+        }
         if (cached != null) {
             if (cached.url.isBlank() && !cached.infoHash.isNullOrBlank()) {
                 val cachedStream = StreamItem(
@@ -414,7 +430,7 @@ internal fun StreamDestination(
                 sourceFromLinkCache = true,
                 sourceAutoSelected = true,
             )
-            if (playerSettings.externalPlayerEnabled) {
+            if (playerSettings.externalPlayerEnabled && !isRoomPlaybackLaunch) {
                 openExternalPlayback(playerLaunch)
                 StreamsRepository.cancelLoading()
                 StreamsRepository.setOverlayVisible(false)
@@ -525,7 +541,7 @@ internal fun StreamDestination(
         }
         autoPlayHandled = true
         val serverResumeMs = serverResumePositionMs(stream)
-        if (playerSettings.streamReuseLastLinkEnabled && stream.serverTarget == null) {
+        if (playerSettings.streamReuseLastLinkEnabled && stream.serverTarget == null && !stream.isCaliumProviderStream()) {
             val cacheKey = StreamLinkCacheRepository.contentKey(
                 type = launch.type,
                 videoId = effectiveVideoId,
@@ -594,7 +610,7 @@ internal fun StreamDestination(
             stream = stream,
             sourceAutoSelected = true,
         )
-        if (playerSettings.externalPlayerEnabled && stream.serverTarget == null) {
+        if (playerSettings.externalPlayerEnabled && stream.serverTarget == null && !isRoomPlaybackLaunch) {
             openExternalPlayback(playerLaunch)
             StreamsRepository.consumeAutoPlay()
             StreamsRepository.cancelLoading()
@@ -736,7 +752,7 @@ internal fun StreamDestination(
             return
         }
         val sourceUrl = stream.playableDirectUrl ?: return
-        if (saveForReuse && playerSettings.streamReuseLastLinkEnabled && stream.serverTarget == null) {
+        if (saveForReuse && playerSettings.streamReuseLastLinkEnabled && stream.serverTarget == null && !stream.isCaliumProviderStream()) {
             val cacheKey = StreamLinkCacheRepository.contentKey(
                 type = launch.type,
                 videoId = effectiveVideoId,
@@ -805,7 +821,13 @@ internal fun StreamDestination(
             stream = stream,
         )
 
-        if (!forceInternal && (forceExternal || playerSettings.externalPlayerEnabled)) {
+        if (
+            !forceInternal &&
+            // A room-armed launch never leaves the in-app player, not even through the explicit
+            // "open externally" action, so every member stays in the room's transport.
+            !isRoomPlaybackLaunch &&
+            (forceExternal || playerSettings.externalPlayerEnabled)
+        ) {
             streamRouteScope.launch {
                 openExternalPlayback(playerLaunch)
                 StreamsRepository.cancelLoading()
@@ -869,8 +891,10 @@ internal fun StreamDestination(
                 episodeThumbnail = launch.episodeThumbnail,
                 resumePositionMs = launch.resumePositionMs,
                 resumeProgressFraction = launch.resumeProgressFraction,
+                resumePositionIsExact = launch.resumePositionIsExact,
                 manualSelection = launch.manualSelection,
                 startFromBeginning = launch.startFromBeginning,
+                externalPlaybackAllowed = !isRoomPlaybackLaunch,
                 onStreamSelected = { stream, resolvedResumePositionMs, resolvedResumeProgressFraction ->
                     openSelectedStream(
                         stream = stream,
@@ -952,6 +976,16 @@ private fun caliumSourceTiming(videoId: String): PlayerSourceTiming? =
  */
 private fun caliumRoomPlayerSession(launchId: Long, videoId: String): PlayerRoomSession? =
     CaliumSocialSessionHolder.playerSessionFor(launchId, videoId)
+
+/**
+ * Calium signs its media URLs, so a cached one cannot be reused: only the provider can re-sign a
+ * rendition, and going straight to a cached signature would skip that resolution.
+ */
+private fun StreamItem.isCaliumProviderStream(): Boolean =
+    addonId.isCaliumProviderAddonId()
+
+private fun String?.isCaliumProviderAddonId(): Boolean =
+    this?.equals(CaliumContentIds.PROVIDER_ID, ignoreCase = true) == true
 
 /**
  * Calium-only intro song provider for an ordinary launch.

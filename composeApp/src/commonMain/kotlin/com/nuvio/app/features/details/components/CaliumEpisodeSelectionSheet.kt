@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -42,10 +43,16 @@ import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.features.caliumcontent.CaliumContentIds
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.details.inEpisodeOrder
+import com.nuvio.app.features.details.selectableEpisodeIds
+import com.nuvio.app.features.details.selectedEpisodesForConfirm
+import com.nuvio.app.features.details.toggleEpisodeSelection
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.calium_download_selected_button
+import nuvio.composeapp.generated.resources.calium_episode_controls_deselect_all
+import nuvio.composeapp.generated.resources.calium_episode_controls_select_all
 import nuvio.composeapp.generated.resources.episodes_season
 import nuvio.composeapp.generated.resources.episodes_specials
 import nuvio.composeapp.generated.resources.settings_meta_episodes
@@ -81,6 +88,8 @@ internal fun CaliumEpisodeSelectionSheet(
     initialSelectedIds: Set<String>,
     onDismiss: () -> Unit,
     onConfirm: (List<MetaVideo>) -> Unit,
+    reversed: Boolean = false,
+    onToggleReversed: (() -> Unit)? = null,
 ) {
     val eligible = remember(meta.id, meta.videos) {
         meta.videos.filter { it.isCaliumDownloadEligible(meta.id) }
@@ -101,6 +110,17 @@ internal fun CaliumEpisodeSelectionSheet(
         val eligibleIds = eligible.mapTo(mutableSetOf<String>(), MetaVideo::id)
         mutableStateOf(initialSelectedIds.filter { it in eligibleIds }.toSet())
     }
+    val seasonEpisodeIds = remember(eligible, currentSeason) {
+        selectableEpisodeIds(eligible, currentSeason)
+    }
+    val seasonEpisodes = remember(eligible, currentSeason, reversed) {
+        eligible
+            .filter { it.season == currentSeason }
+            .sortedBy { it.episode ?: Int.MAX_VALUE }
+            .inEpisodeOrder(reversed)
+    }
+    val allSeasonSelected = seasonEpisodeIds.isNotEmpty() &&
+        draftIds.containsAll(seasonEpisodeIds)
 
     val dismiss: () -> Unit = {
         scope.launch {
@@ -108,7 +128,7 @@ internal fun CaliumEpisodeSelectionSheet(
         }
     }
     val confirm: () -> Unit = {
-        val selection = eligible.filter { it.id in draftIds }
+        val selection = selectedEpisodesForConfirm(eligible, draftIds)
         scope.launch {
             dismissNuvioBottomSheet(
                 sheetState = sheetState,
@@ -171,15 +191,52 @@ internal fun CaliumEpisodeSelectionSheet(
                 }
             }
 
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "${draftIds.count { it in seasonEpisodeIds }}/${seasonEpisodeIds.size}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                TextButton(
+                    onClick = {
+                        draftIds = toggleEpisodeSelection(
+                            selectedIds = draftIds,
+                            scopedIds = seasonEpisodeIds,
+                            selectAll = !allSeasonSelected,
+                        )
+                    },
+                ) {
+                    Text(
+                        stringResource(
+                            if (allSeasonSelected) {
+                                Res.string.calium_episode_controls_deselect_all
+                            } else {
+                                Res.string.calium_episode_controls_select_all
+                            },
+                        ),
+                    )
+                }
+                if (onToggleReversed != null) {
+                    EpisodeOrderToggle(
+                        reversed = reversed,
+                        onToggle = onToggleReversed,
+                    )
+                }
+            }
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 360.dp)
                     .verticalScroll(rememberScrollState()),
             ) {
-                eligible
-                    .filter { it.season == currentSeason }
-                    .sortedBy { it.episode ?: Int.MAX_VALUE }
+                seasonEpisodes
                     .forEach { video ->
                         val checked = video.id in draftIds
                         NuvioBottomSheetActionRow(

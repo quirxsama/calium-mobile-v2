@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -31,6 +32,8 @@ internal fun SubtitleAppearanceSettings(
     style: SubtitleStyleState,
     isTablet: Boolean = false,
     enabled: Boolean = true,
+    fontSizeDisplaySp: Int = style.fontSizeSp,
+    onResetStyle: (() -> Unit)? = null,
     onStyleChanged: (SubtitleStyleState) -> Unit,
 ) {
     var showFonts by remember { mutableStateOf(false) }
@@ -45,7 +48,10 @@ internal fun SubtitleAppearanceSettings(
         ) {
             Text(stringResource(Res.string.subtitle_preview), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium)
             Box(Modifier.fillMaxWidth().heightIn(min = 88.dp), contentAlignment = Alignment.Center) {
-                StyledSubtitleText(stringResource(Res.string.subtitle_preview_text), style)
+                StyledSubtitleText(
+                    stringResource(Res.string.subtitle_preview_text),
+                    style.copy(fontSizeSp = fontSizeDisplaySp),
+                )
             }
         }
         Text(
@@ -53,6 +59,14 @@ internal fun SubtitleAppearanceSettings(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(
+                onClick = { (onResetStyle ?: { onStyleChanged(style.resetAppearance()) }).invoke() },
+                enabled = enabled,
+            ) {
+                Text(stringResource(Res.string.subtitle_reset_appearance))
+            }
+        }
         SettingsGroup(isTablet) {
             SettingsNavigationRow(
                 title = stringResource(Res.string.subtitle_font),
@@ -62,16 +76,18 @@ internal fun SubtitleAppearanceSettings(
             SettingsGroupDivider(isTablet)
             SettingsSliderRow(
                 title = stringResource(Res.string.settings_playback_subtitle_size),
-                value = style.fontSizeSp,
+                value = fontSizeDisplaySp,
                 valueText = { stringResource(Res.string.compose_player_font_size_value, it) },
-                valueRange = subtitleFontSizeRangeSp, step = 2, isTablet = isTablet, enabled = enabled,
+                valueRange = subtitleFontSizeRangeSp, step = 1, isTablet = isTablet, enabled = enabled,
                 onValueChange = { onStyleChanged(style.copy(fontSizeSp = it)) },
             )
             SettingsGroupDivider(isTablet)
             SettingsSwitchRow(
                 title = stringResource(Res.string.settings_playback_subtitle_bold),
                 checked = style.bold, enabled = enabled, isTablet = isTablet,
-                onCheckedChange = { onStyleChanged(style.copy(bold = it)) },
+                onCheckedChange = {
+                    onStyleChanged(style.copy(bold = it, appearance = style.appearance.copy(fontWeight = null)))
+                },
             )
             SettingsGroupDivider(isTablet)
             SettingsNavigationRow(
@@ -153,9 +169,6 @@ internal fun SubtitleAppearanceSettings(
                 valueRange = 0..200, step = 5, isTablet = isTablet, enabled = enabled,
                 onValueChange = { onStyleChanged(style.copy(bottomOffset = it)) },
             )
-        }
-        TextButton(onClick = { onStyleChanged(style.resetAppearance()) }, enabled = enabled) {
-            Text(stringResource(Res.string.subtitle_reset_appearance))
         }
     }
     if (showFonts) {

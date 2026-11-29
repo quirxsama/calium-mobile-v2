@@ -2573,7 +2573,7 @@
     <string name="settings_playback_page_buffer_description">Bộ nhớ, bộ đệm và bộ nhớ đệm trên đĩa</string>
     <string name="settings_playback_page_p2p">Phát luồng P2P</string>
     <string name="settings_playback_page_p2p_description">Phát lại torrent, cấu hình và bộ nhớ đệm</string>
-    <string name="settings_appearance_description">Chủ đề, biểu tượng ứng dụng và ngôn ngữ</string>
+    <string name="settings_appearance_description">Chủ đề và ngôn ngữ</string>
     <string name="settings_appearance_title">Giao diện</string>
     <string name="subtitle_appearance">Giao diện</string>
     <string name="subtitle_preview">Xem trước</string>

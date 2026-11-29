@@ -12,7 +12,9 @@ private const val nativeTabAccentColorKey = "NuvioNativeTabAccentColor"
 private const val nativeTabTitleHomeKey = "NuvioNativeTabTitleHome"
 private const val nativeTabTitleSearchKey = "NuvioNativeTabTitleSearch"
 private const val nativeTabTitleLibraryKey = "NuvioNativeTabTitleLibrary"
+private const val nativeTabTitleSocialKey = "NuvioNativeTabTitleSocial"
 private const val nativeTabTitleProfileKey = "NuvioNativeTabTitleProfile"
+private const val nativeSocialUnreadBadgeKey = "NuvioNativeSocialUnreadBadge"
 private const val nativeProfileNameKey = "NuvioNativeProfileName"
 private const val nativeProfileAvatarColorKey = "NuvioNativeProfileAvatarColor"
 private const val nativeProfileAvatarUrlKey = "NuvioNativeProfileAvatarURL"
@@ -46,12 +48,19 @@ internal actual fun publishNativeTabTitles(
     home: String,
     search: String,
     library: String,
+    social: String,
     profile: String,
 ) {
     publishString(nativeTabTitleHomeKey, home)
     publishString(nativeTabTitleSearchKey, search)
     publishString(nativeTabTitleLibraryKey, library)
+    publishString(nativeTabTitleSocialKey, social)
     publishString(nativeTabTitleProfileKey, profile)
+    notifyNativeTabChromeChanged()
+}
+
+internal actual fun publishNativeSocialUnreadBadge(count: Int) {
+    NSUserDefaults.standardUserDefaults.setInteger(count.coerceAtLeast(0).toLong(), forKey = nativeSocialUnreadBadgeKey)
     notifyNativeTabChromeChanged()
 }
 

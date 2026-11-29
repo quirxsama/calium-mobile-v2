@@ -122,6 +122,7 @@ fun LibraryScreen(
     onPreviewLongClick: ((MetaPreview) -> Unit)? = null,
     onDownloadsClick: (() -> Unit)? = null,
     onHistoryResume: ((WatchProgressEntry) -> Unit)? = null,
+    onCaliumListClick: ((String) -> Unit)? = null,
     trackingTabContent: (@Composable () -> Unit)? = null,
     disintegrationRequest: DisintegrationRequest<String>? = null,
 ) {
@@ -395,6 +396,8 @@ fun LibraryScreen(
                             title = when {
                                 caliumShell && caliumTab == CaliumLibraryTab.History ->
                                     stringResource(Res.string.calium_library_tab_history)
+                                caliumShell && caliumTab == CaliumLibraryTab.Lists ->
+                                    stringResource(Res.string.calium_library_tab_lists)
                                 caliumShell && caliumTab == CaliumLibraryTab.Tracking ->
                                     stringResource(Res.string.calium_library_tab_tracking)
                                 sourceMode != LibraryViewMode.Saved ->
@@ -411,7 +414,9 @@ fun LibraryScreen(
                                 val showSavedActions = !caliumShell && sourceMode == LibraryViewMode.Saved ||
                                     caliumShell && caliumTab == CaliumLibraryTab.Saved
                                 if (showSavedActions) {
-                                    LibraryListManagementButton()
+                                    LibraryListManagementButton(
+                                        onCaliumListClick = onCaliumListClick,
+                                    )
                                     val targetLayout = if (displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) {
                                         LibraryLayoutMode.VERTICAL
                                     } else {
@@ -502,7 +507,15 @@ fun LibraryScreen(
                 }
             }
 
-            if (caliumShell && caliumTab == CaliumLibraryTab.History) {
+            if (caliumShell && caliumTab == CaliumLibraryTab.Lists) {
+                item(key = "calium-library-lists") {
+                    CaliumLibraryListsTab(
+                        modifier = Modifier.fillParentMaxHeight(),
+                        onOpenTitle = onPosterClick,
+                        onOpenList = onCaliumListClick,
+                    )
+                }
+            } else if (caliumShell && caliumTab == CaliumLibraryTab.History) {
                 if (historySyncing && historyItems.isEmpty()) {
                     item(key = "calium-history-loading") {
                         Box(
@@ -1417,6 +1430,7 @@ private fun CloudLibrarySkeletonRow(
 
 internal enum class CaliumLibraryTab {
     Saved,
+    Lists,
     History,
     Tracking,
 }
@@ -1461,7 +1475,9 @@ private fun CaliumLibraryTabRow(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         CaliumLibraryTab.entries.forEach { tab ->
@@ -1478,6 +1494,7 @@ private fun CaliumLibraryTabRow(
 private fun caliumLibraryTabLabel(tab: CaliumLibraryTab): String =
     when (tab) {
         CaliumLibraryTab.Saved -> stringResource(Res.string.calium_library_tab_saved)
+        CaliumLibraryTab.Lists -> stringResource(Res.string.calium_library_tab_lists)
         CaliumLibraryTab.History -> stringResource(Res.string.calium_library_tab_history)
         CaliumLibraryTab.Tracking -> stringResource(Res.string.calium_library_tab_tracking)
     }

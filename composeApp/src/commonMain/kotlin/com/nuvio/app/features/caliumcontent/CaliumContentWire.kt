@@ -2,7 +2,9 @@ package com.nuvio.app.features.caliumcontent
 
 import com.nuvio.app.core.time.EpisodeReleaseDatePlatform
 import com.nuvio.app.core.time.parseEpisodeReleaseEpochMs
+import com.nuvio.app.core.time.parseEpisodeReleaseExactEpochMs
 import com.nuvio.app.core.time.parseEpisodeReleaseLocalDate
+import com.nuvio.app.core.time.parseIsoCalendarDate
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -572,21 +574,64 @@ internal fun CaliumCalendarContentWire.toDomain(): CaliumCalendarItem? {
         contentType = contentType,
         season = season,
         episode = episode,
-        releaseDate = release.first,
-        releaseEpochMs = release.second,
+        releaseDate = release.date,
+        releaseEpochMs = release.epochMs,
+        releaseHasClockTime = release.hasClockTime,
         category = category,
         isOnAir = onAir || active,
     )
 }
 
-private fun String?.calendarRelease(): Pair<String?, Long?> {
-    val raw = this?.trim()?.takeIf { it.isNotEmpty() } ?: return null to null
+private data class CalendarRelease(
+    val date: String?,
+    val epochMs: Long?,
+    val hasClockTime: Boolean,
+)
+
+private const val CalendarNumericSecondsThreshold = 10_000_000_000L
+
+private fun String?.calendarRelease(): CalendarRelease {
+    val raw = this?.trim()?.takeIf { it.isNotEmpty() }
+        ?: return CalendarRelease(date = null, epochMs = null, hasClockTime = false)
     val numeric = raw.toLongOrNull()
     if (numeric != null) {
-        val epochMs = if (numeric < 10_000_000_000L) numeric * 1_000L else numeric
-        return EpisodeReleaseDatePlatform.localIsoDateAtEpochMs(epochMs) to epochMs
+        // Fixtures use numeric values as day markers (for example `1767571200`
+        // is 5 January UTC midnight) and nothing guarantees a clock. Bound the
+        // seconds->millis conversion before multiplying, then resolve the day
+        // in UTC — never through the viewer timezone.
+        val epochMs = if (numeric < CalendarNumericSecondsThreshold) {
+            if (numeric < Long.MIN_VALUE / 1_000L) {
+                return CalendarRelease(date = null, epochMs = null, hasClockTime = false)
+            }
+            numeric * 1_000L
+        } else {
+            numeric
+        }
+        val utcDate = EpisodeReleaseDatePlatform.utcIsoDateAtEpochMs(epochMs)
+            ?.takeIf { parseIsoCalendarDate(it) != null }
+            ?: return CalendarRelease(date = null, epochMs = null, hasClockTime = false)
+        return CalendarRelease(
+            date = utcDate,
+            epochMs = epochMs,
+            hasClockTime = false,
+        )
     }
-    return (parseEpisodeReleaseLocalDate(raw) ?: raw) to parseEpisodeReleaseEpochMs(raw)
+    // Provenance comes only from a fully specified timestamp. Date-only strings
+    // and truncated timestamps keep their date and no clock.
+    val exactEpochMs = parseEpisodeReleaseExactEpochMs(raw)
+    if (exactEpochMs != null) {
+        return CalendarRelease(
+            date = EpisodeReleaseDatePlatform.localIsoDateAtEpochMs(exactEpochMs)
+                ?: parseEpisodeReleaseLocalDate(raw),
+            epochMs = exactEpochMs,
+            hasClockTime = true,
+        )
+    }
+    return CalendarRelease(
+        date = parseEpisodeReleaseLocalDate(raw) ?: raw,
+        epochMs = parseEpisodeReleaseEpochMs(raw),
+        hasClockTime = false,
+    )
 }
 
 internal fun CaliumEpisodeSourcesWire.toDomain(): CaliumEpisodeSources =

@@ -105,9 +105,12 @@ data class CaliumRoomCreateRoute(
     override val title: String = "",
 ) : AppRoute
 
-/** Calium friends/notifications surface, opened from the Settings Social row. */
+/** Calium friends/notifications surface. Kept for restored/legacy pushes; the live door is the Social root tab. */
 @Serializable
-data class CaliumSocialRoute(override val title: String = "") : AppRoute
+data class CaliumSocialRoute(override val title: String = "") : AppRoute {
+    override val preferredTabName: String?
+        get() = "Social"
+}
 
 /**
  * Calium public profile. [username] is validated by the shell before navigation; blank or

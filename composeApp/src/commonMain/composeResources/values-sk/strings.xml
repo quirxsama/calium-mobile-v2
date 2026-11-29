@@ -2534,7 +2534,7 @@
     <string name="settings_playback_page_buffer_description">Pamäť, buferovanie a disková vyrovnávacia pamäť</string>
     <string name="settings_playback_page_p2p">P2P streamovanie</string>
     <string name="settings_playback_page_p2p_description">Prehrávanie torrentov, profil a vyrovnávacia pamäť</string>
-    <string name="settings_appearance_description">Témy, ikona aplikácie a jazyk</string>
+    <string name="settings_appearance_description">Témy a jazyk</string>
     <string name="settings_appearance_title">Vzhľad</string>
     <string name="subtitle_appearance">Vzhľad</string>
     <string name="subtitle_preview">Ukážka</string>

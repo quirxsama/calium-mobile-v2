@@ -22,6 +22,12 @@ internal data class CaliumRoomCreateSource(
     val poster: String? = null,
     /** Room visibility. Defaults to the Calium web client's private room. */
     val isPublic: Boolean = false,
+    /**
+     * Exact player position captured by the player-initiated create action. Details room
+     * creation leaves this null, so its behaviour is unchanged. The value is ephemeral and is
+     * only used by the host's first room playback launch.
+     */
+    val startPositionMs: Long? = null,
 )
 
 /**
@@ -37,6 +43,8 @@ internal data class CaliumRoomCreateTarget(
     val episodeName: String? = null,
     val poster: String? = null,
     val isPublic: Boolean = false,
+    /** Exact position the player requested when it handed this create action to the shell. */
+    val startPositionMs: Long? = null,
 )
 
 internal const val CaliumMovieEpisodeId: String = "film"
@@ -130,6 +138,7 @@ internal fun buildCaliumRoomCreateTarget(
             ?.take(MaxPosterLength)
             ?.takeIf { it.isNotEmpty() },
         isPublic = source.isPublic,
+        startPositionMs = source.startPositionMs?.takeIf { it > 0L },
     )
 }
 
@@ -182,5 +191,50 @@ internal object CaliumRoomCreateLaunchStore {
     fun clear() {
         nextLaunchId = 1L
         launches.clear()
+    }
+}
+
+/**
+ * Ephemeral exact starting position for one player-created room.
+ *
+ * The room id and signed-in account are the binding keys; the shell only consumes the value for
+ * the room host's first Watch launch. It is deliberately not part of the room request or saved
+ * watch progress, so a
+ * near-end or sub-second player position is not rounded, completed or dropped by progress
+ * thresholds. A details-created room, a guest, or a different/rejoined room never sees it.
+ */
+internal object CaliumRoomStartPositionStore {
+    private data class Entry(
+        val roomId: String,
+        val accountKey: String,
+        val positionMs: Long,
+    )
+
+    @Volatile
+    private var entry: Entry? = null
+
+    fun remember(roomId: String?, accountKey: String?, positionMs: Long?) {
+        val id = roomId?.trim()?.takeIf { it.isNotEmpty() }
+        val account = accountKey?.trim()?.takeIf { it.isNotEmpty() }
+        val position = positionMs?.takeIf { it > 0L }
+        if (id == null || account == null || position == null) {
+            clear()
+            return
+        }
+        entry = Entry(roomId = id, accountKey = account, positionMs = position)
+    }
+
+    /** Returns and consumes the position only for the exact room and account it was saved for. */
+    fun take(roomId: String?, accountKey: String?): Long? {
+        val id = roomId?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val account = accountKey?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val current = entry ?: return null
+        if (current.roomId != id || current.accountKey != account) return null
+        entry = null
+        return current.positionMs
+    }
+
+    fun clear() {
+        entry = null
     }
 }

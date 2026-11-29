@@ -24,6 +24,7 @@ internal enum class NativeNavigationTab {
     Home,
     Search,
     Library,
+    Social,
     Settings,
     ;
 
@@ -61,9 +62,18 @@ internal object NativeTabBridge {
         home: String,
         search: String,
         library: String,
+        social: String,
         profile: String,
     ) {
-        publishNativeTabTitles(home, search, library, profile)
+        publishNativeTabTitles(home, search, library, social, profile)
+    }
+
+    /**
+     * Root Social tab badge. Calium counts only unread social notifications here, never pending
+     * follow requests, so the bottom tab cannot advertise a request as an unread message.
+     */
+    fun publishSocialUnreadBadge(count: Int) {
+        publishNativeSocialUnreadBadge(count.coerceAtLeast(0))
     }
 
     fun publishProfileTabIcon(
@@ -210,8 +220,11 @@ internal expect fun publishNativeTabTitles(
     home: String,
     search: String,
     library: String,
+    social: String,
     profile: String,
 )
+
+internal expect fun publishNativeSocialUnreadBadge(count: Int)
 
 internal expect fun publishNativeProfileTabIcon(
     name: String?,

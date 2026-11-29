@@ -60,6 +60,27 @@ class SubtitleAppearanceUiTest {
     }
 
     @Test
+    fun sizeRowShowsTheRenderedValueAndResetSitsAboveTheGroups() {
+        val state = mutableStateOf(SubtitleStyleState(fontSizeSp = 40))
+        compose.setContent {
+            NuvioTheme {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    SubtitleAppearanceSettings(
+                        style = state.value,
+                        fontSizeDisplaySp = 17,
+                        onStyleChanged = { state.value = it },
+                    )
+                }
+            }
+        }
+
+        // The default sheet must show the rendered size (17sp), not the stored reference 40.
+        compose.onNodeWithText("17sp").assertIsDisplayed()
+        // Reset is part of the top block, so the floating navigation bar cannot cover it.
+        compose.onNodeWithText("Reset appearance").assertIsDisplayed()
+    }
+
+    @Test
     fun externalPlayersDisableAppearanceActions() {
         compose.setContent {
             NuvioTheme {

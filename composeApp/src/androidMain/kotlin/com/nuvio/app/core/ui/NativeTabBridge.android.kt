@@ -14,8 +14,11 @@ internal actual fun publishNativeTabTitles(
     home: String,
     search: String,
     library: String,
+    social: String,
     profile: String,
 ) = Unit
+
+internal actual fun publishNativeSocialUnreadBadge(count: Int) = Unit
 
 internal actual fun publishNativeProfileTabIcon(
     name: String?,

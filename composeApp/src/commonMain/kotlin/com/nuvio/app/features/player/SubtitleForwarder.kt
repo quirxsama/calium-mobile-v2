@@ -24,8 +24,25 @@ object SubtitleForwarder {
         timeoutMs: Long = 10_000L,
     ): List<SubtitleInput>? {
         return try {
+            // Calium playback is Calium-only by default on the internal and external paths.
+            // The same opt-in gate from the player applies here; with the experiment off, no
+            // third-party subtitle service is contacted.
+            val caliumPlayback = videoId.startsWith("calium:", ignoreCase = true)
+            PlayerSettingsRepository.ensureLoaded()
+            val searchEnabled = caliumAddonSubtitleSearchEnabled(
+                isCaliumPlayback = caliumPlayback,
+                experimentalEnabled = PlayerSettingsRepository.uiState.value.caliumExperimentalSubtitles,
+            )
+            if (!searchEnabled) {
+                return emptyList()
+            }
             withTimeoutOrNull(timeoutMs) {
-                SubtitleRepository.fetchAddonSubtitles(type, videoId, extras)
+                SubtitleRepository.fetchAddonSubtitles(
+                    type = type,
+                    videoId = videoId,
+                    extras = extras,
+                    openSubtitlesOnly = caliumPlayback,
+                )
 
                 // Give the internal coroutine a chance to start and set isLoading = true
                 kotlinx.coroutines.delay(50)

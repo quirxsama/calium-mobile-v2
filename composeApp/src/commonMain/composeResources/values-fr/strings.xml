@@ -2573,7 +2573,7 @@
     <string name="settings_playback_page_buffer_description">Mémoire, mise en mémoire tampon et cache disque</string>
     <string name="settings_playback_page_p2p">Streaming P2P</string>
     <string name="settings_playback_page_p2p_description">Lecture de torrents, profil et cache</string>
-    <string name="settings_appearance_description">Thèmes, icône de l’application et langue</string>
+    <string name="settings_appearance_description">Thèmes et langue</string>
     <string name="settings_appearance_title">Apparence</string>
     <string name="subtitle_appearance">Apparence</string>
     <string name="subtitle_preview">Aperçu</string>

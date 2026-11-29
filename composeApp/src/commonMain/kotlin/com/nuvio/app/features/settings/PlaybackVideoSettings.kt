@@ -15,8 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.features.player.AndroidLibmpvVideoOutput
-import com.nuvio.app.features.player.AndroidPlaybackEngine
 import com.nuvio.app.features.player.IosHardwareDecoderMode
 import com.nuvio.app.features.player.localizedLabel
 import com.nuvio.app.features.player.IosTargetPrimaries
@@ -33,50 +31,18 @@ internal fun PlaybackVideoSettings(
     isTablet: Boolean,
     settings: PlayerSettingsUiState,
 ) {
-    var showLibmpvVideoOutputDialog by remember { mutableStateOf(false) }
     var showDecoderPriorityDialog by remember { mutableStateOf(false) }
     var showIosHardwareDecoderDialog by remember { mutableStateOf(false) }
     var showIosTargetPrimariesDialog by remember { mutableStateOf(false) }
     var showIosTargetTransferDialog by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp)) {
         if (!isIos) {
-            val decoderEnabled = !settings.externalPlayerEnabled
-            val exoOptionsEnabled = decoderEnabled && settings.androidPlaybackEngine != AndroidPlaybackEngine.Libmpv
-            val libmpvOptionsVisible = settings.androidPlaybackEngine != AndroidPlaybackEngine.ExoPlayer
-            val libmpvOptionsEnabled = decoderEnabled && libmpvOptionsVisible
+            val exoOptionsEnabled = !settings.externalPlayerEnabled
             SettingsSection(
                 title = stringResource(Res.string.settings_playback_section_decoder),
                 isTablet = isTablet,
             ) {
                 SettingsGroup(isTablet = isTablet) {
-                    if (libmpvOptionsVisible) {
-                        SettingsNavigationRow(
-                            title = stringResource(Res.string.settings_playback_libmpv_video_output),
-                            description = settings.androidLibmpvVideoOutput.label,
-                            enabled = libmpvOptionsEnabled,
-                            isTablet = isTablet,
-                            onClick = { showLibmpvVideoOutputDialog = true },
-                        )
-                        SettingsGroupDivider(isTablet = isTablet)
-                        SettingsSwitchRow(
-                            title = stringResource(Res.string.settings_playback_libmpv_hardware_decoding),
-                            description = stringResource(Res.string.settings_playback_libmpv_hardware_decoding_description),
-                            checked = settings.androidLibmpvHardwareDecodingEnabled,
-                            enabled = libmpvOptionsEnabled,
-                            isTablet = isTablet,
-                            onCheckedChange = PlayerSettingsRepository::setAndroidLibmpvHardwareDecodingEnabled,
-                        )
-                        SettingsGroupDivider(isTablet = isTablet)
-                        SettingsSwitchRow(
-                            title = stringResource(Res.string.settings_playback_libmpv_yuv420p),
-                            description = stringResource(Res.string.settings_playback_libmpv_yuv420p_description),
-                            checked = settings.androidLibmpvYuv420pEnabled,
-                            enabled = libmpvOptionsEnabled,
-                            isTablet = isTablet,
-                            onCheckedChange = PlayerSettingsRepository::setAndroidLibmpvYuv420pEnabled,
-                        )
-                    }
-                    if (libmpvOptionsVisible) SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
                         title = stringResource(Res.string.settings_playback_decoder_priority),
                         description = decoderPriorityLabel(settings.decoderPriority),
@@ -159,21 +125,6 @@ internal fun PlaybackVideoSettings(
                 showDecoderPriorityDialog = false
             },
             onDismiss = { showDecoderPriorityDialog = false },
-        )
-    }
-
-    if (showLibmpvVideoOutputDialog) {
-        SettingsChoiceDialog(
-            title = stringResource(Res.string.settings_playback_libmpv_video_output_dialog),
-            options = AndroidLibmpvVideoOutput.entries,
-            selected = settings.androidLibmpvVideoOutput,
-            label = { it.label },
-            description = { it.description },
-            onSelect = {
-                PlayerSettingsRepository.setAndroidLibmpvVideoOutput(it)
-                showLibmpvVideoOutputDialog = false
-            },
-            onDismiss = { showLibmpvVideoOutputDialog = false },
         )
     }
 

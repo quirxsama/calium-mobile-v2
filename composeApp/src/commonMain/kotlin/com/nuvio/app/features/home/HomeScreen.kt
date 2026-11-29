@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.RecordVoiceOver
@@ -180,9 +179,10 @@ fun HomeScreen(
     onTrDubClick: (() -> Unit)? = null,
     onListsClick: (() -> Unit)? = null,
     onDownloadsClick: (() -> Unit)? = null,
-    /** Calium account/social shortcuts; null keeps the hosted Nuvio home untouched. */
+    /** Calium account shortcut; null keeps the hosted Nuvio home untouched. */
     onProfileClick: (() -> Unit)? = null,
     profileLabel: String? = null,
+    /** Retained for caller compatibility; Social is a peer bottom tab. */
     onSocialClick: (() -> Unit)? = null,
     socialUnreadCount: Int = 0,
     onFirstCatalogRendered: (() -> Unit)? = null,
@@ -1074,17 +1074,6 @@ fun HomeScreen(
                             ?: stringResource(Res.string.compose_nav_profile),
                         icon = Icons.Rounded.Person,
                         onClick = click,
-                    ),
-                )
-            }
-            onSocialClick?.let { click ->
-                add(
-                    HomeShortcut(
-                        key = "social",
-                        label = stringResource(Res.string.calium_social_title),
-                        icon = Icons.Rounded.Groups,
-                        onClick = click,
-                        badgeCount = socialUnreadCount,
                     ),
                 )
             }

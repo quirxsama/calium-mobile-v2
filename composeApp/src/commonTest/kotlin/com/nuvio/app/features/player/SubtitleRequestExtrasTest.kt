@@ -180,8 +180,7 @@ class SubtitleRequestExtrasTest {
         )
     }
 
-    // --- sourceFilenameFromUrl tests (already covered in AutoPlaybackEngineResolverTest,
-    // but verified here for subtitle extras integration) ---
+    // --- sourceFilenameFromUrl tests (verified here for subtitle extras integration) ---
 
     @Test
     fun sourceFilenameFromUrlExtractsLastPathSegment() {

@@ -20,13 +20,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.features.player.AndroidPlaybackEngine
 import com.nuvio.app.features.player.AvailableLanguageOptions
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.SubtitleLanguageOption
+import com.nuvio.app.features.player.caliumSubtitleViewportScale
 import com.nuvio.app.features.player.languageLabelForCode
 import com.nuvio.app.features.player.toStorageHexString
+import com.nuvio.app.features.player.withCaliumViewportScale
+import com.nuvio.app.CaliumShellPolicy
 import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -116,6 +120,17 @@ internal fun PlaybackSubtitleSettings(
                         )
                     },
                 )
+                if (CaliumShellPolicy.caliumSessionEnabled) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.settings_playback_calium_experimental_subtitles),
+                        description = stringResource(Res.string.settings_playback_calium_experimental_subtitles_description),
+                        checked = settings.caliumExperimentalSubtitles,
+                        enabled = !settings.externalPlayerEnabled || settings.externalPlayerForwardSubtitles,
+                        isTablet = isTablet,
+                        onCheckedChange = PlayerSettingsRepository::setCaliumExperimentalSubtitles,
+                    )
+                }
             }
         }
 
@@ -124,13 +139,36 @@ internal fun PlaybackSubtitleSettings(
             isTablet = isTablet,
         ) {
             val subtitleRenderingEnabled = !settings.externalPlayerEnabled
+            // The control/preview show the rendered size, so the first edit does not jump from the
+            // displayed number to a literal one. Area is orientation-invariant, which keeps this
+            // value equal to the player's fullscreen conversion.
+            val displayDensity = LocalDensity.current
+            val configuration = LocalConfiguration.current
+            val subtitleFontSizeDisplaySp = remember(
+                settings.subtitleStyle,
+                settings.caliumDefaultSubtitleSizeActive,
+                configuration.screenWidthDp,
+                configuration.screenHeightDp,
+                displayDensity.fontScale,
+            ) {
+                settings.subtitleStyle.withCaliumViewportScale(
+                    enabled = settings.caliumDefaultSubtitleSizeActive,
+                    viewportScale = caliumSubtitleViewportScale(
+                        widthDp = configuration.screenWidthDp.toFloat(),
+                        heightDp = configuration.screenHeightDp.toFloat(),
+                    ),
+                    fontScale = displayDensity.fontScale,
+                ).fontSizeSp
+            }
             SubtitleAppearanceSettings(
                 style = settings.subtitleStyle,
                 isTablet = isTablet,
                 enabled = subtitleRenderingEnabled,
+                fontSizeDisplaySp = subtitleFontSizeDisplaySp,
+                onResetStyle = PlayerSettingsRepository::resetSubtitleAppearance,
                 onStyleChanged = PlayerSettingsRepository::setSubtitleStyle,
             )
-            val showLibassSettings = !isIos && settings.androidPlaybackEngine != AndroidPlaybackEngine.Libmpv
+            val showLibassSettings = !isIos
             if (showLibassSettings) {
                 SettingsGroup(isTablet = isTablet) {
                     SettingsSwitchRow(

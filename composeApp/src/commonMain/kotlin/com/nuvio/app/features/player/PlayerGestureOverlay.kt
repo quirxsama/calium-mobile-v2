@@ -58,7 +58,7 @@ internal fun PlayerGestureOverlay(
     currentFeedback: GestureFeedbackState?,
     renderedFeedback: GestureFeedbackState?,
     useLegacyLayout: Boolean,
-    horizontalSafePadding: Dp,
+    horizontalSafeInsets: PlayerHorizontalSafeInsets,
     horizontalPadding: Dp,
 ) {
     AnimatedVisibility(
@@ -74,7 +74,7 @@ internal fun PlayerGestureOverlay(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Top))
-                            .padding(horizontal = horizontalSafePadding)
+                            .padding(start = horizontalSafeInsets.start, end = horizontalSafeInsets.end)
                             .padding(top = 40.dp),
                     )
                 }
@@ -82,7 +82,7 @@ internal fun PlayerGestureOverlay(
                 (currentFeedback ?: renderedFeedback)?.let { feedback ->
                     PlayerGestureFeedback(
                         feedback = feedback,
-                        horizontalSafePadding = horizontalSafePadding,
+                        horizontalSafeInsets = horizontalSafeInsets,
                         horizontalPadding = horizontalPadding,
                     )
                 }
@@ -94,7 +94,7 @@ internal fun PlayerGestureOverlay(
 @Composable
 private fun PlayerGestureFeedback(
     feedback: GestureFeedbackState,
-    horizontalSafePadding: Dp,
+    horizontalSafeInsets: PlayerHorizontalSafeInsets,
     horizontalPadding: Dp,
 ) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -112,7 +112,10 @@ private fun PlayerGestureFeedback(
                     Column(
                         modifier = Modifier
                             .align(if (isBrightness) Alignment.CenterStart else Alignment.CenterEnd)
-                            .padding(horizontal = horizontalSafePadding + 8.dp)
+                            .padding(
+                                start = if (isBrightness) horizontalSafeInsets.start + 8.dp else 0.dp,
+                                end = if (isBrightness) 0.dp else horizontalSafeInsets.end + 8.dp,
+                            )
                             .width(6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -162,7 +165,10 @@ private fun PlayerGestureFeedback(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Top))
-                            .padding(horizontal = horizontalSafePadding + horizontalPadding)
+                            .padding(
+                                start = horizontalSafeInsets.start + horizontalPadding,
+                                end = horizontalSafeInsets.end + horizontalPadding,
+                            )
                             .padding(top = 40.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,

@@ -38,6 +38,8 @@ actual object PlayerSettingsStorage {
     private const val secondaryPreferredAudioLanguageKey = "secondary_preferred_audio_language"
     private const val caliumDefaultAudioGroupKey = "calium_default_audio_group"
     private const val caliumDefaultQualityKey = "calium_default_quality"
+    private const val caliumExperimentalSubtitlesKey = "calium_experimental_subtitles"
+    private const val subtitleStyleCustomizedKey = "subtitle_style_customized"
     private const val preferredSubtitleLanguageKey = "preferred_subtitle_language"
     private const val secondaryPreferredSubtitleLanguageKey = "secondary_preferred_subtitle_language"
     private const val subtitleTextColorKey = "subtitle_text_color"
@@ -49,6 +51,7 @@ actual object PlayerSettingsStorage {
     private const val subtitleOutlineWidthKey = "subtitle_outline_width"
     private const val subtitleBoldKey = "subtitle_bold"
     private const val subtitleFontSizeSpKey = "subtitle_font_size_sp"
+    private const val subtitleFontSizeExplicitKey = "subtitle_font_size_explicit"
     private const val subtitleBottomOffsetKey = "subtitle_bottom_offset"
     private const val subtitleStripSdhKey = "subtitle_strip_sdh"
     private const val subtitleUseForcedSubtitlesKey = "subtitle_use_forced_subtitles"
@@ -498,6 +501,32 @@ actual object PlayerSettingsStorage {
             ?.apply()
     }
 
+    actual fun loadCaliumExperimentalSubtitles(): Boolean? =
+        preferences?.let { sharedPreferences ->
+            val key = ProfileScopedKey.of(caliumExperimentalSubtitlesKey)
+            if (sharedPreferences.contains(key)) sharedPreferences.getBoolean(key, false) else null
+        }
+
+    actual fun saveCaliumExperimentalSubtitles(enabled: Boolean) {
+        preferences
+            ?.edit()
+            ?.putBoolean(ProfileScopedKey.of(caliumExperimentalSubtitlesKey), enabled)
+            ?.apply()
+    }
+
+    actual fun loadSubtitleStyleCustomized(): Boolean? =
+        preferences?.let { sharedPreferences ->
+            val key = ProfileScopedKey.of(subtitleStyleCustomizedKey)
+            if (sharedPreferences.contains(key)) sharedPreferences.getBoolean(key, false) else null
+        }
+
+    actual fun saveSubtitleStyleCustomized(customized: Boolean) {
+        preferences
+            ?.edit()
+            ?.putBoolean(ProfileScopedKey.of(subtitleStyleCustomizedKey), customized)
+            ?.apply()
+    }
+
     actual fun loadPreferredSubtitleLanguage(): String? =
         preferences?.getString(ProfileScopedKey.of(preferredSubtitleLanguageKey), null)
 
@@ -637,6 +666,19 @@ actual object PlayerSettingsStorage {
             ?.apply()
     }
 
+    actual fun loadSubtitleFontSizeExplicit(): Boolean? =
+        preferences?.let { sharedPreferences ->
+            val key = ProfileScopedKey.of(subtitleFontSizeExplicitKey)
+            if (sharedPreferences.contains(key)) sharedPreferences.getBoolean(key, false) else null
+        }
+
+    actual fun saveSubtitleFontSizeExplicit(explicit: Boolean) {
+        preferences
+            ?.edit()
+            ?.putBoolean(ProfileScopedKey.of(subtitleFontSizeExplicitKey), explicit)
+            ?.apply()
+    }
+
     actual fun loadSubtitleBottomOffset(): Int? =
         preferences?.let { sharedPreferences ->
             val key = ProfileScopedKey.of(subtitleBottomOffsetKey)
@@ -743,9 +785,11 @@ actual object PlayerSettingsStorage {
         preferences?.getString(ProfileScopedKey.of(androidPlaybackEngineKey), null)
 
     actual fun saveAndroidPlaybackEngine(engine: String) {
+        // Calium Android plays through ExoPlayer only. Keep persisted and synced values on that
+        // engine so an imported Nuvio profile cannot reintroduce libmpv or "Auto".
         preferences
             ?.edit()
-            ?.putString(ProfileScopedKey.of(androidPlaybackEngineKey), engine)
+            ?.putString(ProfileScopedKey.of(androidPlaybackEngineKey), AndroidPlaybackEngine.ExoPlayer.name)
             ?.apply()
     }
 

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -185,6 +186,7 @@ interface NuvioNavigationBarScope {
         contentDescription: String?,
         modifier: Modifier = Modifier,
         label: String? = null,
+        badgeCount: Int = 0,
     )
 
     @Composable
@@ -195,6 +197,7 @@ interface NuvioNavigationBarScope {
         contentDescription: String?,
         modifier: Modifier = Modifier,
         label: String? = null,
+        badgeCount: Int = 0,
     )
 
     @Composable
@@ -203,6 +206,7 @@ interface NuvioNavigationBarScope {
         onClick: () -> Unit,
         modifier: Modifier = Modifier,
         label: String? = null,
+        badgeCount: Int = 0,
         content: @Composable () -> Unit,
     )
 }
@@ -223,6 +227,7 @@ private class NuvioNavigationBarScopeImpl(
         contentDescription: String?,
         modifier: Modifier,
         label: String?,
+        badgeCount: Int,
     ) {
         val tokens = MaterialTheme.nuvio
         val palette = MaterialTheme.themePalette
@@ -249,17 +254,26 @@ private class NuvioNavigationBarScopeImpl(
                         role = Role.Tab,
                         onClick = onClick,
                     )
+                    .navTabSemantics(contentDescription, badgeCount)
                     .padding(vertical = itemVerticalPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(
-                    modifier = Modifier
-                        .size(iconSize)
-                        .then(if (selected) Modifier.gradientMask(palette.accentBrush()) else Modifier),
-                    imageVector = icon,
-                    contentDescription = contentDescription,
-                    tint = if (selected) Color.White else iconColor,
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        modifier = Modifier
+                            .size(iconSize)
+                            .then(if (selected) Modifier.gradientMask(palette.accentBrush()) else Modifier),
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (selected) Color.White else iconColor,
+                    )
+                    if (badgeCount > 0) {
+                        NuvioNavBadge(
+                            count = badgeCount,
+                            modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp),
+                        )
+                    }
+                }
                 NavItemLabel(label = label, labelFraction = labelFraction, iconColor = iconColor, selected = selected, compactSize = compactSize)
             }
         }
@@ -273,6 +287,7 @@ private class NuvioNavigationBarScopeImpl(
         contentDescription: String?,
         modifier: Modifier,
         label: String?,
+        badgeCount: Int,
     ) {
         val tokens = MaterialTheme.nuvio
         val palette = MaterialTheme.themePalette
@@ -298,17 +313,26 @@ private class NuvioNavigationBarScopeImpl(
                         role = Role.Tab,
                         onClick = onClick,
                     )
+                    .navTabSemantics(contentDescription, badgeCount)
                     .padding(vertical = itemVerticalPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(
-                    modifier = Modifier
-                        .size(iconSize)
-                        .then(if (selected) Modifier.gradientMask(palette.accentBrush()) else Modifier),
-                    painter = painterResource(icon),
-                    contentDescription = contentDescription,
-                    tint = if (selected) Color.White else iconColor,
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        modifier = Modifier
+                            .size(iconSize)
+                            .then(if (selected) Modifier.gradientMask(palette.accentBrush()) else Modifier),
+                        painter = painterResource(icon),
+                        contentDescription = null,
+                        tint = if (selected) Color.White else iconColor,
+                    )
+                    if (badgeCount > 0) {
+                        NuvioNavBadge(
+                            count = badgeCount,
+                            modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp),
+                        )
+                    }
+                }
                 NavItemLabel(label = label, labelFraction = labelFraction, iconColor = iconColor, selected = selected, compactSize = compactSize)
             }
         }
@@ -320,6 +344,7 @@ private class NuvioNavigationBarScopeImpl(
         onClick: () -> Unit,
         modifier: Modifier,
         label: String?,
+        badgeCount: Int,
         content: @Composable () -> Unit,
     ) {
         val tokens = MaterialTheme.nuvio
@@ -345,13 +370,24 @@ private class NuvioNavigationBarScopeImpl(
                         role = Role.Tab,
                         onClick = onClick,
                     )
+                    .then(
+                        if (badgeCount > 0) Modifier.navTabSemantics(label, badgeCount) else Modifier,
+                    )
                     .padding(vertical = itemVerticalPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (compactSize) {
-                    Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) { content() }
-                } else {
-                    content()
+                Box(contentAlignment = Alignment.Center) {
+                    if (compactSize) {
+                        Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) { content() }
+                    } else {
+                        content()
+                    }
+                    if (badgeCount > 0) {
+                        NuvioNavBadge(
+                            count = badgeCount,
+                            modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp),
+                        )
+                    }
                 }
                 NavItemLabel(label = label, labelFraction = labelFraction, iconColor = iconColor, selected = selected, compactSize = compactSize)
             }
@@ -428,6 +464,7 @@ private class NuvioClassicNavigationBarScopeImpl(
         contentDescription: String?,
         modifier: Modifier,
         label: String?,
+        badgeCount: Int,
     ) {
         val tokens = MaterialTheme.nuvio
         val palette = MaterialTheme.themePalette
@@ -436,7 +473,7 @@ private class NuvioClassicNavigationBarScopeImpl(
             label = "classic_nav_icon_color",
         )
         with(rowScope) {
-            Icon(
+            Box(
                 modifier = modifier
                     .widthIn(max = tokens.components.navItemMaxWidth)
                     .fillMaxWidth()
@@ -448,13 +485,25 @@ private class NuvioClassicNavigationBarScopeImpl(
                         role = Role.Tab,
                         onClick = onClick,
                     )
-                    .padding(NuvioTokens.Space.s10)
-                    .size(tokens.components.navIconSize)
-                    .then(if (selected) Modifier.gradientMask(palette.accentBrush()) else Modifier),
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = if (selected) Color.White else iconColor,
-            )
+                    .navTabSemantics(contentDescription, badgeCount)
+                    .padding(NuvioTokens.Space.s10),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    modifier = Modifier
+                        .size(tokens.components.navIconSize)
+                        .then(if (selected) Modifier.gradientMask(palette.accentBrush()) else Modifier),
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (selected) Color.White else iconColor,
+                )
+                if (badgeCount > 0) {
+                    NuvioNavBadge(
+                        count = badgeCount,
+                        modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp),
+                    )
+                }
+            }
         }
     }
 
@@ -466,6 +515,7 @@ private class NuvioClassicNavigationBarScopeImpl(
         contentDescription: String?,
         modifier: Modifier,
         label: String?,
+        badgeCount: Int,
     ) {
         val tokens = MaterialTheme.nuvio
         val palette = MaterialTheme.themePalette
@@ -474,7 +524,7 @@ private class NuvioClassicNavigationBarScopeImpl(
             label = "classic_nav_icon_color",
         )
         with(rowScope) {
-            Icon(
+            Box(
                 modifier = modifier
                     .widthIn(max = tokens.components.navItemMaxWidth)
                     .fillMaxWidth()
@@ -486,13 +536,25 @@ private class NuvioClassicNavigationBarScopeImpl(
                         role = Role.Tab,
                         onClick = onClick,
                     )
-                    .padding(NuvioTokens.Space.s10)
-                    .size(tokens.components.navIconSize)
-                    .then(if (selected) Modifier.gradientMask(palette.accentBrush()) else Modifier),
-                painter = painterResource(icon),
-                contentDescription = contentDescription,
-                tint = if (selected) Color.White else iconColor,
-            )
+                    .navTabSemantics(contentDescription, badgeCount)
+                    .padding(NuvioTokens.Space.s10),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    modifier = Modifier
+                        .size(tokens.components.navIconSize)
+                        .then(if (selected) Modifier.gradientMask(palette.accentBrush()) else Modifier),
+                    painter = painterResource(icon),
+                    contentDescription = null,
+                    tint = if (selected) Color.White else iconColor,
+                )
+                if (badgeCount > 0) {
+                    NuvioNavBadge(
+                        count = badgeCount,
+                        modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp),
+                    )
+                }
+            }
         }
     }
 
@@ -502,6 +564,7 @@ private class NuvioClassicNavigationBarScopeImpl(
         onClick: () -> Unit,
         modifier: Modifier,
         label: String?,
+        badgeCount: Int,
         content: @Composable () -> Unit,
     ) {
         val tokens = MaterialTheme.nuvio
@@ -518,10 +581,19 @@ private class NuvioClassicNavigationBarScopeImpl(
                         role = Role.Tab,
                         onClick = onClick,
                     )
+                    .then(
+                        if (badgeCount > 0) Modifier.navTabSemantics(label, badgeCount) else Modifier,
+                    )
                     .padding(NuvioTokens.Space.s10),
                 contentAlignment = Alignment.Center,
             ) {
                 content()
+                if (badgeCount > 0) {
+                    NuvioNavBadge(
+                        count = badgeCount,
+                        modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp),
+                    )
+                }
             }
         }
     }

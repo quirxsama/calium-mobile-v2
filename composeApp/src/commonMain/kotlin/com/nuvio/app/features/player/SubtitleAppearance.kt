@@ -13,6 +13,8 @@ data class SubtitleAppearance(
     val shadowOpacity: Int = 75,
     val shadowSize: Int = 2,
     val customizeAss: Boolean = false,
+    /** Exact Compose font weight (100..900); null keeps the Normal/Bold toggle. */
+    val fontWeight: Int? = null,
 ) {
     // Keep the existing constructor used by Swift callers.
     constructor(
@@ -28,6 +30,7 @@ data class SubtitleAppearance(
         backgroundRadius = backgroundRadius.coerceIn(0, 24),
         shadowOpacity = shadowOpacity.coerceIn(0, 100),
         shadowSize = shadowSize.coerceIn(1, 8),
+        fontWeight = fontWeight?.coerceIn(100, 900),
     )
 }
 

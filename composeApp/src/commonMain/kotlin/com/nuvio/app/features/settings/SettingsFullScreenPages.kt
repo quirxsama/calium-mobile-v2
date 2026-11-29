@@ -2,6 +2,7 @@ package com.nuvio.app.features.settings
 
 import com.nuvio.app.core.build.AppFeaturePolicy
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -193,7 +194,11 @@ fun AccountSettingsScreen(
     onBack: () -> Unit,
 ) {
     NuvioScreen(
-        modifier = Modifier.fillMaxSize(),
+        // The bio/password fields sit above the IME; inset the list so the sticky header (and its
+        // back arrow) stays on screen while typing and the fields can scroll above the keyboard.
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding(),
     ) {
         stickyHeader {
             NuvioScreenHeader(

@@ -216,7 +216,7 @@ internal actual object EpisodeReleaseNotificationPlatform {
         val backdropBitmap = loadBackdropBitmap(request.backdropUrl)
         val appIconBitmap = ContextCompat.getDrawable(
             context,
-            AppIconPlatform.currentLauncherIconResource(context),
+            AppIconPlatform.originalLauncherIconResource(),
         )?.toBitmap()
 
         return NotificationCompat.Builder(context, channelId)

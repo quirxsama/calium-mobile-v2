@@ -15,10 +15,38 @@ import com.nuvio.app.features.player.PlayerSourceTiming
 import kotlinx.coroutines.CoroutineScope
 
 /**
- * Calium's Node server closes idle keep-alive sockets at roughly 6 s. Expire the Calium-only
- * pool first so a stale socket cannot be selected before the server closes it.
+ * Pool expiry for the **direct** Calium origin (debug fixture / loopback scratch Node).
+ *
+ * That server closes idle sockets after roughly 6 s, and a pooled socket selected afterwards
+ * fails fast with `IOException`/`EOFException` before any response byte. Checkpoint 12 reproduced
+ * it on three cold entries and the 4 s expiry is the fix checkpoint 13 proved with a 9 s idle.
+ * Keep this value for the direct-origin path; it is not a latency trade-off there, it is the
+ * fix for a reproduced failure.
  */
 internal const val CALIUM_API_CONNECTION_POOL_KEEP_ALIVE_SECONDS = 4L
+
+/**
+ * Pool expiry for the **release** Calium origin, which is the Cloudflare edge over HTTP/2.
+ *
+ * Measured against the deployed origin: one connection still answered after 6 s, 12 s and 30 s
+ * idle (114 ms reused vs 325 ms cold for the same request), so the 4 s expiry was the only reason
+ * a post-pause action paid a fresh TCP+TLS+HTTP/2 setup. Nothing on the client path closes the
+ * socket at 6 s; that behaviour belongs to the Node origin behind the edge.
+ */
+internal const val CALIUM_EDGE_CONNECTION_POOL_KEEP_ALIVE_SECONDS = 30L
+
+/**
+ * Selects the pool expiry from the origin the transport actually talks to.
+ *
+ * [CaliumEnvironment.Release] is constrained by [CaliumEnvironment.release] to an explicit
+ * `https://calium.fun` origin, so only that branch can reach the edge; every other configured
+ * origin is the direct fixture server.
+ */
+internal fun caliumConnectionPoolKeepAliveSeconds(environment: CaliumEnvironment): Long =
+    when (environment.mode) {
+        CaliumEnvironment.Mode.DEBUG_FIXTURE -> CALIUM_API_CONNECTION_POOL_KEEP_ALIVE_SECONDS
+        CaliumEnvironment.Mode.RELEASE -> CALIUM_EDGE_CONNECTION_POOL_KEEP_ALIVE_SECONDS
+    }
 
 /**
  * Verified production endpoint from the original Calium integration
@@ -134,7 +162,7 @@ internal object CaliumAppSetup {
 
         val http = CaliumHttpClient(
             client = createApiHttpClient(
-                connectionPoolKeepAliveSeconds = CALIUM_API_CONNECTION_POOL_KEEP_ALIVE_SECONDS,
+                connectionPoolKeepAliveSeconds = caliumConnectionPoolKeepAliveSeconds(environment),
             ),
             environment = environment,
             session = session,

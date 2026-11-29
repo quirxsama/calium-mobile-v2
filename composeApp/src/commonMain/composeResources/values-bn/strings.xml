@@ -2500,7 +2500,7 @@
     <string name="settings_playback_page_buffer_description">মেমোরি, বাফারিং এবং ডিস্ক ক্যাশে</string>
     <string name="settings_playback_page_p2p">P2P স্ট্রিমিং</string>
     <string name="settings_playback_page_p2p_description">টরেন্ট প্লেব্যাক, প্রোফাইল এবং ক্যাশে</string>
-    <string name="settings_appearance_description">থিম, অ্যাপ আইকন এবং ভাষা</string>
+    <string name="settings_appearance_description">থিম এবং ভাষা</string>
     <string name="settings_appearance_title">অ্যাপিয়ারেন্স</string>
     <string name="subtitle_appearance">অ্যাপিয়ারেন্স</string>
     <string name="subtitle_preview">প্রিভিউ</string>

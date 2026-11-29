@@ -44,6 +44,36 @@ class StreamResumeStateTest {
     }
 
     @Test
+    fun exactPlayerHandoffWinsOverSavedProgress() {
+        assertEquals(
+            StreamResumeState(positionMs = 60_000L),
+            resolve(progress(120_000L), 60_000L, preferExplicitResume = true),
+        )
+    }
+
+    @Test
+    fun exactPlayerHandoffWinsOverCompletedProgress() {
+        assertEquals(
+            StreamResumeState(positionMs = 60_000L),
+            resolve(progress(600_000L), 60_000L, preferExplicitResume = true),
+        )
+    }
+
+    @Test
+    fun exactPlayerHandoffStillHonorsStartFromBeginning() {
+        assertEquals(
+            StreamResumeState(),
+            resolveStreamResumeState(
+                progress = progress(600_000L),
+                initialPositionMs = 60_000L,
+                initialProgressFraction = null,
+                startFromBeginning = true,
+                preferExplicitResume = true,
+            ),
+        )
+    }
+
+    @Test
     fun launchPositionIsAvailableBeforeSavedProgressLoads() {
         assertEquals(StreamResumeState(positionMs = 60_000L), resolve(null, initialPosition = 60_000L))
         assertEquals(StreamResumeState(progressFraction = 0.1f),
@@ -60,7 +90,14 @@ class StreamResumeStateTest {
         progress: WatchProgressEntry?,
         initialPosition: Long? = null,
         initialFraction: Float? = null,
-    ) = resolveStreamResumeState(progress, initialPosition, initialFraction, startFromBeginning = false)
+        preferExplicitResume: Boolean = false,
+    ) = resolveStreamResumeState(
+        progress = progress,
+        initialPositionMs = initialPosition,
+        initialProgressFraction = initialFraction,
+        startFromBeginning = false,
+        preferExplicitResume = preferExplicitResume,
+    )
 
     private fun progress(positionMs: Long) = WatchProgressEntry(
         contentType = "series",

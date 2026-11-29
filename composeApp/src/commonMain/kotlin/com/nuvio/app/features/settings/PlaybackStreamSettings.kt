@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
-import com.nuvio.app.isIos
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.SOURCE_FALLBACK_MAX_SOURCES_RANGE
 import com.nuvio.app.features.player.SOURCE_STARTUP_TIMEOUT_SECONDS_RANGE
@@ -113,26 +112,16 @@ internal fun PlaybackStreamSettings(
                     )
                 }
                 if (settings.streamAutoPlayMode != StreamAutoPlayMode.MANUAL) {
-                    // Excludes the engine switch on error (Android only): both react to the same failure.
-                    // Only the switch that is off is locked, so both stay reachable if both ended up on.
-                    val blockedByEngineSwitch = !isIos && settings.autoSwitchPlaybackEngineOnError &&
-                        !settings.streamAutoPlayFallbackOnFailure
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_playback_fallback_next_source),
-                        description = stringResource(
-                            if (blockedByEngineSwitch) {
-                                Res.string.settings_playback_fallback_next_source_blocked_by_engine_switch
-                            } else {
-                                Res.string.settings_playback_fallback_next_source_description
-                            },
-                        ),
+                        description = stringResource(Res.string.settings_playback_fallback_next_source_description),
                         checked = settings.streamAutoPlayFallbackOnFailure,
-                        enabled = !settings.externalPlayerEnabled && !blockedByEngineSwitch,
+                        enabled = !settings.externalPlayerEnabled,
                         isTablet = isTablet,
                         onCheckedChange = PlayerSettingsRepository::setStreamAutoPlayFallbackOnFailure,
                     )
-                    if (settings.streamAutoPlayFallbackOnFailure && !blockedByEngineSwitch) {
+                    if (settings.streamAutoPlayFallbackOnFailure) {
                         SettingsGroupDivider(isTablet = isTablet)
                         SettingsSliderRow(
                             title = stringResource(Res.string.settings_playback_fallback_max_sources),

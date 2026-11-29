@@ -111,7 +111,8 @@ internal fun StyledSubtitleText(
         val textStyle = TextStyle(
             fontFamily = fontFamily,
             fontSize = (style.fontSizeSp * scale).sp,
-            fontWeight = if (style.bold) FontWeight.Bold else FontWeight.Normal,
+            fontWeight = style.appearance.fontWeight?.let { FontWeight(it) }
+                ?: if (style.bold) FontWeight.Bold else FontWeight.Normal,
             textAlign = when (horizontal) {
                 SubtitleHorizontalPosition.START -> TextAlign.Left
                 SubtitleHorizontalPosition.CENTER -> TextAlign.Center

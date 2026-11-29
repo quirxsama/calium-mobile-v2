@@ -1,6 +1,6 @@
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.features.player.AndroidPlaybackEngine
+import com.nuvio.app.CaliumShellPolicy
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 
@@ -20,14 +20,20 @@ internal enum class PlaybackSection(
     P2p(SettingsPage.PlaybackP2p, Res.string.settings_playback_page_p2p_description),
 }
 
+/**
+ * Playback destinations offered by the active shell. Calium resolves its own sources, so the
+ * add-on stream-selection and P2P pages have no reachable controls there; every other section is
+ * shared.
+ */
 internal fun visiblePlaybackSections(
     ios: Boolean,
-    engine: AndroidPlaybackEngine,
     p2pVisible: Boolean,
+    calium: Boolean = CaliumShellPolicy.caliumSessionEnabled,
 ): List<PlaybackSection> = PlaybackSection.entries.filter { section ->
     when (section) {
-        PlaybackSection.Buffer -> !ios && engine != AndroidPlaybackEngine.Libmpv
-        PlaybackSection.P2p -> p2pVisible
+        PlaybackSection.Buffer -> !ios
+        PlaybackSection.P2p -> p2pVisible && !calium
+        PlaybackSection.StreamSelection -> !calium
         else -> true
     }
 }

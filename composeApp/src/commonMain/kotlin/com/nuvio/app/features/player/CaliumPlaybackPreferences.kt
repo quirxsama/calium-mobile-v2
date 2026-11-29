@@ -3,15 +3,22 @@ package com.nuvio.app.features.player
 import com.nuvio.app.features.streams.StreamItem
 
 /**
- * Default audio group and quality for the first stream of a Calium item.
+ * Default audio language for Calium playback.
  *
- * Why this is not the raw provider key: Calium labels its groups, but the values behind those
- * labels are backend-owned and can change between episodes or catalog revisions. The stored
- * values are therefore the stable intent (`original` / `tr`) rather than `calium:<group>`.
+ * The stored values are stable intents rather than provider group keys, because Calium labels
+ * its groups but the keys behind those labels are backend-owned and can change between episodes
+ * or catalog revisions.
+ *
+ * `ORIGINAL` matches only a group the provider itself marks as original (`Orijinal` / `Original`
+ * in the group key or label). The app never labels the first stream, the first quality variant or
+ * the provider's first group as original without that marker; provider order is only a last-resort
+ * playable fallback when no group carries the marker.
  */
 enum class CaliumAudioPreference(val storedValue: String) {
     ORIGINAL("original"),
-    TURKISH("tr");
+    TURKISH("tr"),
+    ENGLISH("en"),
+    JAPANESE("ja");
 
     companion object {
         fun fromStoredValue(value: String?): CaliumAudioPreference? {
@@ -21,8 +28,17 @@ enum class CaliumAudioPreference(val storedValue: String) {
     }
 }
 
+/**
+ * Default quality for Calium playback.
+ *
+ * Every entry is a preference, not a promise: a rendition is only selected when the provider
+ * actually ships that resolution. A missing resolution falls back to the highest variant of the
+ * chosen audio language instead of inventing a stream or switching language.
+ */
 enum class CaliumQualityPreference(val storedValue: String) {
     BEST("best"),
+    P2160("2160p"),
+    P1440("1440p"),
     P1080("1080p"),
     P720("720p"),
     P480("480p");
@@ -35,33 +51,67 @@ enum class CaliumQualityPreference(val storedValue: String) {
     }
 }
 
+private fun CaliumAudioGroup.preferenceHaystack(): String = "$key $label".lowercase()
+
+private fun CaliumAudioGroup.hasOriginalLabel(): Boolean =
+    preferenceHaystack().let { it.contains("orijinal") || it.contains("original") }
+
 /**
- * Maps a provider group to the persisted intent. The language code from the group key wins so a
- * Turkish dub is never mistaken for the original just because its label changed. Group names are
- * only used when the key carries no language code.
+ * Maps a provider group to the persisted intent. The language code from the group key wins so an
+ * English or Japanese dub is never mistaken for the original just because its label changed.
+ * Group labels are only used when the key carries no language code.
  */
 internal fun CaliumAudioGroup.audioPreference(): CaliumAudioPreference? {
-    if (languageCodeOrNull() == "tr") return CaliumAudioPreference.TURKISH
-    val haystack = "$key $label".lowercase()
+    val code = languageCodeOrNull()
     return when {
-        haystack.contains("orijinal") || haystack.contains("original") -> CaliumAudioPreference.ORIGINAL
-        haystack.contains("türkçe") ||
-            haystack.contains("turkce") ||
-            haystack.contains("turkish") -> CaliumAudioPreference.TURKISH
-        else -> null
+        code == "tr" -> CaliumAudioPreference.TURKISH
+        code == "en" || code == "eng" -> CaliumAudioPreference.ENGLISH
+        code == "ja" || code == "jp" || code == "jpn" -> CaliumAudioPreference.JAPANESE
+        hasOriginalLabel() -> CaliumAudioPreference.ORIGINAL
+        else -> when {
+            matchesAudioPreference(CaliumAudioPreference.TURKISH) -> CaliumAudioPreference.TURKISH
+            matchesAudioPreference(CaliumAudioPreference.ENGLISH) -> CaliumAudioPreference.ENGLISH
+            matchesAudioPreference(CaliumAudioPreference.JAPANESE) -> CaliumAudioPreference.JAPANESE
+            else -> null
+        }
     }
 }
 
 /**
- * Picks the persisted group, then falls back to the original group for a missing Turkish dub and
- * finally to whatever the provider returned first.
+ * True when this group can satisfy [preference].
+ *
+ * A group may satisfy more than one intent: a Japanese track labelled `Japonca (Orijinal)` is
+ * both the original and the Japanese audio, so both settings select it. Only `ORIGINAL` requires
+ * the provider's explicit original marker; language intents use the key code or the label.
+ */
+internal fun CaliumAudioGroup.matchesAudioPreference(preference: CaliumAudioPreference): Boolean {
+    val code = languageCodeOrNull()
+    val haystack = preferenceHaystack()
+    return when (preference) {
+        CaliumAudioPreference.ORIGINAL -> hasOriginalLabel()
+        CaliumAudioPreference.TURKISH ->
+            code == "tr" || haystack.contains("türkçe") ||
+                haystack.contains("turkce") || haystack.contains("turkish")
+        CaliumAudioPreference.ENGLISH ->
+            code == "en" || code == "eng" ||
+                haystack.contains("ngilizce") || haystack.contains("english")
+        CaliumAudioPreference.JAPANESE ->
+            code == "ja" || code == "jp" || code == "jpn" ||
+                haystack.contains("japon") || haystack.contains("japanese")
+    }
+}
+
+/**
+ * Picks the persisted group. A missing language falls back to the provider's explicit original
+ * group first. The provider's first group is returned only when no group carries an original
+ * marker, as a last-resort playable fallback rather than an "original" classification.
  */
 internal fun List<CaliumAudioGroup>.selectCaliumAudioGroup(
     preference: CaliumAudioPreference,
 ): CaliumAudioGroup? {
-    firstOrNull { it.audioPreference() == preference }?.let { return it }
-    if (preference == CaliumAudioPreference.TURKISH) {
-        firstOrNull { it.audioPreference() == CaliumAudioPreference.ORIGINAL }?.let { return it }
+    firstOrNull { it.matchesAudioPreference(preference) }?.let { return it }
+    if (preference != CaliumAudioPreference.ORIGINAL) {
+        firstOrNull { it.matchesAudioPreference(CaliumAudioPreference.ORIGINAL) }?.let { return it }
     }
     return firstOrNull()
 }

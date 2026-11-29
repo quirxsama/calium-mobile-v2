@@ -4,6 +4,7 @@
     <string name="compose_calium_account_signed_in_as">Giriş yapıldı:</string>
     <string name="compose_calium_account_offline">Çevrimdışı — önbellekteki hesap</string>
     <string name="compose_calium_account_expired">Oturum süresi doldu. Yeniden giriş yapın; yerel kitaplığınız korunur.</string>
+    <string name="compose_calium_account_email_only_hint">E-posta adresinizle giriş yapın. Kullanıcı adı burada kabul edilmez.</string>
     <string name="compose_calium_account_sync_now">Şimdi eşitle</string>
     <string name="compose_calium_account_sign_out">Çıkış yap</string>
     <string name="compose_calium_account_history">Geçmiş</string>
@@ -52,6 +53,8 @@
     <string name="calium_account_delete_password">Şifre</string>
     <string name="calium_account_deleting">Siliniyor…</string>
     <string name="calium_lists_title">Listeler</string>
+    <string name="calium_lists_section_mine">Listelerim</string>
+    <string name="calium_lists_section_liked">Beğenilenler</string>
     <string name="calium_lists_new">Yeni liste</string>
     <string name="calium_lists_name">Liste adı</string>
     <string name="calium_lists_description">Açıklama (isteğe bağlı)</string>
@@ -59,7 +62,14 @@
     <string name="calium_lists_public_badge">Herkese açık</string>
     <string name="calium_lists_private_badge">Gizli</string>
     <string name="calium_lists_items_count">%1$d başlık</string>
+    <string name="calium_lists_likes_count">%1$d beğeni</string>
+    <string name="calium_lists_refresh">Listeleri yenile</string>
     <string name="calium_lists_empty">Henüz liste yok.</string>
+    <string name="calium_lists_liked_empty">Henüz beğenilen liste yok.</string>
+    <string name="calium_lists_liked_unavailable">Beğenilen listeler bu sunucuda henüz kullanılamıyor.</string>
+    <string name="calium_lists_liked_load_failed">Beğenilen listeler yüklenemedi.</string>
+    <string name="calium_lists_unlike">Beğeniyi kaldır</string>
+    <string name="calium_lists_unlike_failed">Beğeni kaldırılamadı.</string>
     <string name="calium_lists_load_failed">Listeler yüklenemedi.</string>
     <string name="calium_lists_detail_failed">Liste yüklenemedi.</string>
     <string name="calium_lists_retry">Tekrar dene</string>
@@ -73,7 +83,9 @@
     <string name="calium_lists_add_title">Başlık ekle</string>
     <string name="calium_lists_remove">Kaldır</string>
     <string name="calium_lists_no_titles">Henüz başlık yok.</string>
+    <string name="calium_lists_no_titles_message">Bu listeye bir şey eklemek için Başlık ekle\'yi kullan.</string>
     <string name="calium_lists_no_candidates">Eklenecek başlık yok.</string>
+    <string name="calium_lists_no_candidates_message">Kütüphanen ve geçmişindeki başlıklar burada görünür.</string>
     <string name="calium_lists_guest">Listeleri kullanmak için Calium hesabına giriş yapın.</string>
     <string name="calium_lists_error">İşlem tamamlanamadı.</string>
     <string name="calium_lists_edit">Listeyi düzenle</string>

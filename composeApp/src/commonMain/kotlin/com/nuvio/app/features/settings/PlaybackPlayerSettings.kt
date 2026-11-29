@@ -17,10 +17,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.features.player.AndroidPlaybackEngine
 import com.nuvio.app.features.player.ExternalPlayerApp
 import com.nuvio.app.features.player.ExternalPlayerPlatform
-import com.nuvio.app.features.player.streamAutoPlayFallbackActive
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.*
@@ -34,7 +32,6 @@ internal fun PlaybackPlayerSettings(
 ) {
     var showExternalPlayerDialog by remember { mutableStateOf(false) }
     var showExternalPlayerAppDialog by remember { mutableStateOf(false) }
-    var showPlaybackEngineDialog by remember { mutableStateOf(false) }
     val availableExternalPlayers = ExternalPlayerPlatform.availablePlayers()
     val selectedExternalPlayer = availableExternalPlayers.firstOrNull { it.id == settings.externalPlayerId }
     Column(verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp)) {
@@ -87,42 +84,6 @@ internal fun PlaybackPlayerSettings(
                 }
             }
         }
-
-        if (!isIos) {
-            SettingsSection(
-                title = stringResource(Res.string.settings_playback_section_decoder),
-                isTablet = isTablet,
-            ) {
-                SettingsGroup(isTablet = isTablet) {
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.settings_playback_engine),
-                        description = settings.androidPlaybackEngine.label,
-                        enabled = !settings.externalPlayerEnabled,
-                        isTablet = isTablet,
-                        onClick = { showPlaybackEngineDialog = true },
-                    )
-                    SettingsGroupDivider(isTablet = isTablet)
-                    // Excludes falling back to the next source: both react to the same failure. Only the
-                    // switch that is off is locked, so both stay reachable if both ended up on.
-                    val blockedBySourceFallback = settings.streamAutoPlayFallbackActive &&
-                        !settings.autoSwitchPlaybackEngineOnError
-                    SettingsSwitchRow(
-                        title = stringResource(Res.string.settings_playback_auto_switch_engine_on_error),
-                        description = stringResource(
-                            if (blockedBySourceFallback) {
-                                Res.string.settings_playback_auto_switch_engine_blocked_by_fallback
-                            } else {
-                                Res.string.settings_playback_auto_switch_engine_on_error_description
-                            },
-                        ),
-                        checked = settings.autoSwitchPlaybackEngineOnError,
-                        enabled = !settings.externalPlayerEnabled && !blockedBySourceFallback,
-                        isTablet = isTablet,
-                        onCheckedChange = PlayerSettingsRepository::setAutoSwitchPlaybackEngineOnError,
-                    )
-                }
-            }
-        }
     }
 
     if (showExternalPlayerDialog) {
@@ -145,17 +106,6 @@ internal fun PlaybackPlayerSettings(
                 showExternalPlayerAppDialog = false
             },
             onDismiss = { showExternalPlayerAppDialog = false },
-        )
-    }
-
-    if (showPlaybackEngineDialog) {
-        PlaybackEngineDialog(
-            selectedEngine = settings.androidPlaybackEngine,
-            onEngineSelected = { engine ->
-                PlayerSettingsRepository.setAndroidPlaybackEngine(engine)
-                showPlaybackEngineDialog = false
-            },
-            onDismiss = { showPlaybackEngineDialog = false },
         )
     }
 }
@@ -242,45 +192,6 @@ private fun ExternalPlayerSelectionDialog(
                 text = stringResource(Res.string.action_done),
                 onClick = onDismiss,
             )
-        }
-    }
-}
-
-@Composable
-@OptIn(ExperimentalMaterial3Api::class)
-private fun PlaybackEngineDialog(
-    selectedEngine: AndroidPlaybackEngine,
-    onEngineSelected: (AndroidPlaybackEngine) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val engineOrder = listOf(
-        AndroidPlaybackEngine.ExoPlayer,
-        AndroidPlaybackEngine.Libmpv,
-        AndroidPlaybackEngine.Auto,
-    )
-    val descriptions = mapOf(
-        AndroidPlaybackEngine.Auto to Res.string.settings_playback_engine_auto_description,
-        AndroidPlaybackEngine.ExoPlayer to Res.string.settings_playback_engine_exoplayer_description,
-        AndroidPlaybackEngine.Libmpv to Res.string.settings_playback_engine_libmpv_description,
-    )
-
-    DialogSurface(
-        onDismissRequest = onDismiss,
-        title = stringResource(Res.string.settings_playback_engine),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            engineOrder.forEach { engine ->
-                val isSelected = engine == selectedEngine
-                DialogOption(
-                    text = engine.label,
-                    description = stringResource(descriptions.getValue(engine)),
-                    selected = isSelected,
-                    onClick = { onEngineSelected(engine) },
-                )
-            }
         }
     }
 }

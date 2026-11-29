@@ -48,6 +48,7 @@ internal object CaliumPaths {
     const val ACCOUNT_DELETE = "/api/account/delete"
     const val AVATAR_PRESETS = "/api/avatar-presets"
     const val LISTS = "/api/lists"
+    const val LIKED_LISTS = "/api/lists/liked"
     const val HISTORY = "/api/sync/history"
     const val FAVORITES = "/api/sync/favorites"
 }

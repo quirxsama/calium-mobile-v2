@@ -133,6 +133,7 @@ class CaliumLibraryHistoryTest {
     fun `unknown saved tab names fall back to saved`() {
         assertTrue(caliumLibraryTabFromName("History") == CaliumLibraryTab.History)
         assertTrue(caliumLibraryTabFromName("tracking") == CaliumLibraryTab.Tracking)
+        assertTrue(caliumLibraryTabFromName("lists") == CaliumLibraryTab.Lists)
         assertEquals(CaliumLibraryTab.Saved, caliumLibraryTabFromName("removed-mode"))
     }
 

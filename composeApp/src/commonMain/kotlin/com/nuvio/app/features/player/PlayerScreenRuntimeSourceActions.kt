@@ -496,10 +496,20 @@ internal fun PlayerScreenRuntime.switchToDownloadedEpisode(downloadItem: Downloa
 
 internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
     if (roomBlocksControl(showFeedback = !automatic)) return
+    val nextEpisode = nextEpisodeInfo?.takeIf { it.hasAired } ?: return
+    // Calium only: a manual tap outranks the automatic request that surfaced the card, but only
+    // while that request is actually searching or counting down for this same next episode.
+    // Legacy playback keeps the guard below exactly as it was.
+    val supersedesAutomaticRequest = !automatic && isCaliumPlayback() &&
+        nextEpisodeAutoPlayAutomatic &&
+        (nextEpisodeAutoPlaySearching || nextEpisodeAutoPlayCountdown != null) &&
+        nextEpisodeAutoPlayTargetVideoId == nextEpisode.videoId
+    if (supersedesAutomaticRequest) {
+        cancelNextEpisodeAutoPlay()
+    }
     if (nextEpisodeAutoPlaySearching || nextEpisodeAutoPlayCountdown != null) return
     nextEpisodePreloadTriggered = false
     val playbackKey = activePlaybackKey
-    val nextEpisode = nextEpisodeInfo?.takeIf { it.hasAired } ?: return
     val nextVideoId = nextEpisode.videoId
     fun isCurrentRequest(): Boolean = playbackKey == activePlaybackKey &&
         nextEpisodeInfo?.videoId == nextVideoId &&
@@ -511,6 +521,7 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
     // Calium's auto-next is foreground-only; return to foreground re-evaluates the threshold.
     if (automatic && isCaliumPlayback() && !isPlayerForeground) return
     nextEpisodeAutoPlayAutomatic = automatic
+    nextEpisodeAutoPlayTargetVideoId = nextEpisode.videoId
 
     scope.launchPlayerNextEpisodeAutoPlay(
         previousJob = nextEpisodeAutoPlayJob,

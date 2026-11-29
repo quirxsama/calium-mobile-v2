@@ -25,6 +25,23 @@ object PlayerNextEpisodeRules {
         return sortedEpisodes.getOrNull(currentIndex + 1)
     }
 
+    /**
+     * Whether the next-episode card belongs on screen at [positionMs].
+     *
+     * Timing precedence, highest first:
+     * 1. [sourcePromptLeadMs], the provider's own `next_episode` marker. It describes this exact
+     *    copy and is the shared prompt/outro start in both original Calium clients.
+     * 2. Verified chapter/outro windows in [skipIntervals] (chapter-titled ED/credits, IntroDB
+     *    outro). They are handled when no provider marker exists and are never preempted by the
+     *    Calium fallback below.
+     * 3. [caliumLastSecondsFallbackMs], the original Flutter player's last-seconds fallback, only
+     *    for Calium episodes that published no usable marker.
+     * 4. The configured percentage/minutes threshold, unchanged for Nuvio playback.
+     *
+     * Calium publishes a single marker, so when that marker also marks the outro start the card
+     * cannot be placed earlier without inventing an offset; the fallback parameter below only
+     * covers the no-marker case.
+     */
     fun shouldShowNextEpisodeCard(
         positionMs: Long,
         durationMs: Long,
@@ -33,10 +50,15 @@ object PlayerNextEpisodeRules {
         thresholdPercent: Float,
         thresholdMinutesBeforeEnd: Float,
         sourcePromptLeadMs: Long? = null,
+        /**
+         * Original Flutter fallback: the last 8 seconds of any item longer than 15 seconds, used
+         * only when the source response carries no usable `next_episode` marker. Null disables it
+         * for every provider other than Calium.
+         */
+        caliumLastSecondsFallbackMs: Long? = null,
     ): Boolean {
         if (isShortPlaceholderDuration(durationMs)) return false
-        // A provider that already said when its next-episode prompt belongs outranks the generic
-        // percentage/minutes threshold and outro heuristics.
+        // 1. Provider marker.
         if (sourcePromptLeadMs != null && sourcePromptLeadMs >= 0L) {
             if (durationMs <= 0L) return false
             val remainingMs = durationMs - positionMs
@@ -105,6 +127,11 @@ object PlayerNextEpisodeRules {
 
         // Fallback to the settings threshold when no outro data exists.
         if (durationMs <= 0L) return false
+        // Calium-only original Flutter fallback. It stays below the provider marker and the
+        // verified chapter/outro windows handled above so real segment data is never preempted.
+        if (caliumLastSecondsFallbackMs != null && durationMs > CALIUM_FALLBACK_MIN_DURATION_MS) {
+            return durationMs - positionMs <= caliumLastSecondsFallbackMs
+        }
         return when (thresholdMode) {
             NextEpisodeThresholdMode.PERCENTAGE -> {
                 val clampedPercent = thresholdPercent.coerceIn(97f, 100f)
@@ -145,6 +172,12 @@ object PlayerNextEpisodeRules {
     }
 
     val OUTRO_SEGMENT_TYPES = setOf("outro", "ed", "mixed-ed")
+
+    /** Last-seconds fallback of Calium's original Flutter player when no marker is published. */
+    const val CALIUM_LAST_SECONDS_FALLBACK_MS = 8_000L
+
+    /** The Flutter player only applied that fallback to items longer than 15 seconds. */
+    const val CALIUM_FALLBACK_MIN_DURATION_MS = 15_000L
 
     private const val POST_CREDITS_GAP_MS = 5_000L
 

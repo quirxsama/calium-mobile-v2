@@ -218,7 +218,10 @@ object HomeRepository {
         source: CaliumContentSource,
     ) {
         val requestKey = CALIUM_HOME_REQUEST_KEY
-        if (activeRequestKey == requestKey && _uiState.value.isLoading) return
+        // Dedupe on the live job, not on the published loading flag: after the progressive
+        // first paint the state is no longer "loading" while hero enrichment is still in
+        // flight, and a redundant refresh must not cancel and restart that work.
+        if (activeRequestKey == requestKey && activeJob?.isActive == true) return
 
         val cachedFeed = caliumFeed
         if (cachedFeed != null) {
@@ -245,7 +248,15 @@ object HomeRepository {
 
         activeJob = scope.launch {
             try {
-                val feed = source.home()
+                val feed = source.home { partial ->
+                    if (activeRequestKey != requestKey) return@home
+                    caliumFeed = partial
+                    publishCaliumState(
+                        feed = partial,
+                        isLoading = false,
+                        errorMessage = null,
+                    )
+                }
                 if (activeRequestKey != requestKey) return@launch
                 caliumFeed = feed
                 publishCaliumState(

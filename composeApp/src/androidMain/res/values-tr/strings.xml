@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="now_playing_channel_name">Oynatma</string>
+    <string name="now_playing_channel_description">Medya oynatma kontrolleri</string>
+    <string name="now_playing_action_play">Oynat</string>
+    <string name="now_playing_action_pause">Duraklat</string>
+    <string name="now_playing_action_rewind_10">10 saniye geri sar</string>
+    <string name="now_playing_action_forward_10">10 saniye ileri sar</string>
+</resources>

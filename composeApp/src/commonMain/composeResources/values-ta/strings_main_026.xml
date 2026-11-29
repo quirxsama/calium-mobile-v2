@@ -16,7 +16,7 @@
     <string name="settings_playback_page_buffer_description">நினைவகம், buffering மற்றும் வட்டு cache</string>
     <string name="settings_playback_page_p2p">P2P ஸ்ட்ரீமிங்</string>
     <string name="settings_playback_page_p2p_description">Torrent பிளேபேக், சுயவிவரம் மற்றும் cache</string>
-    <string name="settings_appearance_description">தீம்கள், பயன்பாட்டு ஐகான் மற்றும் மொழி</string>
+    <string name="settings_appearance_description">தீம்கள் மற்றும் மொழி</string>
     <string name="settings_appearance_title">தோற்றம்</string>
     <string name="subtitle_appearance">தோற்றம்</string>
     <string name="subtitle_preview">முன்னோட்டம்</string>

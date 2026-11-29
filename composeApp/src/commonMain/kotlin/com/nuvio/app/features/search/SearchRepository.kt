@@ -43,7 +43,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
@@ -259,7 +259,11 @@ object SearchRepository {
         _discoverUiState.value = DiscoverUiState()
     }
 
-    fun refreshDiscover(
+    /**
+     * Calium discover resolves its localized catalog names off the main thread, so
+     * callers must be in a coroutine. The non-Calium path stays synchronous.
+     */
+    suspend fun refreshDiscover(
         addons: List<ManagedAddon>,
         forceRefresh: Boolean = false,
     ) {
@@ -651,7 +655,17 @@ object SearchRepository {
         }
     }
 
-    private fun refreshCaliumDiscover(forceRefresh: Boolean) {
+    private suspend fun refreshCaliumDiscover(forceRefresh: Boolean) {
+        // compose-resources decodes synchronously on the calling thread on Android,
+        // so resolve the localized names off the main thread before building options.
+        val (seriesLabel, moviesLabel, trdubLabel, genresLabel) = withContext(Dispatchers.Default) {
+            listOf(
+                getString(Res.string.media_series),
+                getString(Res.string.media_movies),
+                getString(Res.string.calium_home_trdub),
+                getString(Res.string.calium_discover_genres),
+            )
+        }
         val sources = listOf(
             DiscoverCatalogOption(
                 key = "calium:series",
@@ -659,7 +673,7 @@ object SearchRepository {
                 manifestUrl = "",
                 type = "series",
                 catalogId = "series",
-                catalogName = runBlocking { getString(Res.string.media_series) },
+                catalogName = seriesLabel,
                 supportsPagination = true,
                 caliumKind = CaliumContentKind.SERIES,
             ),
@@ -669,7 +683,7 @@ object SearchRepository {
                 manifestUrl = "",
                 type = "movie",
                 catalogId = "movie",
-                catalogName = runBlocking { getString(Res.string.media_movies) },
+                catalogName = moviesLabel,
                 supportsPagination = true,
                 caliumKind = CaliumContentKind.MOVIE,
             ),
@@ -679,7 +693,7 @@ object SearchRepository {
                 manifestUrl = "",
                 type = "trdub",
                 catalogId = "trdub",
-                catalogName = runBlocking { getString(Res.string.calium_home_trdub) },
+                catalogName = trdubLabel,
                 supportsPagination = true,
                 caliumKind = CaliumContentKind.TRDUB,
             ),
@@ -689,7 +703,7 @@ object SearchRepository {
                 manifestUrl = "",
                 type = "genre",
                 catalogId = "genre",
-                catalogName = runBlocking { getString(Res.string.calium_discover_genres) },
+                catalogName = genresLabel,
                 genreOptions = CaliumGenres.names,
                 genreRequired = true,
                 supportsPagination = true,

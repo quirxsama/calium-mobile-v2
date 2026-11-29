@@ -61,6 +61,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,6 +95,7 @@ fun ProfileSwitcherTab(
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null,
     popupBelowAnchor: Boolean = false,
+    triggerContentDescription: String? = null,
 ) {
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -237,12 +240,28 @@ fun ProfileSwitcherTab(
         if (triggerContent != null) {
             triggerContent(selected)
         } else {
-            ActiveProfileMiniAvatar(
-                profile = activeProfile,
-                avatars = avatars,
-                selected = selected,
-                size = 28,
-            )
+            val tabContentDescription = triggerContentDescription
+            if (tabContentDescription != null) {
+                Box(
+                    modifier = Modifier.clearAndSetSemantics {
+                        contentDescription = tabContentDescription
+                    },
+                ) {
+                    ActiveProfileMiniAvatar(
+                        profile = activeProfile,
+                        avatars = avatars,
+                        selected = selected,
+                        size = 28,
+                    )
+                }
+            } else {
+                ActiveProfileMiniAvatar(
+                    profile = activeProfile,
+                    avatars = avatars,
+                    selected = selected,
+                    size = 28,
+                )
+            }
         }
 
         // Floating profile popup (stays composed during exit animation)

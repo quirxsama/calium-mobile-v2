@@ -66,6 +66,41 @@ internal object CaliumRoomInviteStore {
     }
 }
 
+/**
+ * A guest tapped the Social tab's sign-in affordance.
+ *
+ * The guest is sent to the existing Account settings surface. If they sign in, the shell returns
+ * to the Social tab once the session is ready; leaving the account surface without a session is an
+ * explicit dismissal. Process-wide and in-memory only, because the account surface is hosted by a
+ * different composition on iOS (one Compose host per native tab).
+ */
+internal object CaliumSocialSignInStore {
+    private val state = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val pending: kotlinx.coroutines.flow.StateFlow<Boolean> = state
+
+    fun request() {
+        state.value = true
+    }
+
+    fun clear() {
+        state.value = false
+    }
+}
+
+/**
+ * Cross-host Social hub request: reselect and a signed-in `calium://social` both mean "Activity
+ * segment, list at the top". The Social hub is composed by its own native tab host on iOS, so a
+ * local counter in the runtime-owning host could never reach it.
+ */
+internal object CaliumSocialHubRequests {
+    private val state = kotlinx.coroutines.flow.MutableStateFlow(0)
+    val scrollToTopRequests: kotlinx.coroutines.flow.StateFlow<Int> = state
+
+    fun requestScrollToTop() {
+        state.value = state.value + 1
+    }
+}
+
 /** Room and social repositories that share one Calium session and transport. */
 internal class CaliumSocialSession internal constructor(
     val rooms: CaliumRoomRepository,

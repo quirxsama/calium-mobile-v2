@@ -60,6 +60,7 @@ import nuvio.composeapp.generated.resources.compose_auth_password
 import nuvio.composeapp.generated.resources.compose_auth_sign_in
 import nuvio.composeapp.generated.resources.compose_auth_sign_up
 import nuvio.composeapp.generated.resources.compose_calium_account_expired
+import nuvio.composeapp.generated.resources.compose_calium_account_email_only_hint
 import nuvio.composeapp.generated.resources.compose_calium_account_favorites
 import nuvio.composeapp.generated.resources.compose_calium_account_history
 import nuvio.composeapp.generated.resources.compose_calium_account_not_configured
@@ -177,6 +178,12 @@ internal fun CaliumAccountSignInPanel(
     }
 }
 
+/**
+ * The Calium login endpoint resolves the account by email only. A username typed into the
+ * identifier field can never authenticate, so the UI must not leave that submit state unexplained.
+ */
+internal fun caliumSignInEmailAccepted(value: String): Boolean = value.trim().contains('@')
+
 @Composable
 private fun CaliumSignInContent(
     isExpired: Boolean,
@@ -219,6 +226,15 @@ private fun CaliumSignInContent(
         keyboardType = KeyboardType.Email,
         imeAction = ImeAction.Next,
     )
+    val emailIdentifierAccepted = caliumSignInEmailAccepted(email)
+    if (email.isNotEmpty() && !emailIdentifierAccepted) {
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = stringResource(Res.string.compose_calium_account_email_only_hint),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
     Spacer(modifier = Modifier.height(12.dp))
 
     if (isRegister) {
@@ -258,7 +274,7 @@ private fun CaliumSignInContent(
 
     Spacer(modifier = Modifier.height(20.dp))
 
-    val canSubmit = email.contains('@') &&
+    val canSubmit = emailIdentifierAccepted &&
         password.length >= 6 &&
         (!isRegister || username.isNotBlank())
     AuthPrimaryButton(
@@ -272,7 +288,8 @@ private fun CaliumSignInContent(
         height = 54.dp,
         scale = 1f,
         onClick = {
-            if (isRegister) onRegister(email, username, password) else onSignIn(email, password)
+            val identifier = email.trim()
+            if (isRegister) onRegister(identifier, username, password) else onSignIn(identifier, password)
         },
     )
 

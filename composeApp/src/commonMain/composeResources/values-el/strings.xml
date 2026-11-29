@@ -427,7 +427,7 @@
     <string name="settings_appearance_section_display">ΟΘΟΝΗ</string>
     <string name="settings_appearance_section_home">ΑΡΧΙΚΗ</string>
     <string name="settings_appearance_section_theme">ΘΕΜΑ</string>
-    <string name="settings_appearance_description">Θέματα, εικονίδιο εφαρμογής και γλώσσα</string>
+    <string name="settings_appearance_description">Θέματα και γλώσσα</string>
     <string name="settings_appearance_title">Εμφάνιση εφαρμογής</string>
     <string name="settings_homescreen_collection_with_addon">Συλλογή • %1$s</string>
     <string name="settings_homescreen_display_name">Εμφανιζόμενο όνομα</string>

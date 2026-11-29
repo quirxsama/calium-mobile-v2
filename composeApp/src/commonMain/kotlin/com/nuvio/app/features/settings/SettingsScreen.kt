@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.statusBars
@@ -94,8 +95,6 @@ import com.nuvio.app.features.party.PartyRepository
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.calium_social_rooms_description
-import nuvio.composeapp.generated.resources.calium_social_title
 import nuvio.composeapp.generated.resources.compose_settings_page_root
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -156,7 +155,6 @@ fun SettingsScreen(
     onTestUpdateBannerClick: (() -> Unit)? = null,
     onCollectionsClick: () -> Unit = {},
     onWatchPartyClick: () -> Unit = {},
-    /** Calium Social entry; null hides the row on the hosted Nuvio shell. */
     onSocialClick: (() -> Unit)? = null,
 ) {
     BoxWithConstraints(
@@ -175,14 +173,6 @@ fun SettingsScreen(
             !useNativeNavigation && isLiquidGlassNativeTabBarSupported()
         }
         val selectedAppLanguage by remember { ThemeSettingsRepository.selectedAppLanguage }.collectAsStateWithLifecycle()
-        val appIconState by remember {
-            AppIconRepository.ensureLoaded()
-            AppIconRepository.state
-        }.collectAsStateWithLifecycle()
-        val appIconScope = rememberCoroutineScope()
-        val onAppIconSelected: (AppIconOption) -> Unit = { icon ->
-            appIconScope.launch { AppIconRepository.select(icon) }
-        }
         val tmdbSettings by remember {
             TmdbSettingsRepository.ensureLoaded()
             TmdbSettingsRepository.uiState
@@ -398,9 +388,6 @@ fun SettingsScreen(
                         amoledEnabled = amoledEnabled,
                         onAmoledToggle = ThemeSettingsRepository::setAmoled,
                         liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
-                        appIconState = appIconState,
-                        onAppIconSelected = onAppIconSelected,
-                        onAppIconFailureDismissed = AppIconRepository::clearFailure,
                         selectedAppLanguage = selectedAppLanguage,
                         onAppLanguageSelected = ThemeSettingsRepository::setAppLanguage,
                         episodeReleaseNotificationsUiState = episodeReleaseNotificationsUiState,
@@ -428,7 +415,6 @@ fun SettingsScreen(
                         onTestUpdateBannerClick = onTestUpdateBannerClick,
                         onCollectionsClick = onCollectionsClick,
                         onWatchPartyClick = onWatchPartyClick,
-                        onSocialClick = onSocialClick,
                     )
                 } else {
                     MobileSettingsScreen(
@@ -443,9 +429,6 @@ fun SettingsScreen(
                         amoledEnabled = amoledEnabled,
                         onAmoledToggle = ThemeSettingsRepository::setAmoled,
                         liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
-                        appIconState = appIconState,
-                        onAppIconSelected = onAppIconSelected,
-                        onAppIconFailureDismissed = AppIconRepository::clearFailure,
                         selectedAppLanguage = selectedAppLanguage,
                         onAppLanguageSelected = ThemeSettingsRepository::setAppLanguage,
                         episodeReleaseNotificationsUiState = episodeReleaseNotificationsUiState,
@@ -479,7 +462,6 @@ fun SettingsScreen(
                         onTestUpdateBannerClick = onTestUpdateBannerClick,
                         onCollectionsClick = onCollectionsClick,
                         onWatchPartyClick = onWatchPartyClick,
-                        onSocialClick = onSocialClick,
                     )
                 }
             }
@@ -500,9 +482,6 @@ private fun MobileSettingsScreen(
     amoledEnabled: Boolean,
     onAmoledToggle: (Boolean) -> Unit,
     liquidGlassNativeTabBarSupported: Boolean,
-    appIconState: AppIconSettingsState,
-    onAppIconSelected: (AppIconOption) -> Unit,
-    onAppIconFailureDismissed: () -> Unit,
     selectedAppLanguage: AppLanguage,
     onAppLanguageSelected: (AppLanguage) -> Unit,
     episodeReleaseNotificationsUiState: EpisodeReleaseNotificationsUiState,
@@ -536,7 +515,6 @@ private fun MobileSettingsScreen(
     onTestUpdateBannerClick: (() -> Unit)? = null,
     onCollectionsClick: () -> Unit = {},
     onWatchPartyClick: () -> Unit = {},
-    onSocialClick: (() -> Unit)? = null,
 ) {
     val saveableStateHolder = rememberSaveableStateHolder()
     saveableStateHolder.SaveableStateProvider(page.name) {
@@ -604,7 +582,11 @@ private fun MobileSettingsScreen(
 
         val watchPartyRowClick = watchPartyRow(onWatchPartyClick)
         NuvioScreen(
-            modifier = Modifier.nestedScroll(rootSearchRevealConnection),
+            modifier = Modifier
+                .nestedScroll(rootSearchRevealConnection)
+                // Only the Account page edits text fields; inset just that page so the sticky
+                // header (and its back arrow) stays visible while the IME is open.
+                .then(if (page == SettingsPage.Account) Modifier.imePadding() else Modifier),
             listState = listState,
         ) {
             if (showInternalHeader) {
@@ -642,19 +624,6 @@ private fun MobileSettingsScreen(
                         onTargetClick = { openSearchTarget(it) },
                     )
                     if (settingsSearchQuery.isBlank()) {
-                        if (onSocialClick != null) {
-                            item(key = "calium-social") {
-                                SettingsGroup(isTablet = false) {
-                                    SettingsNavigationRow(
-                                        title = stringResource(Res.string.calium_social_title),
-                                        description = stringResource(Res.string.calium_social_rooms_description),
-                                        icon = SettingsCategory.You.icon,
-                                        isTablet = false,
-                                        onClick = onSocialClick,
-                                    )
-                                }
-                            }
-                        }
                         settingsRootContent(
                             isTablet = false,
                             onPageClick = { openSearchTarget(SettingsSearchTarget.Page(it)) },
@@ -698,9 +667,6 @@ private fun MobileSettingsScreen(
                     onThemeSelected = onThemeSelected,
                     amoledEnabled = amoledEnabled,
                     onAmoledToggle = onAmoledToggle,
-                    appIconState = appIconState,
-                    onAppIconSelected = onAppIconSelected,
-                    onAppIconFailureDismissed = onAppIconFailureDismissed,
                     selectedAppLanguage = selectedAppLanguage,
                     onAppLanguageSelected = onAppLanguageSelected,
                 )
@@ -868,9 +834,6 @@ private fun TabletSettingsScreen(
     amoledEnabled: Boolean,
     onAmoledToggle: (Boolean) -> Unit,
     liquidGlassNativeTabBarSupported: Boolean,
-    appIconState: AppIconSettingsState,
-    onAppIconSelected: (AppIconOption) -> Unit,
-    onAppIconFailureDismissed: () -> Unit,
     selectedAppLanguage: AppLanguage,
     onAppLanguageSelected: (AppLanguage) -> Unit,
     episodeReleaseNotificationsUiState: EpisodeReleaseNotificationsUiState,
@@ -898,7 +861,6 @@ private fun TabletSettingsScreen(
     onTestUpdateBannerClick: (() -> Unit)? = null,
     onCollectionsClick: () -> Unit = {},
     onWatchPartyClick: () -> Unit = {},
-    onSocialClick: (() -> Unit)? = null,
 ) {
     var selectedCategory by rememberSaveable { mutableStateOf(SettingsCategory.Look.name) }
     val activeCategory = settingsCategoryForName(selectedCategory)
@@ -1016,7 +978,10 @@ private fun TabletSettingsScreen(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .nestedScroll(rootSearchRevealConnection),
+                    .nestedScroll(rootSearchRevealConnection)
+                    // The Account page is the only settings page with text fields; see the phone
+                    // path above. Other pages keep their exact layout.
+                    .then(if (page == SettingsPage.Account) Modifier.imePadding() else Modifier),
                 contentPadding = PaddingValues(
                     start = 40.dp,
                     top = topOffset,
@@ -1066,19 +1031,6 @@ private fun TabletSettingsScreen(
                             onTargetClick = { openSearchTarget(it) },
                         )
                         if (settingsSearchQuery.isBlank()) {
-                            if (onSocialClick != null && activeCategory == SettingsCategory.You) {
-                                item(key = "calium-social") {
-                                    SettingsGroup(isTablet = true) {
-                                        SettingsNavigationRow(
-                                            title = stringResource(Res.string.calium_social_title),
-                                            description = stringResource(Res.string.calium_social_rooms_description),
-                                            icon = SettingsCategory.You.icon,
-                                            isTablet = true,
-                                            onClick = onSocialClick,
-                                        )
-                                    }
-                                }
-                            }
                             settingsRootContent(
                                 isTablet = true,
                                 onPageClick = ::openInlinePage,
@@ -1123,9 +1075,6 @@ private fun TabletSettingsScreen(
                         onThemeSelected = onThemeSelected,
                         amoledEnabled = amoledEnabled,
                         onAmoledToggle = onAmoledToggle,
-                        appIconState = appIconState,
-                        onAppIconSelected = onAppIconSelected,
-                        onAppIconFailureDismissed = onAppIconFailureDismissed,
                         selectedAppLanguage = selectedAppLanguage,
                         onAppLanguageSelected = onAppLanguageSelected,
                     )

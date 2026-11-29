@@ -70,6 +70,8 @@ fun SubtitleStylePanel(
     onAutoSyncCueSelected: (SubtitleSyncCue) -> Unit,
     onAutoSyncReload: () -> Unit,
     supportsAssStyleCustomization: Boolean = false,
+    fontSizeDisplaySp: Int = style.fontSizeSp,
+    onResetStyle: (() -> Unit)? = null,
 ) {
     val sectionGap = if (isCompact) 12.dp else 16.dp
 
@@ -109,6 +111,7 @@ fun SubtitleStylePanel(
             style = style,
             spacing = sectionGap,
             supportsAssStyleCustomization = supportsAssStyleCustomization,
+            fontSizeDisplaySp = fontSizeDisplaySp,
             onStyleChanged = onStyleChanged,
         )
 
@@ -123,7 +126,7 @@ fun SubtitleStylePanel(
         Text(
             text = stringResource(Res.string.subtitle_reset_appearance),
             modifier = Modifier.clip(RoundedCornerShape(12.dp))
-                .clickable { onStyleChanged(style.resetAppearance()) }
+                .clickable { (onResetStyle ?: { onStyleChanged(style.resetAppearance()) }).invoke() }
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             color = Color.White,
             style = MaterialTheme.typography.bodyMedium,

@@ -568,7 +568,7 @@
     <string name="settings_playback_page_buffer_description">Памет, буфериране и кеш на диска</string>
     <string name="settings_playback_page_p2p">P2P стрийминг</string>
     <string name="settings_playback_page_p2p_description">Възпроизвеждане на торент, профил и кеш</string>
-    <string name="settings_appearance_description">Теми, икона на приложението и език</string>
+    <string name="settings_appearance_description">Теми и език</string>
     <string name="settings_appearance_title">Външен вид</string>
     <string name="subtitle_appearance">Външен вид</string>
     <string name="subtitle_preview">Преглед</string>

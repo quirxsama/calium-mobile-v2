@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.CaliumShellPolicy
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.streams.StreamAutoPlayMode
 import nuvio.composeapp.generated.resources.*
@@ -38,6 +39,7 @@ internal fun PlaybackUpNextSettings(
     settings: PlayerSettingsUiState,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
+    val caliumShell = CaliumShellPolicy.caliumSessionEnabled
     Column(verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp)) {
         SettingsSection(
             title = stringResource(Res.string.settings_playback_section_next_episode),
@@ -51,8 +53,10 @@ internal fun PlaybackUpNextSettings(
                     isTablet = isTablet,
                     onCheckedChange = PlayerSettingsRepository::setStreamAutoPlayNextEpisodeEnabled,
                 )
-                if (settings.streamAutoPlayNextEpisodeEnabled &&
-                    settings.streamAutoPlayMode == StreamAutoPlayMode.MANUAL) {
+                if (!caliumShell &&
+                    settings.streamAutoPlayNextEpisodeEnabled &&
+                    settings.streamAutoPlayMode == StreamAutoPlayMode.MANUAL
+                ) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_playback_auto_play_next_episode_fallback),
@@ -70,7 +74,7 @@ internal fun PlaybackUpNextSettings(
                     isTablet = isTablet,
                     onCheckedChange = PlayerSettingsRepository::setStreamAutoPlayPreferBingeGroup,
                 )
-                if (settings.streamAutoPlayPreferBingeGroup) {
+                if (!caliumShell && settings.streamAutoPlayPreferBingeGroup) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_playback_reuse_binge_group),
@@ -80,14 +84,16 @@ internal fun PlaybackUpNextSettings(
                         onCheckedChange = PlayerSettingsRepository::setStreamAutoPlayReuseBingeGroup,
                     )
                 }
-                SettingsGroupDivider(isTablet = isTablet)
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.settings_playback_preload_next_episode),
-                    description = stringResource(Res.string.settings_playback_preload_next_episode_description),
-                    checked = settings.preloadNextEpisodeSources,
-                    isTablet = isTablet,
-                    onCheckedChange = PlayerSettingsRepository::setPreloadNextEpisodeSources,
-                )
+                if (!caliumShell) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.settings_playback_preload_next_episode),
+                        description = stringResource(Res.string.settings_playback_preload_next_episode_description),
+                        checked = settings.preloadNextEpisodeSources,
+                        isTablet = isTablet,
+                        onCheckedChange = PlayerSettingsRepository::setPreloadNextEpisodeSources,
+                    )
+                }
                 SettingsGroupDivider(isTablet = isTablet)
                 var showThresholdModeDialog by remember { mutableStateOf(false) }
                 SettingsNavigationRow(

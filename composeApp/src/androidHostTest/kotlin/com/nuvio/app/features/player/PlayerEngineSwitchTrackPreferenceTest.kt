@@ -15,16 +15,15 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Covers the audio/subtitle carry-over that happens when the playback engine switches, either
- * manually or through the automatic failover. Mirrors NuvioTV's engine-switch track preference
- * handling (`rememberCurrentTrackPreferenceForEngineSwitch` /
- * `clearPendingEngineSwitchTrackPreference`).
+ * Covers the engine track-carry-over helpers, which map an audio/subtitle selection captured on
+ * one engine onto another even though track ids and ordering differ. Calium Android runs a single
+ * engine and has no switch entry point, so these helpers are exercised directly rather than
+ * through a user switch or automatic failover.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -274,121 +273,6 @@ class PlayerEngineSwitchTrackPreferenceTest {
         runtime.clearPendingEngineSwitchTrackPreference()
 
         assertNull(runtime.pendingEngineSwitchTrackPreference)
-    }
-
-    @Test
-    fun manualEngineSwitchCapturesTheCurrentSelection() {
-        val runtime = runtime()
-        runtime.playerController = FakeController(
-            playbackEngine = AndroidPlaybackEngine.ExoPlayer,
-            exposedAudioTracks = listOf(
-                AudioTrack(index = 0, id = "1", label = "English", language = "en"),
-                AudioTrack(index = 1, id = "2", label = "Japanese", language = "ja", isSelected = true),
-            ),
-        )
-
-        runtime.switchPlaybackEngine()
-
-        assertEquals(AndroidPlaybackEngine.Libmpv, runtime.playbackEngineOverride)
-        val pending = runtime.pendingEngineSwitchTrackPreference
-        assertEquals("ja", pending?.preference?.audioLanguage)
-        assertEquals(AndroidPlaybackEngine.Libmpv, pending?.targetEngine)
-    }
-
-    @Test
-    fun autoFailoverCapturesTheCurrentSelection() {
-        val runtime = runtime()
-        runtime.playerController = FakeController(
-            playbackEngine = AndroidPlaybackEngine.ExoPlayer,
-            exposedAudioTracks = listOf(
-                AudioTrack(index = 0, id = "1", label = "English", language = "en"),
-                AudioTrack(index = 1, id = "2", label = "Japanese", language = "ja", isSelected = true),
-            ),
-        )
-        runtime.playerSettingsUiState = runtime.playerSettingsUiState.copy(
-            autoSwitchPlaybackEngineOnError = true,
-        )
-
-        val failedOver = runtime.maybeFailoverPlaybackEngine(resolvedAutoEngine = AndroidPlaybackEngine.ExoPlayer)
-
-        assertTrue(failedOver)
-        assertEquals(AndroidPlaybackEngine.Libmpv, runtime.playbackEngineOverride)
-        val pending = runtime.pendingEngineSwitchTrackPreference
-        assertEquals("ja", pending?.preference?.audioLanguage)
-        assertEquals(AndroidPlaybackEngine.Libmpv, pending?.targetEngine)
-    }
-
-    @Test
-    fun autoFailoverRunsAtMostOnceForTheSameSource() {
-        val runtime = failoverRuntime()
-        runtime.resetIdentityStateIfNeeded()
-
-        val first = runtime.maybeFailoverPlaybackEngine(resolvedAutoEngine = AndroidPlaybackEngine.ExoPlayer)
-        val second = runtime.maybeFailoverPlaybackEngine(resolvedAutoEngine = AndroidPlaybackEngine.Libmpv)
-
-        assertTrue(first)
-        assertFalse(second)
-        assertEquals(AndroidPlaybackEngine.Libmpv, runtime.playbackEngineOverride)
-        assertTrue(runtime.engineFailoverTriggered)
-    }
-
-    @Test
-    fun engineSwitchDoesNotResetFailoverLockForTheSameSource() {
-        val runtime = failoverRuntime()
-        runtime.resetIdentityStateIfNeeded()
-
-        assertTrue(runtime.maybeFailoverPlaybackEngine(resolvedAutoEngine = AndroidPlaybackEngine.ExoPlayer))
-        runtime.resetIdentityStateIfNeeded()
-
-        assertEquals(AndroidPlaybackEngine.Libmpv, runtime.playbackEngineOverride)
-        assertTrue(runtime.engineFailoverTriggered)
-        assertFalse(runtime.maybeFailoverPlaybackEngine(resolvedAutoEngine = AndroidPlaybackEngine.Libmpv))
-    }
-
-    @Test
-    fun sourceChangeClearsFailoverLock() {
-        val runtime = failoverRuntime()
-        runtime.resetIdentityStateIfNeeded()
-        assertTrue(runtime.maybeFailoverPlaybackEngine(resolvedAutoEngine = AndroidPlaybackEngine.ExoPlayer))
-
-        runtime.activeSourceUrl = "https://example.com/other.mp4"
-        runtime.resetIdentityStateIfNeeded()
-
-        assertNull(runtime.playbackEngineOverride)
-        assertFalse(runtime.engineFailoverTriggered)
-        assertTrue(runtime.maybeFailoverPlaybackEngine(resolvedAutoEngine = AndroidPlaybackEngine.ExoPlayer))
-        assertEquals(AndroidPlaybackEngine.Libmpv, runtime.playbackEngineOverride)
-    }
-
-    @Test
-    fun manualEngineSwitchAppliesTheCarriedOverSelection() {
-        val runtime = runtime()
-        runtime.playerController = FakeController(
-            playbackEngine = AndroidPlaybackEngine.ExoPlayer,
-            exposedAudioTracks = listOf(
-                AudioTrack(index = 0, id = "1", label = "English", language = "en", isSelected = true),
-            ),
-        )
-
-        runtime.switchPlaybackEngine()
-
-        val newEngine = FakeController(
-            playbackEngine = AndroidPlaybackEngine.Libmpv,
-            exposedAudioTracks = listOf(
-                AudioTrack(index = 0, id = "1", label = "English", language = "en"),
-            ),
-        )
-        runtime.playerController = newEngine
-        runtime.refreshTracks()
-
-        assertEquals(listOf(0), newEngine.audioSelections)
-        assertEquals(0, runtime.selectedAudioIndex)
-        assertNull(runtime.pendingEngineSwitchTrackPreference)
-    }
-
-    private fun failoverRuntime(): PlayerScreenRuntime = runtime().apply {
-        playerController = FakeController(playbackEngine = AndroidPlaybackEngine.ExoPlayer)
-        playerSettingsUiState = playerSettingsUiState.copy(autoSwitchPlaybackEngineOnError = true)
     }
 
     private fun runtime() = PlayerScreenRuntime(

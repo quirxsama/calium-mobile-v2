@@ -13,7 +13,6 @@ internal val CaliumExposedSettingsPages: Set<SettingsPage> = setOf(
     SettingsPage.Appearance,
     SettingsPage.Playback,
     SettingsPage.PlaybackPlayer,
-    SettingsPage.PlaybackStreamSelection,
     SettingsPage.PlaybackUpNext,
     SettingsPage.PlaybackSkipSegments,
     SettingsPage.PlaybackInterface,

@@ -71,6 +71,16 @@ internal fun parsePlayerClockMs(value: String?): Long? {
 internal const val SOURCE_TIMING_PROVIDER = "source"
 
 /**
+ * The IMDb id an IntroDB lookup must use for this video id.
+ *
+ * A provider that embeds the id in the video id (`tt…`) wins. Otherwise, an exact IMDb id resolved
+ * for the content (Calium's TMDB external-id lookup) is used. No title/name matching happens here;
+ * a null result simply skips the remote recap/outro lookup.
+ */
+internal fun skipLookupImdbId(videoId: String, imdbFromContent: String?): String? =
+    videoId.substringBefore(':').takeIf { it.startsWith("tt") } ?: imdbFromContent
+
+/**
  * The intro window as a provider-priority skip interval, or null when the timing is incomplete or
  * implausible. Calium never sends an inverted or negative window; when it does, ignore it rather
  * than seek somewhere the user did not ask for.
@@ -91,12 +101,20 @@ internal fun PlayerSourceTiming.introSkipInterval(): SkipInterval? {
  * How long before the end of the item the next-episode prompt should appear, or null when the
  * provider marker is missing or implausible.
  *
- * Markers outside the second half of the item are rejected: an episode number or a duration
- * parsed as a timestamp must never trigger an early switch. The result is capped at half the
- * duration so a broken marker cannot make the card appear at the start.
+ * Calium publishes one shared marker (`next_episode`): the Flutter player uses it as the prompt
+ * time, the web player as the outro start. Neither client reads `next_episode_end`/`finish`, so
+ * there is no second data point to place the card before the outro. Markers outside the second
+ * half of the item are rejected: an episode number or a duration parsed as a timestamp must never
+ * trigger an early switch. The result is capped at half the duration so a broken marker cannot
+ * make the card appear at the start.
  */
-internal fun nextEpisodePromptLeadFromSource(promptAtMs: Long?, durationMs: Long): Long? {
-    if (promptAtMs == null || durationMs <= 0L) return null
-    if (promptAtMs <= durationMs / 2L || promptAtMs >= durationMs) return null
-    return (durationMs - promptAtMs).coerceAtMost(durationMs / 2L)
+internal fun nextEpisodePromptLeadFromSource(
+    promptAtMs: Long?,
+    durationMs: Long,
+): Long? {
+    if (durationMs <= 0L) return null
+    val marker = promptAtMs
+        ?.takeIf { it > durationMs / 2L && it < durationMs }
+        ?: return null
+    return (durationMs - marker).coerceAtMost(durationMs / 2L)
 }

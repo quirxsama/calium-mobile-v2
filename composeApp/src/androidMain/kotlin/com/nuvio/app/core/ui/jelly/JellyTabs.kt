@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -36,13 +37,36 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.FloatingNavigationItem
+import com.nuvio.app.core.ui.NuvioNavBadge
 import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.gradientMask
+import com.nuvio.app.core.ui.navTabDescription
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.themePalette
 import com.nuvio.app.core.ui.visualNavIndex
 import org.jetbrains.compose.resources.painterResource
 import kotlin.math.abs
+
+/**
+ * Item count from which the bar tightens its labels. Four-tab hosts keep the original type
+ * scale; five tabs still fit full Turkish labels at 360.dp (59.2.dp per tab).
+ */
+internal const val jellyDenseLabelItemThreshold = 5
+
+internal fun jellyLabelFontSizeSp(itemCount: Int, compactSize: Boolean): Int = when {
+    itemCount >= jellyDenseLabelItemThreshold -> 11
+    compactSize -> 12
+    else -> 13
+}
+
+internal fun jellyLabelLineHeightSp(itemCount: Int, compactSize: Boolean): Int = when {
+    itemCount >= jellyDenseLabelItemThreshold -> 14
+    compactSize -> 14
+    else -> 16
+}
+
+internal fun jellyLabelHorizontalPaddingDp(itemCount: Int): Int =
+    if (itemCount >= jellyDenseLabelItemThreshold) 2 else 4
 
 @Composable
 internal fun JellyTabRow(
@@ -58,6 +82,9 @@ internal fun JellyTabRow(
     val color = if (active) tokens.colors.accent else tokens.colors.textMuted
     val iconSize = if (compactSize) 24.dp else 28.dp
     val labelHeight = if (compactSize) 14.dp else 16.dp
+    val labelFontSize = jellyLabelFontSizeSp(items.size, compactSize).sp
+    val labelLineHeight = jellyLabelLineHeightSp(items.size, compactSize).sp
+    val labelHorizontalPadding = jellyLabelHorizontalPaddingDp(items.size).dp
     val iconModifier = Modifier.size(iconSize)
         .then(if (active) Modifier.gradientMask(palette.accentBrush()) else Modifier)
     val iconTint = if (active) Color.White else color
@@ -80,20 +107,26 @@ internal fun JellyTabRow(
                             item.icon != null -> Icon(item.icon, null, iconModifier, tint = iconTint)
                             item.drawable != null -> Icon(painterResource(item.drawable), null, iconModifier, tint = iconTint)
                         }
+                        if (item.badgeCount > 0) {
+                            NuvioNavBadge(
+                                count = item.badgeCount,
+                                modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp),
+                            )
+                        }
                     }
                     Box(Modifier.height(labelHeight * labelFraction).fillMaxWidth().clipToBounds().alpha(labelFraction)) {
                         Text(
                             text = item.label,
                             color = color,
                             style = TextStyle(
-                                fontSize = if (compactSize) 12.sp else 13.sp,
-                                lineHeight = if (compactSize) 14.sp else 16.sp,
+                                fontSize = labelFontSize,
+                                lineHeight = labelLineHeight,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                                 textAlign = TextAlign.Center,
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = labelHorizontalPadding),
                         )
                     }
                 }
@@ -130,7 +163,7 @@ internal fun JellyTabTargets(
                     .clearAndSetSemantics {
                         role = Role.Tab
                         selected = item.selected
-                        contentDescription = item.label
+                        contentDescription = navTabDescription(item.label, item.badgeCount) ?: item.label
                         onClick { onClick(); true }
                     },
                 contentAlignment = Alignment.Center,
@@ -152,6 +185,12 @@ internal fun JellyTabTargets(
                                 .graphicsLayer { translationY = 2.dp.toPx() * labelFraction },
                         ) {
                             item.content(onClick)
+                            if (item.badgeCount > 0) {
+                                NuvioNavBadge(
+                                    count = item.badgeCount,
+                                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp),
+                                )
+                            }
                         }
                         Spacer(Modifier.height((if (compactSize) 14.dp else 16.dp) * labelFraction))
                     }

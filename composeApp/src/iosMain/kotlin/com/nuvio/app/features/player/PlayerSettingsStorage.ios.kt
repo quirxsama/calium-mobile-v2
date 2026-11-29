@@ -36,6 +36,8 @@ actual object PlayerSettingsStorage {
     private const val secondaryPreferredAudioLanguageKey = "secondary_preferred_audio_language"
     private const val caliumDefaultAudioGroupKey = "calium_default_audio_group"
     private const val caliumDefaultQualityKey = "calium_default_quality"
+    private const val caliumExperimentalSubtitlesKey = "calium_experimental_subtitles"
+    private const val subtitleStyleCustomizedKey = "subtitle_style_customized"
     private const val preferredSubtitleLanguageKey = "preferred_subtitle_language"
     private const val secondaryPreferredSubtitleLanguageKey = "secondary_preferred_subtitle_language"
     private const val subtitleTextColorKey = "subtitle_text_color"
@@ -47,6 +49,7 @@ actual object PlayerSettingsStorage {
     private const val subtitleOutlineWidthKey = "subtitle_outline_width"
     private const val subtitleBoldKey = "subtitle_bold"
     private const val subtitleFontSizeSpKey = "subtitle_font_size_sp"
+    private const val subtitleFontSizeExplicitKey = "subtitle_font_size_explicit"
     private const val subtitleBottomOffsetKey = "subtitle_bottom_offset"
     private const val subtitleStripSdhKey = "subtitle_strip_sdh"
     private const val subtitleUseForcedSubtitlesKey = "subtitle_use_forced_subtitles"
@@ -468,6 +471,18 @@ actual object PlayerSettingsStorage {
         )
     }
 
+    actual fun loadCaliumExperimentalSubtitles(): Boolean? = loadBoolean(caliumExperimentalSubtitlesKey)
+
+    actual fun saveCaliumExperimentalSubtitles(enabled: Boolean) {
+        saveBoolean(caliumExperimentalSubtitlesKey, enabled)
+    }
+
+    actual fun loadSubtitleStyleCustomized(): Boolean? = loadBoolean(subtitleStyleCustomizedKey)
+
+    actual fun saveSubtitleStyleCustomized(customized: Boolean) {
+        saveBoolean(subtitleStyleCustomizedKey, customized)
+    }
+
     actual fun loadPreferredSubtitleLanguage(): String? {
         val defaults = NSUserDefaults.standardUserDefaults
         val key = ProfileScopedKey.of(preferredSubtitleLanguageKey)
@@ -576,6 +591,12 @@ actual object PlayerSettingsStorage {
 
     actual fun saveSubtitleFontSizeSp(fontSizeSp: Int) {
         NSUserDefaults.standardUserDefaults.setInteger(fontSizeSp.toLong(), forKey = ProfileScopedKey.of(subtitleFontSizeSpKey))
+    }
+
+    actual fun loadSubtitleFontSizeExplicit(): Boolean? = loadBoolean(subtitleFontSizeExplicitKey)
+
+    actual fun saveSubtitleFontSizeExplicit(explicit: Boolean) {
+        saveBoolean(subtitleFontSizeExplicitKey, explicit)
     }
 
     actual fun loadSubtitleBottomOffset(): Int? {

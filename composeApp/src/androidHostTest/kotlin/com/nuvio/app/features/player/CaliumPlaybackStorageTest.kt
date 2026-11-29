@@ -27,10 +27,20 @@ class CaliumPlaybackStorageTest {
     fun caliumDefaultsSurviveAReload() {
         PlayerSettingsStorage.saveCaliumDefaultAudioGroup("tr")
         PlayerSettingsStorage.saveCaliumDefaultQuality("720p")
+        PlayerSettingsStorage.saveCaliumExperimentalSubtitles(true)
+        PlayerSettingsStorage.saveSubtitleStyleCustomized(true)
 
         PlayerSettingsStorage.initialize(RuntimeEnvironment.getApplication())
 
         assertEquals("tr", PlayerSettingsStorage.loadCaliumDefaultAudioGroup())
         assertEquals("720p", PlayerSettingsStorage.loadCaliumDefaultQuality())
+        assertEquals(true, PlayerSettingsStorage.loadCaliumExperimentalSubtitles())
+        assertEquals(true, PlayerSettingsStorage.loadSubtitleStyleCustomized())
+    }
+
+    @Test
+    fun optInDefaultsOffAndStyleIsNotCustomised() {
+        assertEquals(null, PlayerSettingsStorage.loadCaliumExperimentalSubtitles())
+        assertEquals(null, PlayerSettingsStorage.loadSubtitleStyleCustomized())
     }
 }

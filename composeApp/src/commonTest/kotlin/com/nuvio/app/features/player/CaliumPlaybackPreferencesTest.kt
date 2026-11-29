@@ -43,7 +43,11 @@ class CaliumPlaybackPreferencesTest {
 
         assertEquals(CaliumQualityPreference.P1080, CaliumQualityPreference.fromStoredValue("1080p"))
         assertEquals(CaliumQualityPreference.BEST, CaliumQualityPreference.fromStoredValue("BEST"))
-        assertNull(CaliumQualityPreference.fromStoredValue("2160p"))
+        assertEquals(CaliumQualityPreference.P2160, CaliumQualityPreference.fromStoredValue("2160p"))
+        assertEquals(CaliumQualityPreference.P1440, CaliumQualityPreference.fromStoredValue("1440p"))
+        assertNull(CaliumQualityPreference.fromStoredValue("4320p"))
+        assertEquals(CaliumAudioPreference.ENGLISH, CaliumAudioPreference.fromStoredValue("en"))
+        assertEquals(CaliumAudioPreference.JAPANESE, CaliumAudioPreference.fromStoredValue("ja"))
     }
 
     @Test
@@ -60,8 +64,16 @@ class CaliumPlaybackPreferencesTest {
             CaliumAudioPreference.TURKISH,
             CaliumAudioGroup("calium:1", "Türkçe Dublaj", emptyList()).audioPreference(),
         )
-        assertNull(
+        assertEquals(
+            CaliumAudioPreference.ENGLISH,
             CaliumAudioGroup("calium:en", "İngilizce Dublaj", emptyList()).audioPreference(),
+        )
+        assertEquals(
+            CaliumAudioPreference.JAPANESE,
+            CaliumAudioGroup("calium:ja", "Japonca", emptyList()).audioPreference(),
+        )
+        assertNull(
+            CaliumAudioGroup("calium:de", "Almanca Dublaj", emptyList()).audioPreference(),
         )
     }
 
@@ -178,18 +190,143 @@ class CaliumPlaybackPreferencesTest {
     }
 
     @Test
-    fun nextEpisodeKeepsTheCurrentLanguageAndFallsBackToItsBestQuality() {
+    fun englishAndJapaneseAreSelectableAndKeepTheirOwnQuality() {
+        val streams = listOf(
+            stream("original", "Fransızca (Orijinal)", "1080p", "https://cdn/orig1080.mp4"),
+            stream("en", "İngilizce Dublaj", "1080p", "https://cdn/en1080.mp4"),
+            stream("en", "İngilizce Dublaj", "720p", "https://cdn/en720.mp4"),
+            stream("ja", "Japonca Dublaj", "1080p", "https://cdn/ja1080.mp4"),
+            stream("tr", "Türkçe Dublaj", "1080p", "https://cdn/tr1080.mp4"),
+        )
+
+        assertEquals(
+            "https://cdn/en1080.mp4",
+            streams.selectCaliumDefaultStream(
+                CaliumAudioPreference.ENGLISH,
+                CaliumQualityPreference.P1080,
+            )?.playableDirectUrl,
+        )
+        assertEquals(
+            "https://cdn/en720.mp4",
+            streams.selectCaliumDefaultStream(
+                CaliumAudioPreference.ENGLISH,
+                CaliumQualityPreference.P720,
+            )?.playableDirectUrl,
+        )
+        assertEquals(
+            "https://cdn/ja1080.mp4",
+            streams.selectCaliumDefaultStream(
+                CaliumAudioPreference.JAPANESE,
+                CaliumQualityPreference.P1080,
+            )?.playableDirectUrl,
+        )
+        // A Japanese track explicitly marked original satisfies both intents.
+        assertEquals(
+            "https://cdn/orig1080.mp4",
+            streams.selectCaliumDefaultStream(
+                CaliumAudioPreference.ORIGINAL,
+                CaliumQualityPreference.P1080,
+            )?.playableDirectUrl,
+        )
+    }
+
+    @Test
+    fun originalIsNeverInferredFromTheProviderOrderWithoutAMarker() {
+        val groups = listOf(
+            CaliumAudioGroup("calium:tr", "Türkçe Dublaj", emptyList()),
+            CaliumAudioGroup("calium:en", "İngilizce Dublaj", emptyList()),
+        )
+
+        // No group claims to be the original, so the preference does not pretend otherwise.
+        assertNull(groups.firstOrNull { it.matchesAudioPreference(CaliumAudioPreference.ORIGINAL) })
+        // The provider order is still the last-resort fallback for a playable stream.
+        assertEquals("calium:tr", groups.selectCaliumAudioGroup(CaliumAudioPreference.ORIGINAL)?.key)
+    }
+
+    @Test
+    fun missingLanguageFallsBackToTheExplicitOriginalBeforeProviderOrder() {
+        val groups = listOf(
+            CaliumAudioGroup("calium:en", "İngilizce Dublaj", emptyList()),
+            CaliumAudioGroup("calium:original", "Japonca (Orijinal)", emptyList()),
+        )
+
+        assertEquals(
+            "calium:original",
+            groups.selectCaliumAudioGroup(CaliumAudioPreference.JAPANESE)?.key,
+        )
+    }
+
+    @Test
+    fun highResolutionPreferencesOnlyUseExistingRenditions() {
+        val streams = listOf(
+            stream("original", "Japonca (Orijinal)", "2160p", "https://cdn/orig2160.mp4"),
+            stream("original", "Japonca (Orijinal)", "1440p", "https://cdn/orig1440.mp4"),
+            stream("original", "Japonca (Orijinal)", "1080p", "https://cdn/orig1080.mp4"),
+        )
+
+        assertEquals(
+            "https://cdn/orig2160.mp4",
+            streams.selectCaliumDefaultStream(
+                CaliumAudioPreference.ORIGINAL,
+                CaliumQualityPreference.P2160,
+            )?.playableDirectUrl,
+        )
+        assertEquals(
+            "https://cdn/orig1440.mp4",
+            streams.selectCaliumDefaultStream(
+                CaliumAudioPreference.ORIGINAL,
+                CaliumQualityPreference.P1440,
+            )?.playableDirectUrl,
+        )
+        // The provider has no 720p rendition: use the best available, never fabricate one.
+        assertEquals(
+            "https://cdn/orig2160.mp4",
+            streams.selectCaliumDefaultStream(
+                CaliumAudioPreference.ORIGINAL,
+                CaliumQualityPreference.P720,
+            )?.playableDirectUrl,
+        )
+    }
+
+    @Test
+    fun anAdvertisedButEmptyHighResolutionVariantIsNotSelected() {
+        val streams = listOf(
+            stream("original", "Japonca (Orijinal)", "2160p", ""),
+            stream("original", "Japonca (Orijinal)", "1080p", "https://cdn/orig1080.mp4"),
+        )
+
+        assertEquals(
+            "https://cdn/orig1080.mp4",
+            streams.selectCaliumDefaultStream(
+                CaliumAudioPreference.ORIGINAL,
+                CaliumQualityPreference.P2160,
+            )?.playableDirectUrl,
+        )
+    }
+
+    @Test
+    fun nextEpisodeKeepsEnglishAndFallsBackWithinTheSameLanguage() {
         val variants = listOf(
-            variant("japanese", "Japonca (Orijinal)", "1080p", "https://next/orig1080.mp4"),
+            variant("en", "İngilizce Dublaj", "1080p", "https://next/en1080.mp4"),
+            variant("en", "İngilizce Dublaj", "480p", "https://next/en480.mp4"),
             variant("tr", "Türkçe Dublaj", "1080p", "https://next/tr1080.mp4"),
         )
 
         assertEquals(
-            "https://next/tr1080.mp4",
+            "https://next/en1080.mp4",
             variants.selectProvidedEpisodeVariant(
-                groupKey = "calium:tr",
+                groupKey = "calium:en",
                 qualityLabel = "720p",
                 fallbackAudioPreference = CaliumAudioPreference.ORIGINAL,
+                fallbackQualityPreference = CaliumQualityPreference.P1080,
+            )?.url,
+        )
+        assertEquals(
+            "https://next/en1080.mp4",
+            variants.selectProvidedEpisodeVariant(
+                groupKey = "calium:de",
+                qualityLabel = "720p",
+                fallbackAudioPreference = CaliumAudioPreference.ENGLISH,
                 fallbackQualityPreference = CaliumQualityPreference.P1080,
             )?.url,
         )

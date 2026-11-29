@@ -49,6 +49,10 @@ internal expect object PlayerSettingsStorage {
     fun saveCaliumDefaultAudioGroup(value: String)
     fun loadCaliumDefaultQuality(): String?
     fun saveCaliumDefaultQuality(value: String)
+    fun loadCaliumExperimentalSubtitles(): Boolean?
+    fun saveCaliumExperimentalSubtitles(enabled: Boolean)
+    fun loadSubtitleStyleCustomized(): Boolean?
+    fun saveSubtitleStyleCustomized(customized: Boolean)
     fun loadPreferredSubtitleLanguage(): String?
     fun savePreferredSubtitleLanguage(language: String)
     fun loadSecondaryPreferredSubtitleLanguage(): String?
@@ -71,6 +75,10 @@ internal expect object PlayerSettingsStorage {
     fun saveSubtitleBold(enabled: Boolean)
     fun loadSubtitleFontSizeSp(): Int?
     fun saveSubtitleFontSizeSp(fontSizeSp: Int)
+
+    /** Null when the profile predates the explicit-size marker. */
+    fun loadSubtitleFontSizeExplicit(): Boolean?
+    fun saveSubtitleFontSizeExplicit(explicit: Boolean)
     fun loadSubtitleBottomOffset(): Int?
     fun saveSubtitleBottomOffset(bottomOffset: Int)
     fun loadSubtitleStripSdh(): Boolean?

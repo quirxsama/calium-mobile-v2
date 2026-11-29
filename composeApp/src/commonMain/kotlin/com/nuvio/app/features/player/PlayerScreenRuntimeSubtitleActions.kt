@@ -12,10 +12,31 @@ internal fun PlayerScreenRuntime.fetchAddonSubtitlesForActiveItem() {
         SubtitleRepository.clear()
         return
     }
+    // Calium-provided tracks are the default subtitle source. Community search is opt-in and
+    // only uses the existing OpenSubtitles integration; when the setting is off the extra list
+    // stays empty instead of silently querying a third party.
+    val openSubtitlesOnly = isCaliumPlayback()
+    val searchEnabled = caliumAddonSubtitleSearchEnabled(
+        isCaliumPlayback = openSubtitlesOnly,
+        experimentalEnabled = playerSettingsUiState.caliumExperimentalSubtitles,
+    )
+    if (!searchEnabled) {
+        SubtitleRepository.clear()
+        return
+    }
     // Without a network the addon lookup can only hang; keep the local state untouched.
     if (isNetworkOffline()) return
     val type = activeAddonSubtitleType.takeIf { it.isNotBlank() } ?: return
     val videoId = activeVideoId?.takeIf { it.isNotBlank() } ?: return
+    val openSubtitlesRequested = shouldSearchCaliumOpenSubtitles(
+        isCaliumPlayback = true,
+        experimentalEnabled = playerSettingsUiState.caliumExperimentalSubtitles,
+        videoId = videoId,
+    )
+    if (openSubtitlesOnly && !openSubtitlesRequested) {
+        SubtitleRepository.clear()
+        return
+    }
     val extras = activeSubtitleExtras
     // For P2P streams activeSourceUrl is a torrent:// sentinel — the real HTTP URL
     // comes from the local engine once the stream is resolved, mirroring NuvioTV where
@@ -35,9 +56,15 @@ internal fun PlayerScreenRuntime.fetchAddonSubtitlesForActiveItem() {
                 activeSubtitleExtras = enriched
                 persistComputedVideoHash(enriched)
             },
+            openSubtitlesOnly = openSubtitlesOnly,
         )
     } else {
-        SubtitleRepository.fetchAddonSubtitles(type, videoId, extras)
+        SubtitleRepository.fetchAddonSubtitles(
+            type = type,
+            videoId = videoId,
+            extras = extras,
+            openSubtitlesOnly = openSubtitlesOnly,
+        )
     }
 }
 

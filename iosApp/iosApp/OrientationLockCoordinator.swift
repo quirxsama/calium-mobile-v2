@@ -13,6 +13,11 @@ final class OrientationLockAppDelegate: NSObject, UIApplicationDelegate, UNUserN
         OrientationLockCoordinator.shared.start()
         DownloadsLiveActivityManager.shared.start()
         UNUserNotificationCenter.current().delegate = self
+        // Calium pins the original app icon. A legacy install may still have an icon colorway
+        // selected; switch back to the primary icon without touching stored app data.
+        if application.alternateIconName != nil {
+            application.setAlternateIconName(nil)
+        }
         return true
     }
 

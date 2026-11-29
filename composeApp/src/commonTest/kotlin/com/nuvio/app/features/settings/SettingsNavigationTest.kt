@@ -1,6 +1,5 @@
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.features.player.AndroidPlaybackEngine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -32,18 +31,27 @@ class SettingsNavigationTest {
     }
 
     @Test
-    fun bufferOptionsFollowThePlatformAndPlaybackEngine() {
-        AndroidPlaybackEngine.entries.forEach { engine ->
-            val android = visiblePlaybackSections(ios = false, engine = engine, p2pVisible = false)
-            val ios = visiblePlaybackSections(ios = true, engine = engine, p2pVisible = false)
-            assertEquals(engine != AndroidPlaybackEngine.Libmpv, PlaybackSection.Buffer in android)
-            assertFalse(PlaybackSection.Buffer in ios)
-            assertFalse(PlaybackSection.P2p in android)
-            assertFalse(PlaybackSection.P2p in ios)
-            assertTrue(PlaybackSection.Interface in android)
-            assertTrue(PlaybackSection.Interface in ios)
-        }
-        assertTrue(PlaybackSection.P2p in visiblePlaybackSections(false, AndroidPlaybackEngine.Auto, true))
+    fun bufferOptionsFollowThePlatformAndShell() {
+        val android = visiblePlaybackSections(ios = false, p2pVisible = true)
+        val ios = visiblePlaybackSections(ios = true, p2pVisible = true)
+        assertTrue(PlaybackSection.Buffer in android)
+        assertFalse(PlaybackSection.Buffer in ios)
+        // Calium resolves sources itself: add-on stream selection and P2P pages are not offered.
+        assertFalse(PlaybackSection.StreamSelection in android)
+        assertFalse(PlaybackSection.P2p in android)
+        assertTrue(PlaybackSection.Interface in android)
+        assertTrue(PlaybackSection.Interface in ios)
+    }
+
+    @Test
+    fun nonCaliumShellKeepsStreamSelectionAndP2p() {
+        val sections = visiblePlaybackSections(ios = false, p2pVisible = true, calium = false)
+        assertTrue(PlaybackSection.StreamSelection in sections)
+        assertTrue(PlaybackSection.P2p in sections)
+        assertFalse(
+            PlaybackSection.P2p in
+                visiblePlaybackSections(ios = false, p2pVisible = false, calium = false),
+        )
     }
 
     @Test

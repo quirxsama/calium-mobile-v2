@@ -134,81 +134,29 @@ actual fun PlatformPlayerSurface(
     onSnapshot: (PlayerPlaybackSnapshot) -> Unit,
     onError: (String?) -> Unit,
 ) {
-    val playerSettings = remember {
-        PlayerSettingsRepository.ensureLoaded()
-        PlayerSettingsRepository.uiState.value
-    }
-    val playerSourceKey = listOf(
-        sourceUrl,
-        sourceAudioUrl.orEmpty(),
-        sanitizePlaybackHeaders(sourceHeaders),
-        sanitizePlaybackResponseHeaders(sourceResponseHeaders),
-        normalizeStreamType(streamType).orEmpty(),
-        useYoutubeChunkedPlayback,
-        initialPositionRequestKey.orEmpty(),
+    // Calium Android has a single playback engine. The shared `playbackEngine` argument is kept
+    // for the expect/actual surface signature (iOS ignores it) but is never consulted here, so a
+    // stored or synced Nuvio preference cannot select libmpv.
+    ExoPlayerSurface(
+        sourceUrl = sourceUrl,
+        sourceAudioUrl = sourceAudioUrl,
+        sourceHeaders = sourceHeaders,
+        sourceResponseHeaders = sourceResponseHeaders,
+        externalSubtitles = externalSubtitles,
+        streamType = streamType,
+        useYoutubeChunkedPlayback = useYoutubeChunkedPlayback,
+        modifier = modifier,
+        playWhenReady = playWhenReady,
+        initialPositionMs = initialPositionMs,
+        initialPositionRequestKey = initialPositionRequestKey,
+        resizeMode = resizeMode,
+        useNativeController = useNativeController,
+        onInitialPositionHandled = onInitialPositionHandled,
+        onControllerReady = onControllerReady,
+        onSnapshot = onSnapshot,
+        onError = onError,
     )
-    val requestedEngine = playbackEngine ?: playerSettings.androidPlaybackEngine
-    val activeEngine by remember(playerSourceKey, requestedEngine) {
-        mutableStateOf(requestedEngine.initialAndroidEngine())
-    }
-
-    when (activeEngine) {
-        ResolvedAndroidPlaybackEngine.ExoPlayer -> ExoPlayerSurface(
-            sourceUrl = sourceUrl,
-            sourceAudioUrl = sourceAudioUrl,
-            sourceHeaders = sourceHeaders,
-            sourceResponseHeaders = sourceResponseHeaders,
-            externalSubtitles = externalSubtitles,
-            streamType = streamType,
-            useYoutubeChunkedPlayback = useYoutubeChunkedPlayback,
-            modifier = modifier,
-            playWhenReady = playWhenReady,
-            initialPositionMs = initialPositionMs,
-            initialPositionRequestKey = initialPositionRequestKey,
-            resizeMode = resizeMode,
-            useNativeController = useNativeController,
-            onInitialPositionHandled = onInitialPositionHandled,
-            onControllerReady = onControllerReady,
-            onSnapshot = onSnapshot,
-            onError = onError,
-        )
-        ResolvedAndroidPlaybackEngine.Libmpv -> {
-            LaunchedEffect(initialPositionRequestKey) {
-                initialPositionRequestKey?.let { key ->
-                    onInitialPositionHandled(key, false)
-                }
-            }
-            LibmpvPlayerSurface(
-                sourceUrl = sourceUrl,
-                sourceAudioUrl = sourceAudioUrl,
-                sourceHeaders = sourceHeaders,
-                externalSubtitles = externalSubtitles,
-                modifier = modifier,
-                playWhenReady = playWhenReady,
-                resizeMode = resizeMode,
-                videoOutput = playerSettings.androidLibmpvVideoOutput,
-                hardwareDecodingEnabled = playerSettings.androidLibmpvHardwareDecodingEnabled,
-                yuv420pEnabled = playerSettings.androidLibmpvYuv420pEnabled,
-                preferredSubtitleLanguage = playerSettings.preferredSubtitleLanguage,
-                onControllerReady = onControllerReady,
-                onSnapshot = onSnapshot,
-                onError = onError,
-            )
-        }
-    }
 }
-
-private enum class ResolvedAndroidPlaybackEngine {
-    ExoPlayer,
-    Libmpv,
-}
-
-private fun AndroidPlaybackEngine.initialAndroidEngine(): ResolvedAndroidPlaybackEngine =
-    when (this) {
-        AndroidPlaybackEngine.Auto,
-        AndroidPlaybackEngine.ExoPlayer -> ResolvedAndroidPlaybackEngine.ExoPlayer
-        AndroidPlaybackEngine.Libmpv -> ResolvedAndroidPlaybackEngine.Libmpv
-    }
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
@@ -1340,6 +1288,11 @@ private fun ExoPlayerSurface(
     }
 }
 
+/**
+ * Dormant Nuvio libmpv surface, retained with its native dependency so removing it can be done
+ * only together with a verified build/link check. Calium Android never resolves to it:
+ * [PlatformPlayerSurface] always builds [ExoPlayerSurface].
+ */
 @Composable
 private fun LibmpvPlayerSurface(
     sourceUrl: String,

@@ -97,6 +97,7 @@ import com.nuvio.app.core.ui.PosterZoomOverlayAction
 import com.nuvio.app.core.ui.ScreenActivityEffect
 import com.nuvio.app.core.ui.TrackingListPickerDialog
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
+import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.core.ui.rememberArtworkBackdrop
 import com.nuvio.app.core.ui.rememberHeroStretchState
 import com.nuvio.app.CaliumRoomCreation
@@ -124,7 +125,9 @@ import com.nuvio.app.features.details.components.DetailSeriesContent
 import com.nuvio.app.features.details.components.DetailSeriesListEpisode
 import com.nuvio.app.features.details.components.DetailSeriesListHeader
 import com.nuvio.app.features.details.components.DetailTrailersSection
+import com.nuvio.app.features.details.components.EpisodeSearchSheet
 import com.nuvio.app.features.details.components.EpisodeWatchedActionSheet
+import com.nuvio.app.features.details.inEpisodeOrder
 import com.nuvio.app.features.details.components.RatingSheet
 import com.nuvio.app.features.details.components.formatRating
 import com.nuvio.app.features.details.components.ratingReference
@@ -275,6 +278,8 @@ fun MetaDetailsScreen(
     var caliumSelectionSeason by remember(type, id) { mutableStateOf<Int?>(null) }
     var caliumSelectionInitialIds by remember(type, id) { mutableStateOf<Set<String>>(emptySet()) }
     var caliumSelectedEpisodes by remember(type, id) { mutableStateOf<List<MetaVideo>>(emptyList()) }
+    var showEpisodeSearch by remember(type, id) { mutableStateOf(false) }
+    var episodeListReversed by rememberSaveable(type, id) { mutableStateOf(false) }
     val episodeOverlayHazeState = rememberHazeState()
     var selectedSeasonForActions by remember(type, id) { mutableStateOf<Int?>(null) }
     val commentsEnabled by remember {
@@ -936,6 +941,20 @@ fun MetaDetailsScreen(
                 } else {
                     null
                 }
+                // Direct action from an episode card or a search result. It opens the
+                // same sheet as the overflow and clears multi-select so the sheet
+                // queues exactly the tapped episode.
+                val onCaliumEpisodeDownloadClick: ((MetaVideo) -> Unit)? = if (caliumDownloadsAvailable) {
+                    { video ->
+                        caliumDownloadSelectedEpisodes = emptyList()
+                        caliumDownloadVideo = video
+                        showCaliumDownload = true
+                    }
+                } else {
+                    null
+                }
+                val episodeSearchAvailable = meta.videos.size > 1 &&
+                    meta.type.trim().lowercase() !in setOf("movie", "film")
                 val manualPlayHandler = onPlayManually
                 val showManualPlayOption = manualPlayHandler != null && StreamAutoPlayPolicy.isEffectivelyEnabled(playerSettingsUiState)
                 val onPrimaryPlayLongClick: (() -> Unit)? = manualPlayHandler
@@ -1109,13 +1128,16 @@ fun MetaDetailsScreen(
                             caliumDownloadVideo = selected.firstOrNull()
                             showCaliumDownload = true
                         },
+                        reversed = episodeListReversed,
+                        onToggleReversed = { episodeListReversed = !episodeListReversed },
                     )
                 }
                 if (
                     showCaliumDownload &&
                     caliumDownloadsAvailable &&
                     selectedEpisodeForActions == null &&
-                    !showCaliumEpisodeSelection
+                    !showCaliumEpisodeSelection &&
+                    !showEpisodeSearch
                 ) {
                     CaliumDownloadSheet(
                         meta = meta,
@@ -1126,6 +1148,20 @@ fun MetaDetailsScreen(
                             caliumDownloadVideo = null
                             caliumDownloadSelectedEpisodes = emptyList()
                         },
+                    )
+                }
+                if (showEpisodeSearch && episodeSearchAvailable) {
+                    EpisodeSearchSheet(
+                        meta = meta,
+                        onDismiss = { showEpisodeSearch = false },
+                        onPlay = onEpisodePlayClick,
+                        onDownload = onCaliumEpisodeDownloadClick,
+                        onEpisodeLongPress = { video ->
+                            selectedEpisodeZoomAnchor = null
+                            selectedEpisodeForActions = video
+                        },
+                        reversed = episodeListReversed,
+                        onToggleReversed = { episodeListReversed = !episodeListReversed },
                     )
                 }
                 val listState = rememberLazyListState()
@@ -1448,6 +1484,16 @@ fun MetaDetailsScreen(
                                             selectedEpisodeForActions = video
                                         },
                                         onSeasonLongPress = { season -> selectedSeasonForActions = season },
+                                        onEpisodeSearchClick = if (episodeSearchAvailable) {
+                                            { showEpisodeSearch = true }
+                                        } else {
+                                            null
+                                        },
+                                        onEpisodeDownloadClick = onCaliumEpisodeDownloadClick,
+                                        episodeListReversed = episodeListReversed,
+                                        onToggleEpisodeListReversed = {
+                                            episodeListReversed = !episodeListReversed
+                                        },
                                         onOpenMeta = onOpenMeta,
                                         onCastClick = onCastClick,
                                         onCompanyClick = onCompanyClick,
@@ -2185,6 +2231,10 @@ private fun LazyListScope.configuredMetaSectionItems(
     onEpisodeClick: (MetaVideo) -> Unit,
     onEpisodeLongPress: (MetaVideo) -> Unit,
     onSeasonLongPress: (Int) -> Unit,
+    onEpisodeSearchClick: (() -> Unit)? = null,
+    onEpisodeDownloadClick: ((MetaVideo) -> Unit)? = null,
+    episodeListReversed: Boolean = false,
+    onToggleEpisodeListReversed: (() -> Unit)? = null,
     onOpenMeta: ((MetaPreview) -> Unit)?,
     onCastClick: ((MetaPerson, String?) -> Unit)?,
     onCompanyClick: ((MetaCompany, String) -> Unit)?,
@@ -2270,6 +2320,10 @@ private fun LazyListScope.configuredMetaSectionItems(
                     onEpisodeClick = onEpisodeClick,
                     onEpisodeLongPress = onEpisodeLongPress,
                     onSeasonLongPress = onSeasonLongPress,
+                    onEpisodeSearchClick = onEpisodeSearchClick,
+                    onEpisodeDownloadClick = onEpisodeDownloadClick,
+                    episodeListReversed = episodeListReversed,
+                    onToggleEpisodeListReversed = onToggleEpisodeListReversed,
                     onOpenMeta = onOpenMeta,
                     onCastClick = onCastClick,
                     onCompanyClick = onCompanyClick,
@@ -2284,6 +2338,10 @@ private fun LazyListScope.configuredMetaSectionItems(
         val currentSeason = episodeListCurrentSeason ?: return
         val episodes = episodeListGroupedEpisodes[currentSeason].orEmpty()
         if (episodes.isEmpty()) return
+        val orderedEpisodes = episodes.inEpisodeOrder(episodeListReversed)
+        val keyedEpisodes = orderedEpisodes.withDuplicateSafeLazyKeys { episode ->
+            "$currentSeason:${episode.episode}:${episode.id}"
+        }
 
         item(
             key = "$key-header",
@@ -2302,20 +2360,22 @@ private fun LazyListScope.configuredMetaSectionItems(
                     horizontalScrollPadding = contentHorizontalPadding,
                     onSeasonSelect = onEpisodeListSeasonSelect,
                     onSeasonLongPress = onSeasonLongPress,
+                    onSearchClick = onEpisodeSearchClick,
+                    reversed = episodeListReversed,
+                    onToggleReversed = onToggleEpisodeListReversed,
                 )
             }
         }
         itemsIndexed(
-            items = episodes,
-            key = { index, episode ->
-                "$key-episode-$currentSeason-${episode.episode}-${episode.id}-$index"
-            },
+            items = keyedEpisodes,
+            key = { _, entry -> "$key-episode-${entry.lazyKey}" },
             contentType = { _, _ -> "detail-episode" },
-        ) { index, episode ->
+        ) { index, entry ->
+            val episode = entry.value
             DetailSectionContainer(
                 horizontalPadding = contentHorizontalPadding,
                 contentMaxWidth = contentMaxWidth,
-                bottomPadding = if (index == episodes.lastIndex) 20.dp else 12.dp,
+                bottomPadding = if (index == keyedEpisodes.lastIndex) 20.dp else 12.dp,
             ) {
                 DetailSeriesListEpisode(
                     meta = meta,
@@ -2327,6 +2387,7 @@ private fun LazyListScope.configuredMetaSectionItems(
                     blurUnwatchedEpisodes = blurUnwatchedEpisodes,
                     onEpisodeClick = onEpisodeClick,
                     onEpisodeLongPress = onEpisodeLongPress,
+                    onEpisodeDownload = onEpisodeDownloadClick,
                 )
             }
         }
@@ -2503,6 +2564,10 @@ private fun ConfiguredMetaSections(
     onEpisodeClick: (MetaVideo) -> Unit,
     onEpisodeLongPress: (MetaVideo) -> Unit,
     onSeasonLongPress: (Int) -> Unit,
+    onEpisodeSearchClick: (() -> Unit)? = null,
+    onEpisodeDownloadClick: ((MetaVideo) -> Unit)? = null,
+    episodeListReversed: Boolean = false,
+    onToggleEpisodeListReversed: (() -> Unit)? = null,
     onOpenMeta: ((MetaPreview) -> Unit)?,
     onCastClick: ((MetaPerson, String?) -> Unit)?,
     onCompanyClick: ((MetaCompany, String) -> Unit)?,
@@ -2616,6 +2681,10 @@ private fun ConfiguredMetaSections(
                         onEpisodeClick = onEpisodeClick,
                         onEpisodeLongPress = onEpisodeLongPress,
                         onSeasonLongPress = onSeasonLongPress,
+                        onEpisodeSearchClick = onEpisodeSearchClick,
+                        onEpisodeDownload = onEpisodeDownloadClick,
+                        episodeListReversed = episodeListReversed,
+                        onToggleEpisodeListReversed = onToggleEpisodeListReversed,
                     )
                 }
             }

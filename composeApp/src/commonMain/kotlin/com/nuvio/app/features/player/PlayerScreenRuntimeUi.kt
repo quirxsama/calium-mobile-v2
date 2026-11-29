@@ -31,7 +31,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.CaliumShellPolicy
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.core.ui.LocalFold
@@ -45,7 +44,6 @@ import com.nuvio.app.features.streams.streamAddonInstanceId
 import com.nuvio.app.isIos
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
-import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
@@ -142,6 +140,22 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     val fold = LocalFold.current?.takeIf { !isInPip }
     val videoModifier = if (fold != null) Modifier.fillMaxWidth().height(fold.top) else Modifier.fillMaxSize()
     val panelModifier = if (fold != null) Modifier.fillMaxSize().padding(top = fold.bottom) else Modifier.fillMaxSize()
+    // Playback overlays belong to the window HUD, not to the video picture. A fold keeps its
+    // dedicated video half; every flat phone/tablet hosts them edge to edge so Fit/Fill/Zoom can
+    // only move the picture and can never shrink the gesture feedback or provider buttons.
+    val playbackOverlayModifier = if (fold != null) {
+        videoModifier
+    } else {
+        Modifier.fillMaxSize().padding(end = partyPanelInset)
+    }
+    // The controls host is the window safe viewport, not the video rectangle or the gesture
+    // surface. Keeping it out of the clipped video box means a letterboxed 16:9 stream (or a
+    // fold's video half) can never shrink the controls to the picture bounds.
+    val hudModifier = if (fold != null) {
+        Modifier.fillMaxSize().padding(top = fold.bottom)
+    } else {
+        Modifier.fillMaxSize().padding(end = partyPanelInset)
+    }
     val playbackGesturesEnabled = initialLoadCompleted && errorMessage == null
     val keyFocusRequester = remember { FocusRequester() }
     LaunchedEffect(keyFocusRequester) {
@@ -151,167 +165,152 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     BindAutoSyncRuntimeEffects() // AutoSync hook
     BindCaliumAudioDefaults()
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(end = partyPanelInset)
-            .clipToBounds()
-            .onSizeChanged { layoutSize = it }
-            .onKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown || playerControlsLocked) return@onKeyEvent false
-                when {
-                    event.key == Key.Spacebar -> togglePlayback()
-                    event.key == Key.DirectionLeft && playbackGesturesEnabled -> seekBy(-10_000L)
-                    event.key == Key.DirectionRight && playbackGesturesEnabled -> seekBy(10_000L)
-                    event.key == Key.DirectionUp -> changeVolumeBy(PlayerKeyVolumeStep)
-                    event.key == Key.DirectionDown -> changeVolumeBy(-PlayerKeyVolumeStep)
-                    else -> return@onKeyEvent false
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(end = partyPanelInset)
+                .clipToBounds()
+                .onSizeChanged { layoutSize = it }
+                .onKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown || playerControlsLocked) return@onKeyEvent false
+                    when {
+                        event.key == Key.Spacebar -> togglePlayback()
+                        event.key == Key.DirectionLeft && playbackGesturesEnabled -> seekBy(-10_000L)
+                        event.key == Key.DirectionRight && playbackGesturesEnabled -> seekBy(10_000L)
+                        event.key == Key.DirectionUp -> changeVolumeBy(PlayerKeyVolumeStep)
+                        event.key == Key.DirectionDown -> changeVolumeBy(-PlayerKeyVolumeStep)
+                        else -> return@onKeyEvent false
+                    }
+                    true
                 }
-                true
+                .focusRequester(keyFocusRequester)
+                .focusable()
+                .playerSurfaceTapGestures(
+                    layoutSize = layoutSize,
+                    playbackGesturesEnabled = playbackGesturesEnabled,
+                    playerControlsLockedState = gestureCallbacks.playerControlsLocked,
+                    onSurfaceTap = gestureCallbacks.onSurfaceTap,
+                    onSurfaceDoubleTap = gestureCallbacks.onSurfaceDoubleTap,
+                    activateHoldToSpeedState = gestureCallbacks.activateHoldToSpeed,
+                    deactivateHoldToSpeedState = gestureCallbacks.deactivateHoldToSpeed,
+                    revealLockedOverlayState = gestureCallbacks.revealLockedOverlay,
+                )
+                .playerSurfaceDragGestures(
+                    gestureController = gestureController,
+                    layoutSize = layoutSize,
+                    playbackGesturesEnabled = playbackGesturesEnabled,
+                    sideGestureSystemEdgeExclusionPx = sideGestureSystemEdgeExclusionPx,
+                    horizontalSeekSystemEdgeExclusionPx = horizontalSeekSystemEdgeExclusionPx,
+                    playerControlsLockedState = gestureCallbacks.playerControlsLocked,
+                    touchGesturesEnabledState = gestureCallbacks.touchGesturesEnabled,
+                    isHoldToSpeedGestureActiveState = gestureCallbacks.isHoldToSpeedGestureActive,
+                    currentPositionMsState = gestureCallbacks.currentPositionMs,
+                    currentDurationMsState = gestureCallbacks.currentDurationMs,
+                    deactivateHoldToSpeedState = gestureCallbacks.deactivateHoldToSpeed,
+                    showHorizontalSeekPreviewState = gestureCallbacks.showHorizontalSeekPreview,
+                    showBrightnessFeedbackState = gestureCallbacks.showBrightnessFeedback,
+                    showVolumeFeedbackState = gestureCallbacks.showVolumeFeedback,
+                    clearLiveGestureFeedbackState = gestureCallbacks.clearLiveGestureFeedback,
+                    revealLockedOverlayState = gestureCallbacks.revealLockedOverlay,
+                    commitHorizontalSeekState = gestureCallbacks.commitHorizontalSeek,
+                ),
+        ) {
+            val playerSurfaceSourceUrl = if (isP2pPlaybackActive) p2pResolvedSourceUrl else activeSourceUrl
+            val playbackKey = activePlaybackKey
+            val initialPositionRequestKey = currentInitialPositionRequestKey()
+
+            if (playerSurfaceSourceUrl != null) {
+                key(playbackKey, stallRecoveryGeneration) {
+                    val active = remember { mutableStateOf(true) }
+                    DisposableEffect(Unit) {
+                        onDispose { active.value = false }
+                    }
+                    PlatformPlayerSurface(
+                        sourceUrl = playerSurfaceSourceUrl,
+                        sourceAudioUrl = activeSourceAudioUrl,
+                        sourceHeaders = activeSourceHeaders,
+                        sourceResponseHeaders = activeSourceResponseHeaders,
+                        externalSubtitles = externalSubtitles,
+                        streamType = activeStreamType,
+                        modifier = videoModifier,
+                        playWhenReady = shouldPlay,
+                        initialPositionMs = activeInitialPositionMs.takeIf { it > 0L },
+                        initialPositionRequestKey = initialPositionRequestKey,
+                        resizeMode = if (partyPanelInset > 0.dp) PlayerResizeMode.Fit else resizeMode,
+                        playbackEngine = null,
+                        onInitialPositionHandled = { key, handled ->
+                            if (active.value && playbackKey == activePlaybackKey && key == currentInitialPositionRequestKey()) {
+                                initialSeekApplied = handled
+                            }
+                        },
+                        onControllerReady = { controller ->
+                            if (active.value && playbackKey == activePlaybackKey) {
+                                playerController = controller
+                                playerControllerSourceUrl = activeSourceUrl
+                            }
+                        },
+                        onSnapshot = { snapshot ->
+                            if (!active.value || !updatePlaybackSnapshot(snapshot, playbackKey)) return@PlatformPlayerSurface
+                            refreshAudioTracksIfChanged()
+                            if (!snapshot.isLoading) initialLoadCompleted = true
+                            if (snapshot.isEnded) {
+                                shouldPlay = false
+                                controlsVisible = !playerControlsLocked
+                            }
+                        },
+                        onError = { message ->
+                            if (!active.value || playbackKey != activePlaybackKey) return@PlatformPlayerSurface
+                            if (handleCaliumPlaybackFailure(message)) {
+                                return@PlatformPlayerSurface
+                            }
+                            if (message != null && tryRefreshExpiredLinkAfterError(message)) {
+                                return@PlatformPlayerSurface
+                            }
+                            if (message != null && tryFallbackToNextSourceAfterError(message)) {
+                                return@PlatformPlayerSurface
+                            }
+                            errorMessage = message
+                            if (message != null) {
+                                scrubbingPositionMs = null
+                                controlsVisible = !playerControlsLocked
+                                removeFailedStreamFromCache()
+                            }
+                        },
+                    )
+                }
             }
-            .focusRequester(keyFocusRequester)
-            .focusable()
-            .playerSurfaceTapGestures(
-                layoutSize = layoutSize,
-                playbackGesturesEnabled = playbackGesturesEnabled,
-                playerControlsLockedState = gestureCallbacks.playerControlsLocked,
-                onSurfaceTap = gestureCallbacks.onSurfaceTap,
-                onSurfaceDoubleTap = gestureCallbacks.onSurfaceDoubleTap,
-                activateHoldToSpeedState = gestureCallbacks.activateHoldToSpeed,
-                deactivateHoldToSpeedState = gestureCallbacks.deactivateHoldToSpeed,
-                revealLockedOverlayState = gestureCallbacks.revealLockedOverlay,
-            )
-            .playerSurfaceDragGestures(
-                gestureController = gestureController,
-                layoutSize = layoutSize,
-                playbackGesturesEnabled = playbackGesturesEnabled,
-                sideGestureSystemEdgeExclusionPx = sideGestureSystemEdgeExclusionPx,
-                horizontalSeekSystemEdgeExclusionPx = horizontalSeekSystemEdgeExclusionPx,
-                playerControlsLockedState = gestureCallbacks.playerControlsLocked,
-                touchGesturesEnabledState = gestureCallbacks.touchGesturesEnabled,
-                isHoldToSpeedGestureActiveState = gestureCallbacks.isHoldToSpeedGestureActive,
-                currentPositionMsState = gestureCallbacks.currentPositionMs,
-                currentDurationMsState = gestureCallbacks.currentDurationMs,
-                deactivateHoldToSpeedState = gestureCallbacks.deactivateHoldToSpeed,
-                showHorizontalSeekPreviewState = gestureCallbacks.showHorizontalSeekPreview,
-                showBrightnessFeedbackState = gestureCallbacks.showBrightnessFeedback,
-                showVolumeFeedbackState = gestureCallbacks.showVolumeFeedback,
-                clearLiveGestureFeedbackState = gestureCallbacks.clearLiveGestureFeedback,
-                revealLockedOverlayState = gestureCallbacks.revealLockedOverlay,
-                commitHorizontalSeekState = gestureCallbacks.commitHorizontalSeek,
-            ),
-    ) {
-        val playerSurfaceSourceUrl = if (isP2pPlaybackActive) p2pResolvedSourceUrl else activeSourceUrl
-        val playbackKey = activePlaybackKey
-        val initialPositionRequestKey = currentInitialPositionRequestKey()
 
-        val resolvedAutoEngineState = remember(sourcePlaybackKey) {
-            mutableStateOf<AndroidPlaybackEngine?>(null)
-        }
-        if (!initialLoadCompleted || resolvedAutoEngineState.value == null) {
-            resolvedAutoEngineState.value = resolveAutoPlaybackEngine(
-                playbackEngineSetting = playerSettingsUiState.androidPlaybackEngine,
-                videoId = activeVideoId,
-                streamFilename = activeTorrentFilename ?: activeStreamFilename,
-                streamName = activeStreamTitle,
-                streamDescription = activeStreamSubtitle,
-                contentTitle = title,
-                genres = playerMeta?.genres.orEmpty(),
-                country = playerMeta?.country,
-            )
-        }
-        val resolvedAutoEngine = resolvedAutoEngineState.value
-
-        if (playerSurfaceSourceUrl != null) {
-            key(playbackKey, stallRecoveryGeneration) {
-                val active = remember { mutableStateOf(true) }
-                DisposableEffect(Unit) {
-                    onDispose { active.value = false }
-                }
-                PlatformPlayerSurface(
-                    sourceUrl = playerSurfaceSourceUrl,
-                    sourceAudioUrl = activeSourceAudioUrl,
-                    sourceHeaders = activeSourceHeaders,
-                    sourceResponseHeaders = activeSourceResponseHeaders,
-                    externalSubtitles = externalSubtitles,
-                    streamType = activeStreamType,
-                    modifier = videoModifier,
-                    playWhenReady = shouldPlay,
-                    initialPositionMs = activeInitialPositionMs.takeIf { it > 0L },
-                    initialPositionRequestKey = initialPositionRequestKey,
-                    resizeMode = if (partyPanelInset > 0.dp) PlayerResizeMode.Fit else resizeMode,
-                    playbackEngine = playbackEngineOverride ?: resolvedAutoEngine,
-                    onInitialPositionHandled = { key, handled ->
-                        if (active.value && playbackKey == activePlaybackKey && key == currentInitialPositionRequestKey()) {
-                            initialSeekApplied = handled
-                        }
-                    },
-                    onControllerReady = { controller ->
-                        if (active.value && playbackKey == activePlaybackKey) {
-                            playerController = controller
-                            playerControllerSourceUrl = activeSourceUrl
-                        }
-                    },
-                    onSnapshot = { snapshot ->
-                        if (!active.value || !updatePlaybackSnapshot(snapshot, playbackKey)) return@PlatformPlayerSurface
-                        refreshAudioTracksIfChanged()
-                        if (!snapshot.isLoading) initialLoadCompleted = true
-                        if (snapshot.isEnded) {
-                            shouldPlay = false
-                            controlsVisible = !playerControlsLocked
-                        }
-                    },
-                    onError = { message ->
-                        if (!active.value || playbackKey != activePlaybackKey) return@PlatformPlayerSurface
-                        if (message != null && tryRefreshExpiredLinkAfterError(message)) {
-                            return@PlatformPlayerSurface
-                        }
-                        if (message != null && tryFallbackToNextSourceAfterError(message)) {
-                            return@PlatformPlayerSurface
-                        }
-                        // Engine failover is decided here, driven by its own player setting;
-                        // the engine's own decoder/MIME retries have already been tried.
-                        if (message != null && maybeFailoverPlaybackEngine(resolvedAutoEngine)) {
-                            return@PlatformPlayerSurface
-                        }
-                        errorMessage = message
-                        if (message != null) {
-                            scrubbingPositionMs = null
-                            controlsVisible = !playerControlsLocked
-                            removeFailedStreamFromCache()
-                        }
-                    },
+            AnimatedVisibility(
+                visible = playerSettingsUiState.pauseOverlayEnabled && pausedOverlayVisible && !controlsVisible && !playerControlsLocked && fold == null,
+                enter = fadeIn(animationSpec = tween(durationMillis = 220)),
+                exit = fadeOut(animationSpec = tween(durationMillis = 180)),
+            ) {
+                PauseMetadataOverlay(
+                    title = title,
+                    logo = logo,
+                    isEpisode = isEpisode,
+                    seasonNumber = activeSeasonNumber,
+                    episodeNumber = activeEpisodeNumber,
+                    episodeTitle = activeEpisodeTitle,
+                    pauseDescription = activePauseDescription ?: activeStreamSubtitle,
+                    providerName = activeProviderName,
+                    metrics = metrics,
+                    horizontalSafeInsets = horizontalSafeInsets,
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
         }
-
-        AnimatedVisibility(
-            visible = playerSettingsUiState.pauseOverlayEnabled && pausedOverlayVisible && !controlsVisible && !playerControlsLocked && fold == null,
-            enter = fadeIn(animationSpec = tween(durationMillis = 220)),
-            exit = fadeOut(animationSpec = tween(durationMillis = 180)),
-        ) {
-            PauseMetadataOverlay(
-                title = title,
-                logo = logo,
-                isEpisode = isEpisode,
-                seasonNumber = activeSeasonNumber,
-                episodeNumber = activeEpisodeNumber,
-                episodeTitle = activeEpisodeTitle,
-                pauseDescription = activePauseDescription ?: activeStreamSubtitle,
-                providerName = activeProviderName,
-                metrics = metrics,
-                horizontalSafePadding = horizontalSafePadding,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-
         RenderPlayerControls(
             displayedPositionMs = displayedPositionMs,
             isEpisode = isEpisode,
             folded = fold != null,
-            modifier = panelModifier,
+            modifier = hudModifier,
         )
-        Box(modifier = videoModifier) {
+        // Provider cards/modals are composed after the HUD so a later HUD sibling can never
+        // paint over or intercept them. They are still padded above the measured HUD stack, so
+        // both surfaces stay tappable at the same time.
+        Box(modifier = playbackOverlayModifier) {
             RenderPlaybackOverlays(
                 runtime = runtime,
                 displayedPositionMs = displayedPositionMs,
@@ -379,17 +378,26 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
         null
     }
     val playerBadges = rememberPlayerBadges()
-    LaunchedEffect(folded) {
+    LaunchedEffect(folded, isInPip) {
         if (folded) {
             controlsVisible = true
             showParentalGuide = false
+            // The fold HUD has its own layout and does not host the banner; spend it instead of
+            // leaving it queued for a later flat-window composition.
+            showFillerBanner = false
         }
+        // The HUD cannot animate the banner in a picture-in-picture window; drop it rather than
+        // replaying it when the player comes back to the foreground.
+        if (isInPip) showFillerBanner = false
     }
     AnimatedVisibility(
-        visible = (controlsVisible || folded || showParentalGuide) && !playerControlsLocked && !isInPip &&
-            !(folded && isPanelOpen),
+        visible = (controlsVisible || folded || showParentalGuide || showFillerBanner) &&
+            !playerControlsLocked && !isInPip && !(folded && isPanelOpen),
         enter = fadeIn(),
         exit = fadeOut(),
+        // Fill the HUD host explicitly: the animated wrapper must not wrap the controls to the
+        // measured video surface.
+        modifier = Modifier.fillMaxSize(),
     ) {
         PlayerControlsShell(
             title = title,
@@ -464,6 +472,8 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             onChaptersClick = if (chapters.isNotEmpty()) { { openChaptersPanel() } } else null,
             onOpenInExternalPlayer = args.onOpenInExternalPlayer
                 ?.takeUnless { ServerStreams.isServerSourceId(activeProviderAddonId) }
+                // A room owns this playback: leaving the in-app player would drop it out of sync.
+                ?.takeIf { args.roomSession == null }
                 ?.let { openExternal ->
                 {
                     val loadedSubtitles = addonSubtitles
@@ -505,11 +515,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             } else {
                 null
             },
-            onSwitchEngineClick = if (playerController?.playbackEngine != null) {
-                { showSwitchEngineConfirm = true }
-            } else {
-                null
-            },
+            onSwitchEngineClick = null,
             onStreamInfoClick = { openStreamInfo() },
             parentalWarnings = parentalWarnings,
             showParentalGuide = showParentalGuide,
@@ -538,13 +544,18 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                     notifyRoomLocalSeeked(targetMs)
                 }
             },
-            horizontalSafePadding = horizontalSafePadding,
+            horizontalSafeInsets = horizontalSafeInsets,
+            showFillerBanner = showFillerBanner,
+            onFillerBannerFinished = { showFillerBanner = false },
             modifier = modifier,
             foldLayout = folded,
             gestureController = gestureController,
             onWake = {
                 controlsVisible = true
                 controlsActivityTick += 1
+            },
+            onOverlayAnchorChanged = { anchorHeight ->
+                hudTimelineAnchorHeight = anchorHeight
             },
         )
     }
@@ -581,7 +592,7 @@ private fun BoxScope.RenderPlaybackOverlays(
             playbackSnapshot = playbackSnapshot,
         displayedPositionMs = displayedPositionMs,
         metrics = metrics,
-        horizontalSafePadding = horizontalSafePadding,
+        horizontalSafeInsets = horizontalSafeInsets,
         onUnlock = { unlockPlayerControls() },
         showOpeningOverlay = playerSettingsUiState.showLoadingOverlay && !initialLoadCompleted && errorMessage == null,
         backdropArtwork = background ?: poster,
@@ -625,7 +636,7 @@ private fun BoxScope.RenderPlaybackOverlays(
             }
         },
         onDismissSkipInterval = { skipIntervalDismissed = true },
-        sliderEdgePadding = sliderEdgePadding,
+        sliderEdgeInsets = sliderEdgeInsets,
         overlayBottomPadding = overlayBottomPadding,
         isSeries = isSeries,
         nextEpisodeInfo = nextEpisodeInfo,
@@ -728,7 +739,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
         addonSubtitles = visibleAddonSubtitles,
         selectedAddonSubtitleId = selectedAddonSubtitleId,
         isLoadingAddonSubtitles = isLoadingAddonSubtitles,
-        subtitleStyle = activeSubtitleStyle,
+        subtitleStyle = subtitleStyleForControls,
         subtitleDelayMs = subtitleDelayMs,
         selectedAddonSubtitle = selectedAddonSubtitle,
         subtitleAutoSyncState = subtitleAutoSyncState,
@@ -767,6 +778,14 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
                 PlayerSettingsRepository.setAssSubtitleStyle(style)
             } else {
                 PlayerSettingsRepository.setSubtitleStyle(style)
+            }
+        },
+        subtitleFontSizeDisplaySp = subtitleFontSizeForControls,
+        onSubtitleStyleReset = {
+            if (isAssSubtitleStyleActive) {
+                PlayerSettingsRepository.resetAssSubtitleStyle()
+            } else {
+                PlayerSettingsRepository.resetSubtitleAppearance()
             }
         },
         onSubtitleDelayChanged = { delayMs -> setSubtitleDelay(delayMs) },
@@ -930,19 +949,4 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
         addonSubtitle = selectedAddonSubtitle.takeIf { useCustomSubtitles },
         onDismiss = { showStreamInfo = false },
     )
-    val switchEngineTarget = playerController?.playbackEngine?.switchTarget
-    if (switchEngineTarget != null) {
-        NuvioStatusModal(
-            isVisible = showSwitchEngineConfirm,
-            title = stringResource(Res.string.player_engine_switch_title, switchEngineTarget.label),
-            message = stringResource(Res.string.player_engine_switch_message),
-            confirmText = stringResource(Res.string.action_switch),
-            dismissText = stringResource(Res.string.action_cancel),
-            onConfirm = {
-                showSwitchEngineConfirm = false
-                switchPlaybackEngine()
-            },
-            onDismiss = { showSwitchEngineConfirm = false },
-        )
-    }
 }

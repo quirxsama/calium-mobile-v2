@@ -2504,7 +2504,7 @@
     <string name="settings_playback_page_buffer_description">الذاكرة والتخزين المؤقت ومخزن القرص المؤقت</string>
     <string name="settings_playback_page_p2p">البث عبر P2P</string>
     <string name="settings_playback_page_p2p_description">تشغيل التورنت والملف التعريفي وذاكرة التخزين المؤقت</string>
-    <string name="settings_appearance_description">السمات وأيقونة التطبيق واللغة</string>
+    <string name="settings_appearance_description">السمات واللغة</string>
     <string name="settings_appearance_title">المظهر</string>
     <string name="subtitle_appearance">المظهر</string>
     <string name="subtitle_preview">معاينة</string>

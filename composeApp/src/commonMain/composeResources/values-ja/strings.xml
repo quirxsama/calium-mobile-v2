@@ -2533,7 +2533,7 @@
     <string name="settings_playback_page_buffer_description">メモリ、バッファリング、ディスクキャッシュ</string>
     <string name="settings_playback_page_p2p">P2Pストリーミング</string>
     <string name="settings_playback_page_p2p_description">トレント再生、プロファイル、キャッシュ</string>
-    <string name="settings_appearance_description">テーマ、アプリアイコン、言語</string>
+    <string name="settings_appearance_description">テーマと言語</string>
     <string name="settings_appearance_title">外観</string>
     <string name="subtitle_appearance">外観</string>
     <string name="subtitle_preview">プレビュー</string>

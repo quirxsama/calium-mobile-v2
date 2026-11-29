@@ -25,7 +25,21 @@ internal class CaliumContentSourceImpl(
     private val api: CaliumWireApi,
     private val resolveMediaUrl: (String) -> String = { it },
 ) : CaliumContentSource, CaliumFeedPager {
-    override suspend fun home(): CaliumHomeFeed = coroutineScope {
+    override suspend fun home(): CaliumHomeFeed = home(onPartial = {})
+
+    /**
+     * Progressive variant of [home].
+     *
+     * The seven row feeds and the hero seeds are fetched concurrently as before; the resulting
+     * [CaliumHomeFeed] is published at once through [onPartial], and only then are the six hero
+     * detail documents fetched. Hero identity and order are unchanged between the two feeds (the
+     * preview uses the summary fields, the final feed fills banner/logo/genres/rating/status), so
+     * the caller can render first paint without waiting on the enrichment requests. Detail
+     * enrichment stays optional: a failed detail keeps its summary, exactly as before.
+     */
+    override suspend fun home(
+        onPartial: suspend (CaliumHomeFeed) -> Unit,
+    ): CaliumHomeFeed = coroutineScope {
         val top = async { safePage { api.top(1) } }
         val latest = async { safePage { api.latest(1) } }
         val seasonal = async { safePage { api.catalog(CaliumContentKind.SERIES, null, 1) } }
@@ -45,12 +59,9 @@ internal class CaliumContentSourceImpl(
             )
             .distinctBy(CaliumAnimeSummary::id)
             .take(HOME_HERO_LIMIT)
-        val hero = heroSeeds
-            .map { summary -> async { summary.withDetailEnrichment() } }
-            .awaitAll()
 
         CaliumHomeFeed(
-            hero = hero,
+            hero = heroSeeds,
             rows = listOf(
                 CaliumHomeRow(
                     CaliumHomeRowKey.TOP_RANKED,
@@ -88,6 +99,9 @@ internal class CaliumContentSourceImpl(
                     movies.await()?.withResolvedMedia(resolveMediaUrl)?.items.orEmpty(),
                 ),
             ),
+        ).publishPreviewThenEnrich(
+            publishPreview = onPartial,
+            enrich = { summary -> summary.withDetailEnrichment() },
         )
     }
 
@@ -221,6 +235,27 @@ internal class CaliumContentSourceImpl(
         } catch (_: Throwable) {
             null
         }
+}
+
+/**
+ * Publishes the fully available catalog snapshot, then enriches the hero in place.
+ *
+ * The preview and the returned feed share hero identity and order: [enrich] only fills optional
+ * fields through `copy`, and `awaitAll` preserves the seed order, so a host that already rendered
+ * the preview never sees the hero reorder. [publishPreview] runs exactly once, before any
+ * enrichment starts. Cancellation (a newer home request, app teardown) cancels the enrichment
+ * and propagates; nothing is published after cancellation.
+ */
+internal suspend fun CaliumHomeFeed.publishPreviewThenEnrich(
+    publishPreview: suspend (CaliumHomeFeed) -> Unit,
+    enrich: suspend (CaliumAnimeSummary) -> CaliumAnimeSummary,
+): CaliumHomeFeed = coroutineScope {
+    publishPreview(this@publishPreviewThenEnrich)
+    if (hero.isEmpty()) return@coroutineScope this@publishPreviewThenEnrich
+    val enriched = hero
+        .map { summary -> async { enrich(summary) } }
+        .awaitAll()
+    copy(hero = enriched)
 }
 
 /**

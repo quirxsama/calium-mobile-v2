@@ -9,7 +9,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.CaliumShellPolicy
-import com.nuvio.app.features.player.AndroidPlaybackEngine
 import com.nuvio.app.features.player.AudioLanguageOption
 import com.nuvio.app.features.player.AudioOutputChannels
 import com.nuvio.app.features.player.AvailableLanguageOptions
@@ -100,7 +99,6 @@ internal fun PlaybackAudioSettings(
         if (!isIos) {
             // The downmix runs in the app's FFmpeg decoder, which ExoPlayer only prefers with that decoder priority.
             val downmixAvailable = !settings.externalPlayerEnabled &&
-                settings.androidPlaybackEngine != AndroidPlaybackEngine.Libmpv &&
                 settings.decoderPriority == 2
             SettingsSection(
                 title = stringResource(Res.string.settings_playback_downmix_section),
@@ -179,6 +177,8 @@ internal fun PlaybackAudioSettings(
                 when (it) {
                     CaliumAudioPreference.ORIGINAL -> stringResource(Res.string.settings_playback_calium_audio_original_description)
                     CaliumAudioPreference.TURKISH -> stringResource(Res.string.settings_playback_calium_audio_turkish_description)
+                    CaliumAudioPreference.ENGLISH -> stringResource(Res.string.settings_playback_calium_audio_english_description)
+                    CaliumAudioPreference.JAPANESE -> stringResource(Res.string.settings_playback_calium_audio_japanese_description)
                 }
             },
             onSelect = {
@@ -196,10 +196,12 @@ internal fun PlaybackAudioSettings(
             selected = settings.caliumDefaultQuality,
             label = { caliumQualityPreferenceLabel(it) },
             description = {
-                if (it == CaliumQualityPreference.BEST) {
-                    stringResource(Res.string.settings_playback_calium_quality_best_description)
-                } else {
-                    stringResource(Res.string.settings_playback_calium_quality_fallback_description)
+                when {
+                    it == CaliumQualityPreference.BEST ->
+                        stringResource(Res.string.settings_playback_calium_quality_best_description)
+                    it == CaliumQualityPreference.P1440 || it == CaliumQualityPreference.P2160 ->
+                        stringResource(Res.string.settings_playback_calium_quality_high_description)
+                    else -> stringResource(Res.string.settings_playback_calium_quality_fallback_description)
                 }
             },
             onSelect = {
@@ -276,6 +278,8 @@ private fun caliumAudioPreferenceLabel(preference: CaliumAudioPreference): Strin
     when (preference) {
         CaliumAudioPreference.ORIGINAL -> stringResource(Res.string.settings_playback_calium_audio_original)
         CaliumAudioPreference.TURKISH -> stringResource(Res.string.settings_playback_calium_audio_turkish)
+        CaliumAudioPreference.ENGLISH -> stringResource(Res.string.settings_playback_calium_audio_english)
+        CaliumAudioPreference.JAPANESE -> stringResource(Res.string.settings_playback_calium_audio_japanese)
     }
 
 @Composable

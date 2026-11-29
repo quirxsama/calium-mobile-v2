@@ -4,6 +4,7 @@
     <string name="compose_calium_account_signed_in_as">Signed in as</string>
     <string name="compose_calium_account_offline">Offline — using cached account</string>
     <string name="compose_calium_account_expired">Session expired. Sign in again; your local library is kept.</string>
+    <string name="compose_calium_account_email_only_hint">Sign in with your email address. Usernames are not accepted here.</string>
     <string name="compose_calium_account_sync_now">Sync now</string>
     <string name="compose_calium_account_sign_out">Sign out</string>
     <string name="compose_calium_account_history">History</string>
@@ -52,6 +53,8 @@
     <string name="calium_account_delete_password">Password</string>
     <string name="calium_account_deleting">Deleting…</string>
     <string name="calium_lists_title">Lists</string>
+    <string name="calium_lists_section_mine">My lists</string>
+    <string name="calium_lists_section_liked">Liked</string>
     <string name="calium_lists_new">New list</string>
     <string name="calium_lists_name">List name</string>
     <string name="calium_lists_description">Description (optional)</string>
@@ -59,7 +62,14 @@
     <string name="calium_lists_public_badge">Public</string>
     <string name="calium_lists_private_badge">Private</string>
     <string name="calium_lists_items_count">%1$d titles</string>
+    <string name="calium_lists_likes_count">%1$d likes</string>
+    <string name="calium_lists_refresh">Refresh lists</string>
     <string name="calium_lists_empty">No lists yet.</string>
+    <string name="calium_lists_liked_empty">No liked lists yet.</string>
+    <string name="calium_lists_liked_unavailable">Liked lists aren\'t available on this server yet.</string>
+    <string name="calium_lists_liked_load_failed">Liked lists could not be loaded.</string>
+    <string name="calium_lists_unlike">Unlike list</string>
+    <string name="calium_lists_unlike_failed">The like could not be removed.</string>
     <string name="calium_lists_load_failed">Could not load lists.</string>
     <string name="calium_lists_detail_failed">Could not load this list.</string>
     <string name="calium_lists_retry">Retry</string>
@@ -73,7 +83,9 @@
     <string name="calium_lists_add_title">Add title</string>
     <string name="calium_lists_remove">Remove</string>
     <string name="calium_lists_no_titles">No titles yet.</string>
+    <string name="calium_lists_no_titles_message">Use Add title to put something in this list.</string>
     <string name="calium_lists_no_candidates">No titles to add.</string>
+    <string name="calium_lists_no_candidates_message">Titles from your library and history appear here.</string>
     <string name="calium_lists_guest">Sign in to Calium to use lists.</string>
     <string name="calium_lists_error">The action could not be completed.</string>
     <string name="calium_lists_edit">Edit list</string>

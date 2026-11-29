@@ -35,6 +35,7 @@ suspend fun prepareExternalPlayerLaunch(
     type: String,
     videoId: String,
     contentId: String? = null,
+    sourceTiming: PlayerSourceTiming? = null,
     forwardSubtitles: Boolean,
     sendSkipSegments: Boolean,
     preferredLanguage: String,
@@ -81,7 +82,16 @@ suspend fun prepareExternalPlayerLaunch(
     }
 
     val skipSegmentsDeferred = if (sendSkipSegments) {
-        async { resolveSkipSegmentsJson(type, videoId, request.season, request.episode, contentId) }
+        async {
+            resolveSkipSegmentsJson(
+                type = type,
+                videoId = videoId,
+                season = request.season,
+                episode = request.episode,
+                contentId = contentId,
+                sourceTiming = sourceTiming,
+            )
+        }
     } else {
         null
     }
@@ -111,9 +121,11 @@ private suspend fun resolveSkipSegmentsJson(
     season: Int?,
     episode: Int?,
     contentId: String?,
+    sourceTiming: PlayerSourceTiming?,
 ): String? {
     val imdbFromContent = contentId?.takeIf { it.startsWith("tt") }
-    val intervals = skipResolveScope.async {
+    val sourceIntervals = sourceTiming?.introSkipInterval()?.let(::listOf).orEmpty()
+    val remoteIntervals = skipResolveScope.async {
         withTimeoutOrNull(SkipSegmentResolveTimeoutMs) {
             if (type.equals("movie", ignoreCase = true)) {
                 return@withTimeoutOrNull SkipIntroRepository.getMovieSkipIntervals(
@@ -131,15 +143,24 @@ private suspend fun resolveSkipSegmentsJson(
                     SkipIntroRepository.getSkipIntervalsForKitsu(kitsuId, ep, requireSkipIntroEnabled = false, imdbId = imdbFromContent, imdbSeason = season, imdbEpisode = episode)
                 }
                 else -> {
-                    val imdbId = videoId.substringBefore(':').takeIf { it.startsWith("tt") } ?: return@withTimeoutOrNull null
+                    val imdbId = skipLookupImdbId(videoId, imdbFromContent)
+                        ?: return@withTimeoutOrNull null
                     val s = season ?: return@withTimeoutOrNull null
                     SkipIntroRepository.getSkipIntervals(imdbId, s, ep, requireSkipIntroEnabled = false)
                 }
             }
         }
-    }.await()
+    }.await().orEmpty()
 
-    if (intervals.isNullOrEmpty()) return null
+    // Provider timing describes this exact copy, so it replaces the same category from the
+    // remote lookup while recap/outro from the remote providers survive.
+    val intervals = mergeSkipIntervals(
+        apiIntervals = remoteIntervals,
+        chapterIntervals = emptyList(),
+        sourceIntervals = sourceIntervals,
+    )
+
+    if (intervals.isEmpty()) return null
     return intervals.toSkipSegmentsJson()
 }
 

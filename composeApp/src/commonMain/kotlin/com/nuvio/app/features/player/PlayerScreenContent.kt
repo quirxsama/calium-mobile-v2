@@ -114,7 +114,7 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
             .background(Color.Black),
     ) {
         val density = LocalDensity.current
-        val horizontalSafePadding = playerHorizontalSafePadding()
+        val horizontalSafeInsets = playerHorizontalSafeInsets()
         val isInPip = rememberIsInPictureInPicture()
         val dockPartyPanel = LocalFold.current == null && !isInPip && maxWidth > maxHeight
         val partyPanelWidth = if (dockPartyPanel) minOf(420.dp, maxWidth * 0.45f) else 420.dp
@@ -144,15 +144,34 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
         runtime.addonsUiState = addonsUiState
         runtime.addonSubtitles = mergeStreamAndAddonSubtitles(addonSubtitles, runtime.externalSubtitles)
         runtime.isLoadingAddonSubtitles = isLoadingAddonSubtitles
-        runtime.horizontalSafePadding = horizontalSafePadding
+        runtime.horizontalSafeInsets = horizontalSafeInsets
         runtime.metrics = metrics
-        runtime.sliderEdgePadding = horizontalSafePadding + metrics.horizontalPadding
-        runtime.overlayBottomPadding = if (playerSettingsUiState.useLegacyPlayerLayout) {
+        // The original Calium subtitle view scaled its font by sqrt(area / 1920x1080). The layout
+        // size is in physical pixels, so convert it with the density before deriving the factor.
+        // PiP keeps the previous behaviour: its window is small but the overlay already scales.
+        LaunchedEffect(runtime.layoutSize, density.density, density.fontScale, isInPip) {
+            val size = runtime.layoutSize
+            runtime.subtitleViewportScale = if (!isInPip && size.width > 0 && size.height > 0) {
+                caliumSubtitleViewportScale(
+                    widthDp = size.width / density.density,
+                    heightDp = size.height / density.density,
+                )
+            } else {
+                1f
+            }
+            runtime.subtitleFontScale = density.fontScale.takeIf { it > 0f } ?: 1f
+        }
+        runtime.sliderEdgeInsets = horizontalSafeInsets.plus(metrics.horizontalPadding)
+        val baseOverlayBottomPadding = if (playerSettingsUiState.useLegacyPlayerLayout) {
             sliderOverlayBottomPadding(metrics)
         } else {
             playerTimelineBottomInsets(metrics).asPaddingValues().calculateBottomPadding() +
                 72.dp + PlayerSliderOverlayGap
         }
+        runtime.overlayBottomPadding = playerOverlayBottomPadding(
+            basePadding = baseOverlayBottomPadding,
+            hudTimelineAnchorHeight = runtime.hudTimelineAnchorHeight,
+        )
         runtime.sideGestureSystemEdgeExclusionPx = with(density) {
             PlayerSideGestureSystemEdgeExclusion.toPx()
         }

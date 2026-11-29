@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calium_episode_search_action">Bölüm ara</string>
+    <string name="calium_episode_search_subtitle">Tüm sezonlar • %1$d bölüm</string>
+    <string name="calium_episode_search_title">Bölüm ara</string>
+    <string name="calium_episode_search_placeholder">Başlık veya bölüm numarası</string>
+    <string name="calium_episode_search_hint">Numaralar tüm sezonlarda aranır. 1050, S21E1050 veya bir başlık deneyin.</string>
+    <string name="calium_episode_search_results">%1$d eşleşme</string>
+    <string name="calium_episode_search_empty">“%1$s” ile eşleşen bölüm yok.</string>
+    <string name="calium_episode_search_close">Aramayı kapat</string>
+    <string name="calium_episode_search_clear">Aramayı temizle</string>
+    <string name="calium_episode_search_download_description">%1$s bölümünü indir</string>
+    <string name="calium_episode_controls_sort_newest">Önce yeniler</string>
+    <string name="calium_episode_controls_sort_oldest">Önce eskiler</string>
+    <string name="calium_episode_controls_select_all">Tümünü seç</string>
+    <string name="calium_episode_controls_deselect_all">Seçimi kaldır</string>
+</resources>

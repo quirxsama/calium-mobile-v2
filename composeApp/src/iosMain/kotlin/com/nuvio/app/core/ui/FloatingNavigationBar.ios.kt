@@ -27,6 +27,7 @@ internal actual fun FloatingNavigationBar(
                     icon = item.icon,
                     contentDescription = item.label,
                     label = item.label,
+                    badgeCount = item.badgeCount,
                 )
                 item.drawable != null -> NavItem(
                     selected = item.selected,
@@ -34,11 +35,13 @@ internal actual fun FloatingNavigationBar(
                     icon = item.drawable,
                     contentDescription = item.label,
                     label = item.label,
+                    badgeCount = item.badgeCount,
                 )
                 else -> NavItem(
                     selected = item.selected,
                     onClick = item.onClick,
                     label = item.label,
+                    badgeCount = item.badgeCount,
                 ) {
                     item.content?.invoke(item.onClick)
                 }

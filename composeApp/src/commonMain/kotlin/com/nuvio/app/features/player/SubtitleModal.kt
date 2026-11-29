@@ -89,6 +89,8 @@ fun SubtitleModal(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     supportsAssStyleCustomization: Boolean = false,
+    subtitleFontSizeDisplaySp: Int = subtitleStyle.fontSizeSp,
+    onStyleReset: (() -> Unit)? = null,
 ) {
     val effectiveSelectedAddonSubtitle = selectedAddonSubtitle
         ?: addonSubtitles.findSelectedAddon(selectedAddonSubtitleId)
@@ -310,6 +312,8 @@ fun SubtitleModal(
                                     isCompact = railMaxHeight < 420.dp,
                                     showHeader = false,
                                     supportsAssStyleCustomization = supportsAssStyleCustomization,
+                                    fontSizeDisplaySp = subtitleFontSizeDisplaySp,
+                                    onResetStyle = onStyleReset,
                                     onStyleChanged = onStyleChanged,
                                     onSubtitleDelayChanged = onSubtitleDelayChanged,
                                     onSubtitleDelayReset = onSubtitleDelayReset,

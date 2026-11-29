@@ -117,8 +117,15 @@ fun StreamsScreen(
     episodeThumbnail: String? = null,
     resumePositionMs: Long? = null,
     resumeProgressFraction: Float? = null,
+    /** Exact room-host handoff: [resumePositionMs] wins over saved progress in the chooser. */
+    resumePositionIsExact: Boolean = false,
     manualSelection: Boolean = false,
     startFromBeginning: Boolean = false,
+    /**
+     * False for a stream chooser a room armed: the sheet must not offer an external player, and
+     * the chooser never opens one, so the room cannot lose a member to another app.
+     */
+    externalPlaybackAllowed: Boolean = true,
     showLoadingScreen: Boolean = false,
     onStreamSelected: (stream: StreamItem, resumePositionMs: Long?, resumeProgressFraction: Float?) -> Unit = { _, _, _ -> },
     onStreamActionOpen: (
@@ -182,6 +189,7 @@ fun StreamsScreen(
         initialPositionMs = resumePositionMs,
         initialProgressFraction = resumeProgressFraction,
         startFromBeginning = startFromBeginning,
+        preferExplicitResume = resumePositionIsExact,
     )
     val effectiveResumePositionMs = resumeState.positionMs
     val effectiveResumeProgressFraction = resumeState.progressFraction
@@ -306,6 +314,7 @@ fun StreamsScreen(
         StreamActionsSheet(
             stream = streamActionsTarget,
             externalPlayerEnabled = playerSettings.externalPlayerEnabled,
+            externalPlaybackAllowed = externalPlaybackAllowed,
             onDismiss = { streamActionsTarget = null },
             onCopyLink = { stream ->
                 val directUrl = stream.playableDirectUrl ?: stream.externalOpenUrl
@@ -495,8 +504,13 @@ internal fun resolveStreamResumeState(
     initialPositionMs: Long?,
     initialProgressFraction: Float?,
     startFromBeginning: Boolean,
+    preferExplicitResume: Boolean = false,
 ): StreamResumeState {
-    if (startFromBeginning || progress?.isResumable == false) return StreamResumeState()
+    if (startFromBeginning) return StreamResumeState()
+    if (preferExplicitResume) {
+        initialPositionMs?.takeIf { it > 0L }?.let { return StreamResumeState(positionMs = it) }
+    }
+    if (progress?.isResumable == false) return StreamResumeState()
     val fraction = (if (progress != null) progress.progressPercent?.div(100f) else initialProgressFraction)
         ?.takeIf { it > 0f }?.coerceIn(0f, 1f)
     val position = if (fraction != null) null
@@ -966,6 +980,7 @@ private fun StreamSourceHeader(
 private fun StreamActionsSheet(
     stream: StreamItem?,
     externalPlayerEnabled: Boolean,
+    externalPlaybackAllowed: Boolean,
     onDismiss: () -> Unit,
     onCopyLink: (StreamItem) -> Unit,
     onDownload: (StreamItem) -> Unit,
@@ -1027,22 +1042,26 @@ private fun StreamActionsSheet(
                     }
                 },
             )
-            NuvioBottomSheetActionRow(
-                icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                title = stringResource(
-                    if (externalPlayerEnabled) {
-                        Res.string.streams_open_internal_player
-                    } else {
-                        Res.string.streams_open_external_player
+            // A room-armed chooser stays in the in-app player, so the alternate transport is not
+            // offered at all.
+            if (externalPlaybackAllowed) {
+                NuvioBottomSheetActionRow(
+                    icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                    title = stringResource(
+                        if (externalPlayerEnabled) {
+                            Res.string.streams_open_internal_player
+                        } else {
+                            Res.string.streams_open_external_player
+                        },
+                    ),
+                    onClick = {
+                        onOpen(stream, !externalPlayerEnabled)
+                        coroutineScope.launch {
+                            dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
+                        }
                     },
-                ),
-                onClick = {
-                    onOpen(stream, !externalPlayerEnabled)
-                    coroutineScope.launch {
-                        dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
-                    }
-                },
-            )
+                )
+            }
             NuvioBottomSheetActionRow(
                 icon = Icons.Rounded.Download,
                 title = stringResource(Res.string.streams_download_file),

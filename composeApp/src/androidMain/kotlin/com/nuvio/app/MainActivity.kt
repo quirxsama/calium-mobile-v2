@@ -85,7 +85,7 @@ open class MainActivity : AppCompatActivity() {
             ),
         )
         ThemeSettingsStorage.initialize(applicationContext)
-        AppIconPlatform.initialize(applicationContext)
+        AppIconPlatform.pinOriginalLauncher(applicationContext)
         SentrySettingsStorage.initialize(applicationContext)
         SentryInitializer.start(application)
         super.onCreate(savedInstanceState)

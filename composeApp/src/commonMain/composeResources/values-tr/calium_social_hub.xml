@@ -1,0 +1,40 @@
+<resources>
+    <string name="calium_social_hub_tab_together">Birlikte</string>
+    <string name="calium_social_hub_tab_friends">Arkadaşlar</string>
+    <string name="calium_social_hub_tab_activity">Etkinlik</string>
+
+    <string name="calium_social_hub_active_room">Etkin oda</string>
+    <string name="calium_social_hub_return_to_room">Odaya dön</string>
+    <string name="calium_social_hub_you_are_host">Odayı sen yönetiyorsun</string>
+    <string name="calium_social_hub_members">Odada %1$d kişi</string>
+
+    <string name="calium_social_hub_choose_title">Başlık seç</string>
+    <string name="calium_social_hub_create_from_library">Odalar kitaplıktaki bir başlıktan başlar.</string>
+
+    <string name="calium_social_hub_join_title">Kodla katıl</string>
+    <string name="calium_social_hub_code_label">Oda kodu</string>
+    <string name="calium_social_hub_join_action">Katıl</string>
+    <string name="calium_social_hub_join_invalid">En az 4 harf veya rakam gir.</string>
+
+    <string name="calium_social_hub_refresh">Yenile</string>
+
+    <string name="calium_social_hub_all_rooms">Tüm odalar</string>
+    <string name="calium_social_hub_public_rooms">Üyesi olduğun herkese açık odalar</string>
+    <string name="calium_social_hub_public_rooms_empty">Şu anda üyesi olduğun açık bir herkese açık oda yok.</string>
+    <string name="calium_social_hub_public_rooms_error">Üyesi olduğun herkese açık odalar yüklenemedi.</string>
+    <string name="calium_social_hub_room_ended_title">Oda kapandı</string>
+    <string name="calium_social_hub_room_ended_description">Bu odanın oturumu sona erdi.</string>
+    <string name="calium_social_hub_retry">Tekrar dene</string>
+    <string name="calium_social_hub_search_people">Kullanıcı ara</string>
+    <string name="calium_social_hub_query_too_short">Aramak için en az 2 karakter yaz.</string>
+    <string name="calium_social_hub_no_results_message">Bu kullanıcı adıyla eşleşen hesap yok.</string>
+    <string name="calium_social_hub_friends_empty_message">Takip ettiğin ve seni takip eden kişiler burada görünür.</string>
+    <string name="calium_social_hub_activity_empty_message">Takip istekleri, davetler ve oda güncellemeleri burada görünür.</string>
+    <string name="calium_social_hub_day_today">Bugün</string>
+    <string name="calium_social_hub_day_yesterday">Dün</string>
+    <string name="calium_social_hub_day_earlier">Daha önce</string>
+
+    <string name="calium_social_hub_guest_title">Sosyal'i kullanmak için giriş yap</string>
+    <string name="calium_social_hub_guest_description">Arkadaşlar, etkinlik ve izleme odaları Calium hesabına bağlıdır.</string>
+    <string name="calium_social_hub_guest_action">Giriş yap</string>
+</resources>

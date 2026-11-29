@@ -77,7 +77,7 @@ class PlayerNextEpisodeTransitionTest {
                         playbackSnapshot = PlayerPlaybackSnapshot(isLoading = false, positionMs = position.value, durationMs = 3_600_000L),
                         displayedPositionMs = position.value,
                         metrics = PlayerLayoutMetrics.fromWidth(640.dp),
-                        horizontalSafePadding = 0.dp,
+                        horizontalSafeInsets = PlayerHorizontalSafeInsets.None,
                         onUnlock = {},
                         showOpeningOverlay = false,
                         backdropArtwork = null,
@@ -99,7 +99,7 @@ class PlayerNextEpisodeTransitionTest {
                         controlsVisible = true,
                         onSkipInterval = {},
                         onDismissSkipInterval = {},
-                        sliderEdgePadding = 20.dp,
+                        sliderEdgeInsets = PlayerHorizontalSafeInsets(20.dp, 20.dp),
                         overlayBottomPadding = 84.dp,
                         isSeries = true,
                         nextEpisodeInfo = NextEpisodeInfo(

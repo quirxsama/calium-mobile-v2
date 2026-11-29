@@ -165,6 +165,8 @@ enum class PlayerResizeMode {
 enum class AndroidPlaybackEngine(
     val label: String,
 ) {
+    // Retained for storage/sync compatibility. Calium Android resolves every value to ExoPlayer
+    // and exposes no engine picker; Auto and Libmpv exist only so old Nuvio profiles still parse.
     Auto("Auto"),
     ExoPlayer("ExoPlayer"),
     Libmpv("libmpv"),

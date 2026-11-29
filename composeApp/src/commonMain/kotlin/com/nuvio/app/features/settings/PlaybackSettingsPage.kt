@@ -21,7 +21,7 @@ internal fun LazyListScope.playbackSettingsContent(
         }.collectAsStateWithLifecycle()
         when (page) {
             SettingsPage.Playback -> {
-                val sections = visiblePlaybackSections(isIos, settings.androidPlaybackEngine, P2pSettingsRepository.isVisible)
+                val sections = visiblePlaybackSections(isIos, P2pSettingsRepository.isVisible)
                 SettingsGroup(isTablet = isTablet) {
                     sections.forEachIndexed { index, section ->
                         if (index > 0) SettingsGroupDivider(isTablet = isTablet)

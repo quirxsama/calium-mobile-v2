@@ -3,6 +3,7 @@ package com.nuvio.app.features.search
 import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.addons.AddonResource
 import com.nuvio.app.features.addons.ManagedAddon
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -66,7 +67,7 @@ class SearchRequestStateTest {
     }
 
     @Test
-    fun `unresolved addon stays loading before surfacing manifest failure`() {
+    fun `unresolved addon stays loading before surfacing manifest failure`() = runBlocking {
         val pendingAddon = ManagedAddon(
             manifestUrl = "https://pending.example/manifest.json",
             isRefreshing = true,
@@ -104,7 +105,7 @@ class SearchRequestStateTest {
     }
 
     @Test
-    fun `pending addon settles to catalog capability empty states`() {
+    fun `pending addon settles to catalog capability empty states`() = runBlocking {
         val loadedAddon = ManagedAddon(
             manifestUrl = "https://loaded.example/manifest.json",
             manifest = AddonManifest(

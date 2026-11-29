@@ -3,6 +3,7 @@ package com.nuvio.app.core.time
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -53,6 +54,25 @@ class EpisodeReleaseDateParserTest {
         assertNull(parseEpisodeReleaseLocalDate("not-a-date"))
         assertNull(parseEpisodeReleaseEpochMs(null))
         assertNull(isEpisodeReleaseAired("not-a-date"))
+    }
+
+    @Test
+    fun exactProvenanceNeedsFullySpecifiedTimestamp() {
+        assertEquals(
+            parseEpisodeReleaseEpochMs("2026-01-01T00:00:00Z"),
+            parseEpisodeReleaseExactEpochMs("2026-01-01T00:00:00Z"),
+        )
+        assertNotNull(parseEpisodeReleaseExactEpochMs("2026-01-01T00:00:00"))
+
+        // Date-only and truncated values still get the date fallback above, but
+        // they must never count as a clock source.
+        assertEquals(
+            parseEpisodeReleaseEpochMs("2026-01-01T00:00:00Z"),
+            parseEpisodeReleaseEpochMs("2026-01-01 20:30"),
+        )
+        assertNull(parseEpisodeReleaseExactEpochMs("2026-01-01"))
+        assertNull(parseEpisodeReleaseExactEpochMs("2026-01-01 20:30"))
+        assertNull(parseEpisodeReleaseExactEpochMs("2026-01-01T20:30"))
     }
 
     @Test

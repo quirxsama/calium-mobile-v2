@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -52,6 +53,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.core.ui.ResizeForKeyboard
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.shimmer
 import com.nuvio.app.features.streams.ProviderFilterRow
@@ -77,6 +79,7 @@ internal fun PlayerSidePanel(
     val slideDirection = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
 
     PlatformBackHandler(enabled = visible, onBack = onDismiss)
+    ResizeForKeyboard()
 
     AnimatedVisibility(
         visible = visible,
@@ -113,6 +116,7 @@ internal fun PlayerSidePanel(
                     )
                     .width(resolvedWidth)
                     .fillMaxHeight()
+                    .imePadding()
                     .clip(shape)
                     .background(tokens.colors.surfaceElevated)
                     .clickable(

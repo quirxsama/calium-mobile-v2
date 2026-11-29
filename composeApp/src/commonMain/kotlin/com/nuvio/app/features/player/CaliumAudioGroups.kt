@@ -1,5 +1,13 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.streams.StreamItem
+
+/**
+ * The value must stay in sync with the Calium content provider's addon id. It lives with the
+ * pure grouping rules so the selection policy can be tested without the Compose player runtime.
+ */
+internal const val CALIUM_PLAYER_PROVIDER_ID = "calium"
+
 /**
  * Pure grouping/lookup rules for providers that expose each audio language as its own stream URL
  * with one variant per quality (Calium does). The player keeps such a provider's language list in
@@ -64,6 +72,37 @@ private fun qualityRank(label: String?): Int {
     val digits = label?.trim()?.filter(Char::isDigit)?.take(4)?.toString().orEmpty()
     return digits.toIntOrNull() ?: 0
 }
+
+/**
+ * Two/three-letter language code at the tail of the provider group key (`calium:tr` -> `tr`).
+ * Keys that are whole words (`calium:original`, `calium:japanese`) intentionally return null, so
+ * callers only treat a real ISO-shaped code as authoritative.
+ */
+internal fun CaliumAudioGroup.languageCodeOrNull(): String? {
+    val code = key.substringAfterLast(':').trim().lowercase()
+    return code.takeIf { it.length in 2..3 && it.all(Char::isLetter) }
+}
+
+/** Maps one Calium stream onto its audio/quality variant, or null for other providers. */
+internal fun StreamItem.toCaliumAudioVariantOrNull(): CaliumAudioVariant? {
+    if (!addonId.equals(CALIUM_PLAYER_PROVIDER_ID, ignoreCase = true)) return null
+    val url = playableDirectUrl ?: return null
+    val label = sourceName?.trim()?.takeIf { it.isNotEmpty() }
+        ?: description?.trim()?.takeIf { it.isNotEmpty() }
+        ?: addonName
+    val key = behaviorHints.bingeGroup?.trim()?.takeIf { it.isNotEmpty() }
+        ?: sourceName?.trim()?.takeIf { it.isNotEmpty() }
+        ?: label
+    return CaliumAudioVariant(
+        groupKey = key,
+        groupLabel = label,
+        qualityLabel = name?.trim()?.takeIf { it.isNotEmpty() },
+        url = url,
+    )
+}
+
+internal fun StreamItem.caliumAudioGroupKey(): String? =
+    toCaliumAudioVariantOrNull()?.groupKey
 
 /**
  * Picks the variant for the next episode that keeps the current audio language and, when the

@@ -41,6 +41,7 @@ internal fun PlayerScreenRuntime.isAtNextEpisodeThreshold(): Boolean {
             thresholdPercent = playerSettingsUiState.nextEpisodeThresholdPercent,
             thresholdMinutesBeforeEnd = playerSettingsUiState.nextEpisodeThresholdMinutesBeforeEnd,
             sourcePromptLeadMs = nextEpisodePromptLeadMs,
+            caliumLastSecondsFallbackMs = caliumLastSecondsFallbackMs(),
         )
         val shouldPreloadByEnd = playbackSnapshot.durationMs > 0L &&
             (playbackSnapshot.durationMs - playbackSnapshot.positionMs) <= preloadLeadMs
@@ -56,13 +57,22 @@ internal fun PlayerScreenRuntime.isAtNextEpisodeThreshold(): Boolean {
         thresholdPercent = playerSettingsUiState.nextEpisodeThresholdPercent,
         thresholdMinutesBeforeEnd = playerSettingsUiState.nextEpisodeThresholdMinutesBeforeEnd,
         sourcePromptLeadMs = nextEpisodePromptLeadMs,
+        caliumLastSecondsFallbackMs = caliumLastSecondsFallbackMs(),
     )
 }
+
+/**
+ * The original Flutter player's last-seconds fallback, only for Calium episodes. Nuvio's own
+ * playback keeps its configured threshold.
+ */
+private fun PlayerScreenRuntime.caliumLastSecondsFallbackMs(): Long? =
+    if (isCaliumPlayback()) PlayerNextEpisodeRules.CALIUM_LAST_SECONDS_FALLBACK_MS else null
 
 internal fun PlayerScreenRuntime.cancelNextEpisodeAutoPlay() {
     nextEpisodeAutoPlayJob?.cancel()
     nextEpisodeAutoPlayJob = null
     nextEpisodeAutoPlayAutomatic = false
+    nextEpisodeAutoPlayTargetVideoId = null
     nextEpisodeAutoPlaySearching = false
     nextEpisodeAutoPlaySourceName = null
     nextEpisodeAutoPlayCountdown = null

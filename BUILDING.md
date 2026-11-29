@@ -53,8 +53,8 @@ runtime config. Do not put production values in the repository.
 
 ## CI
 
-`.github/workflows/ci.yml` is the only active workflow. It is configured for this fresh repository
-but has not run here yet. One `verify` job runs on `ubuntu-latest`:
+`.github/workflows/ci.yml` is the only active workflow. One `verify` job runs on
+`ubuntu-latest`:
 
 1. Installs `platforms;android-37.1` and `build-tools;37.0.0` explicitly.
 2. Runs `:composeApp:testAndroidHostTest` and prints an aggregate result.
@@ -73,9 +73,9 @@ as one argument.
 The SDK license prompt is fed a fixed set of `y` lines instead of `yes | sdkmanager`, because
 GitHub's `bash -o pipefail` turns the expected SIGPIPE exit of `yes` into a step failure.
 
-The Nuvio release, store-feed, iOS, PR-build and issue-triage workflows are not included because
-they depend on Nuvio releases, Nuvio repository secrets, or GitHub runners this fork does not have
-(`xcode-27`).
+The inherited Nuvio release, store-feed, iOS, PR-build and issue-triage workflows were removed
+because they depend on Nuvio releases, Nuvio repository secrets, or GitHub runners this fork does
+not have (`xcode-27`).
 
 Not covered by CI:
 
@@ -86,7 +86,7 @@ Not covered by CI:
 - Release APK/IPA signing requires a Calium keystore and store properties that are intentionally
   not configured.
 - Play Store / TestFlight publication and sideload feeds are out of scope. Calium has no release
-  channel, and the upstream AltStore feed files are not part of this repository.
+  channel, and the upstream AltStore feed files were removed from this repository.
 
 ## Reproducibility
 
@@ -103,22 +103,20 @@ the clean-room check; `gradle/actions/setup-gradle` only accelerates later runs.
 
 ## Repository size
 
-The checked-out tree is about 105 MiB, with about 100 MiB tracked in Git. Keep it that way:
+The checked-out tree is about 91 MiB. Keep it that way:
 
 - Do not commit `build/`, `.gradle/`, `.kotlin/`, APKs, IPAs, caches, screenshots or QA output.
 - Do not add prebuilt binaries when the dependency can be pinned and downloaded with a checksum.
 - `.gitignore` blocks the common local secret and release-output files; it is not a substitute for
   checking `git status` before committing.
 
-This repository has a fresh root and does not import upstream Git history. The upstream base
-(`NuvioMedia/NuvioMobile` `cmp-rewrite` at `6d2fdab6`) is pinned in `NOTICE`. The old upstream
-history is about 500 MiB, mostly superseded `libtorrserver.so` revisions; it is deliberately not
-carried here.
+The imported upstream history is about 500 MiB, mostly superseded `libtorrserver.so` revisions that
+are no longer in the tree. Rewriting that history is a separate, explicit decision.
 
 ## Licensing
 
-The application is GPL-3.0. See `LICENSE` and `NOTICE`. This repository is the source for the
-Calium code and the gate17 tree, but it is **not** yet a complete corresponding-source distribution
-for the prebuilt native artifacts. Distribution is blocked until the Calium artwork provenance is
-documented and the exact build inputs for the prebuilt native components are published; `NOTICE`
-lists those items.
+The application is GPL-3.0. See `LICENSE` and `NOTICE`. The complete corresponding source of any
+distributed Calium binary is this tree plus the pinned upstream tags, submodule commits and
+checksum-verified build inputs listed in `NOTICE`. Distribution is blocked until the Calium artwork
+provenance is documented and the exact build inputs for the prebuilt native components are
+published.

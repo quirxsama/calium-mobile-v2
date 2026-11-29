@@ -205,6 +205,14 @@ data class CaliumCalendarItem(
     /** ISO calendar date normalized from the backend number/string timestamp. */
     val releaseDate: String? = null,
     val releaseEpochMs: Long? = null,
+    /**
+     * True only when the raw `release_date` value carried a clock time.
+     *
+     * Plain date strings and numeric calendar day markers stay false even when
+     * their epoch lands on UTC midnight, so the calendar never invents a
+     * timezone-shifted placeholder clock for a date-only release.
+     */
+    val releaseHasClockTime: Boolean = false,
     val category: List<String> = emptyList(),
     val isOnAir: Boolean = false,
 )
@@ -215,6 +223,22 @@ data class CaliumCalendarItem(
  */
 interface CaliumContentSource {
     suspend fun home(): CaliumHomeFeed
+
+    /**
+     * Progressive home: the complete catalog snapshot (every row plus hero previews) is handed
+     * to [onPartial] before the optional per-hero detail enrichment runs, then the enriched feed
+     * is returned.
+     *
+     * Both feeds carry the same hero identities in the same order; enrichment only fills
+     * optional fields, so a host that already rendered the preview does not reorder or reset the
+     * hero. The default implementation keeps the single-publish contract for sources that do no
+     * enrichment.
+     */
+    suspend fun home(onPartial: suspend (CaliumHomeFeed) -> Unit): CaliumHomeFeed {
+        val feed = home()
+        onPartial(feed)
+        return feed
+    }
 
     suspend fun discover(
         kind: CaliumContentKind,

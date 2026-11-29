@@ -1,0 +1,40 @@
+<resources>
+    <string name="calium_social_hub_tab_together">Together</string>
+    <string name="calium_social_hub_tab_friends">Friends</string>
+    <string name="calium_social_hub_tab_activity">Activity</string>
+
+    <string name="calium_social_hub_active_room">Active room</string>
+    <string name="calium_social_hub_return_to_room">Return to room</string>
+    <string name="calium_social_hub_you_are_host">You're hosting</string>
+    <string name="calium_social_hub_members">%1$d in the room</string>
+
+    <string name="calium_social_hub_choose_title">Choose a title</string>
+    <string name="calium_social_hub_create_from_library">Rooms start from a title in the library.</string>
+
+    <string name="calium_social_hub_join_title">Join with a code</string>
+    <string name="calium_social_hub_code_label">Room code</string>
+    <string name="calium_social_hub_join_action">Join</string>
+    <string name="calium_social_hub_join_invalid">Enter at least 4 letters or digits.</string>
+
+    <string name="calium_social_hub_refresh">Refresh</string>
+
+    <string name="calium_social_hub_all_rooms">All rooms</string>
+    <string name="calium_social_hub_public_rooms">Public rooms you belong to</string>
+    <string name="calium_social_hub_public_rooms_empty">No public room you belong to is open right now.</string>
+    <string name="calium_social_hub_public_rooms_error">Public rooms you belong to couldn't be loaded.</string>
+    <string name="calium_social_hub_room_ended_title">Room closed</string>
+    <string name="calium_social_hub_room_ended_description">This room's session has ended.</string>
+    <string name="calium_social_hub_retry">Try again</string>
+    <string name="calium_social_hub_search_people">Search people</string>
+    <string name="calium_social_hub_query_too_short">Type at least 2 characters to search.</string>
+    <string name="calium_social_hub_no_results_message">No account matches that username.</string>
+    <string name="calium_social_hub_friends_empty_message">People you follow and who follow you appear here.</string>
+    <string name="calium_social_hub_activity_empty_message">Follow requests, invites and room updates appear here.</string>
+    <string name="calium_social_hub_day_today">Today</string>
+    <string name="calium_social_hub_day_yesterday">Yesterday</string>
+    <string name="calium_social_hub_day_earlier">Earlier</string>
+
+    <string name="calium_social_hub_guest_title">Sign in to use Social</string>
+    <string name="calium_social_hub_guest_description">Friends, activity and watch rooms are tied to your Calium account.</string>
+    <string name="calium_social_hub_guest_action">Sign in</string>
+</resources>

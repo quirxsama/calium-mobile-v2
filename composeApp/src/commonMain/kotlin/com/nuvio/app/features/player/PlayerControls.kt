@@ -44,6 +44,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +53,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.graphics.graphicsLayer
@@ -68,6 +71,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.LayoutDirection
@@ -82,6 +87,7 @@ import com.nuvio.app.features.streams.StreamBadge
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import com.nuvio.app.core.i18n.localizedEpisodeTitle
+import kotlin.math.roundToInt
 
 @Composable
 internal fun PlayerControlsShell(
@@ -128,13 +134,16 @@ internal fun PlayerControlsShell(
     parentalWarnings: List<ParentalWarning> = emptyList(),
     showParentalGuide: Boolean = false,
     onParentalGuideAnimationComplete: () -> Unit = {},
+    showFillerBanner: Boolean = false,
+    onFillerBannerFinished: () -> Unit = {},
     onScrubChange: (Long) -> Unit,
     onScrubFinished: (Long) -> Unit,
-    horizontalSafePadding: androidx.compose.ui.unit.Dp,
+    horizontalSafeInsets: PlayerHorizontalSafeInsets,
     modifier: Modifier = Modifier,
     foldLayout: Boolean = false,
     gestureController: PlayerGestureController? = null,
     onWake: () -> Unit = {},
+    onOverlayAnchorChanged: (androidx.compose.ui.unit.Dp) -> Unit = {},
 ) {
     if (foldLayout) {
         FoldControls(
@@ -175,13 +184,14 @@ internal fun PlayerControlsShell(
             gestureController = gestureController,
             dimmed = !showPlaybackControls,
             onWake = onWake,
-            horizontalSafePadding = horizontalSafePadding,
+            horizontalSafeInsets = horizontalSafeInsets,
             modifier = modifier,
         )
         return
     }
     val density = LocalDensity.current
     var timelineHeight by remember { mutableStateOf(0.dp) }
+    var hudColumnHeightPx by remember { mutableStateOf(0) }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val centerControlHeight = metrics.playIconSize + maxOf(metrics.playButtonPadding, metrics.sideButtonPadding) * 2
         val centerBottomPadding = if (useLegacyLayout) metrics.centerLift else maxOf(
@@ -221,7 +231,7 @@ internal fun PlayerControlsShell(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = horizontalSafePadding),
+                .padding(start = horizontalSafeInsets.start, end = horizontalSafeInsets.end),
         ) {
             if (useLegacyLayout) {
                 PlayerHeader(
@@ -244,6 +254,8 @@ internal fun PlayerControlsShell(
                     onPartyClick = onPartyClick,
                     partyActive = partyActive,
                     onBack = onBack,
+                    showFillerBanner = showFillerBanner,
+                    onFillerBannerFinished = onFillerBannerFinished,
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .fillMaxWidth()
@@ -269,16 +281,36 @@ internal fun PlayerControlsShell(
                             .padding(horizontal = metrics.horizontalPadding, vertical = metrics.verticalPadding / 4),
                     )
                 }
-                ParentalGuideOverlay(
-                    warnings = parentalWarnings,
-                    isVisible = showParentalGuide,
-                    onAnimationComplete = onParentalGuideAnimationComplete,
-                    contentPadding = PaddingValues(horizontal = metrics.horizontalPadding, vertical = metrics.verticalPadding),
-                    modifier = Modifier.align(Alignment.TopStart),
-                )
+                // The filler marker shares the top-start slot with the parental guide and stacks
+                // under it, so a filler episode that also carries warnings never overlaps.
+                Column(modifier = Modifier.align(Alignment.TopStart)) {
+                    ParentalGuideOverlay(
+                        warnings = parentalWarnings,
+                        isVisible = showParentalGuide,
+                        onAnimationComplete = onParentalGuideAnimationComplete,
+                        contentPadding = PaddingValues(horizontal = metrics.horizontalPadding, vertical = metrics.verticalPadding),
+                        modifier = Modifier,
+                    )
+                    val guideOccupiesSlot = showParentalGuide && parentalWarnings.isNotEmpty()
+                    PlayerFillerBanner(
+                        visible = showFillerBanner,
+                        onFinished = onFillerBannerFinished,
+                        contentPadding = PaddingValues(
+                            start = metrics.horizontalPadding,
+                            end = metrics.horizontalPadding,
+                            top = if (guideOccupiesSlot) 2.dp else metrics.verticalPadding,
+                        ),
+                    )
+                }
             }
 
             if (showPlaybackControls) {
+                val transportAlignment = with(density) {
+                    PlayerTransportAlignment(
+                        startInsetPx = horizontalSafeInsets.start.roundToPx(),
+                        endInsetPx = horizontalSafeInsets.end.roundToPx(),
+                    )
+                }
                 CompositionLocalProvider(
                     LocalLayoutDirection provides if (useLegacyLayout) LocalLayoutDirection.current else LayoutDirection.Ltr,
                 ) {
@@ -298,7 +330,7 @@ internal fun PlayerControlsShell(
                             onTogglePlayback()
                         },
                         modifier = Modifier
-                            .align(Alignment.Center)
+                            .align(transportAlignment)
                             .padding(bottom = centerBottomPadding),
                     )
                 }
@@ -323,14 +355,27 @@ internal fun PlayerControlsShell(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
+                        .onSizeChanged { size ->
+                            onOverlayAnchorChanged(with(density) { size.height.toDp() })
+                        }
                         .padding(horizontal = metrics.horizontalPadding)
                         .padding(bottom = metrics.sliderBottomOffset),
                 )
             }
             if (showPlaybackControls && !useLegacyLayout) {
+                // Spends the measured card anchor when the controls leave the frame (auto-hide,
+                // lock, or the shell itself), so provider cards drop back to their base corner
+                // instead of keeping a raised offset from a HUD that is no longer drawn.
+                DisposableEffect(Unit) {
+                    onDispose { onOverlayAnchorChanged(0.dp) }
+                }
                 Column(
                     modifier = Modifier
-                        .onSizeChanged { size -> timelineHeight = with(density) { size.height.toDp() } }
+                        .onSizeChanged { size ->
+                            val height = with(density) { size.height.toDp() }
+                            timelineHeight = height
+                            hudColumnHeightPx = size.height
+                        }
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .windowInsetsPadding(playerTimelineBottomInsets(metrics))
@@ -357,6 +402,14 @@ internal fun PlayerControlsShell(
                             onScrubFinished(it)
                         },
                         chapters = chapters,
+                        modifier = Modifier.onGloballyPositioned { coordinates ->
+                            val columnHeightPx = hudColumnHeightPx
+                            if (columnHeightPx <= 0) return@onGloballyPositioned
+                            val timelineTopPx = coordinates.positionInParent().y
+                            onOverlayAnchorChanged(
+                                with(density) { (columnHeightPx - timelineTopPx).toDp() },
+                            )
+                        },
                     )
                     PlayerControlActions(
                         playbackSnapshot = playbackSnapshot,
@@ -406,6 +459,8 @@ private fun PlayerHeader(
     onPartyClick: (() -> Unit)?,
     partyActive: Boolean,
     onBack: () -> Unit,
+    showFillerBanner: Boolean = false,
+    onFillerBannerFinished: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val typeScale = MaterialTheme.nuvioTypeScale
@@ -555,6 +610,11 @@ private fun PlayerHeader(
                 }
             }
         }
+        PlayerFillerBanner(
+            visible = showFillerBanner,
+            onFinished = onFillerBannerFinished,
+            contentPadding = PaddingValues(top = 6.dp),
+        )
     }
 }
 
@@ -581,6 +641,24 @@ internal fun PlayerHeaderIconButton(
             tint = tint,
             modifier = Modifier.size(iconSize),
         )
+    }
+}
+
+internal data class PlayerTransportAlignment(
+    private val startInsetPx: Int,
+    private val endInsetPx: Int,
+) : Alignment {
+    override fun align(size: IntSize, space: IntSize, layoutDirection: LayoutDirection): IntOffset {
+        val availableWidth = space.width - size.width
+        val rightMinusLeft = if (layoutDirection == LayoutDirection.Ltr) {
+            endInsetPx - startInsetPx
+        } else {
+            startInsetPx - endInsetPx
+        }
+        // Work in safe-box coordinates, but aim for the center of the pane before its side padding.
+        val x = ((availableWidth + rightMinusLeft) / 2f).roundToInt()
+            .coerceIn(0, availableWidth.coerceAtLeast(0))
+        return IntOffset(x, Alignment.Center.align(size, space, layoutDirection).y)
     }
 }
 
@@ -882,7 +960,7 @@ internal fun LockedPlayerOverlay(
     playbackSnapshot: PlayerPlaybackSnapshot,
     displayedPositionMs: Long,
     metrics: PlayerLayoutMetrics,
-    horizontalSafePadding: androidx.compose.ui.unit.Dp,
+    horizontalSafeInsets: PlayerHorizontalSafeInsets,
     onUnlock: () -> Unit,
     useLegacyLayout: Boolean = false,
     showRemainingTime: Boolean = false,
@@ -948,7 +1026,7 @@ internal fun LockedPlayerOverlay(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(horizontal = horizontalSafePadding + metrics.horizontalPadding)
+                .padding(start = horizontalSafeInsets.start + metrics.horizontalPadding, end = horizontalSafeInsets.end + metrics.horizontalPadding)
                 .padding(bottom = metrics.sliderBottomOffset),
         ) {
             if (useLegacyLayout) {

@@ -4,7 +4,10 @@ import com.nuvio.app.features.caliumcontent.CaliumCalendarDay
 import com.nuvio.app.features.caliumcontent.CaliumCalendarItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * The day selector opens on today's row exactly like the Calium mobile
@@ -184,5 +187,52 @@ class CaliumCalendarDaySelectionTest {
                 isRtl = false,
             ),
         )
+    }
+
+    @Test
+    fun `day steps stay inside the calendar`() {
+        assertEquals(1, calendarDayStepTarget(index = 0, delta = 1, dayCount = 3))
+        assertEquals(1, calendarDayStepTarget(index = 2, delta = -1, dayCount = 3))
+        assertNull(calendarDayStepTarget(index = 0, delta = -1, dayCount = 3))
+        assertNull(calendarDayStepTarget(index = 2, delta = 1, dayCount = 3))
+        assertNull(calendarDayStepTarget(index = 0, delta = 1, dayCount = 0))
+        assertNull(calendarDayStepTarget(index = 0, delta = 3, dayCount = 3))
+        assertEquals(2, calendarDayStepTarget(index = 0, delta = 2, dayCount = 3))
+    }
+
+    @Test
+    fun `episode code joins available numbering`() {
+        assertEquals("S2 E5", calendarEpisodeCode(season = 2, episode = 5))
+        assertEquals("S2", calendarEpisodeCode(season = 2, episode = null))
+        assertEquals("E5", calendarEpisodeCode(season = null, episode = 5))
+        assertNull(calendarEpisodeCode(season = null, episode = null))
+    }
+
+    @Test
+    fun `row names its own date only when it differs from the section`() {
+        assertFalse(calendarRowShowsOwnDate(sectionDate = "2026-01-04", itemDate = "2026-01-04"))
+        assertTrue(calendarRowShowsOwnDate(sectionDate = "2026-01-04", itemDate = "2026-01-05"))
+        assertTrue(calendarRowShowsOwnDate(sectionDate = "2026-01-04", itemDate = "2026-01-07"))
+        assertTrue(calendarRowShowsOwnDate(sectionDate = null, itemDate = "2026-01-07"))
+        assertFalse(calendarRowShowsOwnDate(sectionDate = "2026-01-04", itemDate = null))
+    }
+
+    @Test
+    fun `clock provenance gates the local time`() {
+        // Date-only strings and numeric day markers carry no clock, even though
+        // their epoch normalizes to UTC midnight.
+        assertNull(calendarReleaseClockLabel(hasClockTime = false, epochMs = 1_767_744_000_000L))
+        assertNull(calendarReleaseClockLabel(hasClockTime = true, epochMs = null))
+    }
+
+    @Test
+    fun `explicit clock renders a local time`() {
+        val label = assertNotNull(
+            calendarReleaseClockLabel(
+                hasClockTime = true,
+                epochMs = 1_767_744_000_000L + 20 * 60 * 60 * 1_000L,
+            ),
+        )
+        assertTrue(':' in label)
     }
 }

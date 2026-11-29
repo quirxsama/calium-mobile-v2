@@ -2561,7 +2561,7 @@
     <string name="settings_playback_page_buffer_description">記憶體、緩衝與磁碟快取</string>
     <string name="settings_playback_page_p2p">P2P 串流</string>
     <string name="settings_playback_page_p2p_description">Torrent 播放、設定檔與快取</string>
-    <string name="settings_appearance_description">主題、應用程式圖示與語言</string>
+    <string name="settings_appearance_description">主題與語言</string>
     <string name="settings_appearance_title">外觀</string>
     <string name="subtitle_appearance">外觀</string>
     <string name="subtitle_preview">預覽</string>

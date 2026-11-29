@@ -184,6 +184,41 @@ class CaliumRoomCreateTargetTest {
     }
 
     @Test
+    fun playerStartPositionSurvivesTargetAndGuestStore() {
+        val target = buildCaliumRoomCreateTarget(
+            source(startPositionMs = 42_500L),
+            "ep-1",
+        )!!
+
+        assertEquals(42_500L, target.startPositionMs)
+        CaliumRoomCreateStore.remember(target)
+        assertEquals(42_500L, CaliumRoomCreateStore.peek()?.startPositionMs)
+        CaliumRoomCreateStore.clear()
+    }
+
+    @Test
+    fun zeroOrNegativePlayerStartPositionIsDropped() {
+        assertNull(buildCaliumRoomCreateTarget(source(startPositionMs = 0L), "ep-1")?.startPositionMs)
+        assertNull(buildCaliumRoomCreateTarget(source(startPositionMs = -1L), "ep-1")?.startPositionMs)
+    }
+
+    @Test
+    fun startPositionIsRoomAndAccountBoundAndOneShot() {
+        CaliumRoomStartPositionStore.clear()
+        CaliumRoomStartPositionStore.remember("room-a", "account-a", 42_000L)
+
+        assertNull(CaliumRoomStartPositionStore.take("room-b", "account-a"))
+        assertNull(CaliumRoomStartPositionStore.take("room-a", "account-b"))
+        assertEquals(42_000L, CaliumRoomStartPositionStore.take("room-a", "account-a"))
+        assertNull(CaliumRoomStartPositionStore.take("room-a", "account-a"))
+
+        CaliumRoomStartPositionStore.remember("room-b", "account-a", 0L)
+        assertNull(CaliumRoomStartPositionStore.take("room-b", "account-a"))
+        CaliumRoomStartPositionStore.remember("room-b", null, 42_000L)
+        assertNull(CaliumRoomStartPositionStore.take("room-b", "account-a"))
+    }
+
+    @Test
     fun pendingCreateIsOneShot() {
         val target = buildCaliumRoomCreateTarget(source(), "ep-1")!!
         CaliumRoomCreateStore.remember(target)
@@ -241,6 +276,7 @@ class CaliumRoomCreateTargetTest {
         episodeTitle: String? = null,
         poster: String? = null,
         isPublic: Boolean = false,
+        startPositionMs: Long? = null,
     ): CaliumRoomCreateSource = CaliumRoomCreateSource(
         contentId = "calium:123",
         contentTitle = contentTitle,
@@ -251,5 +287,6 @@ class CaliumRoomCreateTargetTest {
         episodeTitle = episodeTitle,
         poster = poster,
         isPublic = isPublic,
+        startPositionMs = startPositionMs,
     )
 }

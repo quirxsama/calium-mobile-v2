@@ -35,11 +35,45 @@ actual fun LockPlayerToLandscape() {
     if (!activity.shouldForceLandscapePlayer()) return
 
     DisposableEffect(activity) {
-        val previousOrientation = activity.requestedOrientation
-        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        PlayerLandscapeLock.retain(activity)
+        onDispose { PlayerLandscapeLock.release(activity) }
+    }
+}
 
-        onDispose {
-            activity.requestedOrientation = previousOrientation
+/**
+ * Reference-counted landscape request for one activity.
+ *
+ * The player host and any nested player surface (trailer preview, fullscreen dialog) can both ask
+ * for landscape. Without a shared count the first disposal restores portrait while the other host
+ * is still visible, which is the player -> room handoff flash. The last release restores the
+ * orientation that was requested before the first lock.
+ */
+private object PlayerLandscapeLock {
+    private data class LockState(val previousOrientation: Int, var holders: Int)
+
+    private val states = java.util.WeakHashMap<Activity, LockState>()
+
+    fun retain(activity: Activity) {
+        val existing = states[activity]
+        if (existing != null) {
+            existing.holders += 1
+            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            return
+        }
+        states[activity] = LockState(
+            previousOrientation = activity.requestedOrientation,
+            holders = 1,
+        )
+        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    }
+
+    fun release(activity: Activity) {
+        val state = states[activity] ?: return
+        state.holders -= 1
+        if (state.holders > 0) return
+        states.remove(activity)
+        if (!activity.isFinishing && !activity.isDestroyed) {
+            activity.requestedOrientation = state.previousOrientation
         }
     }
 }
@@ -64,14 +98,33 @@ actual fun HidePlayerSystemBars() {
     DisposableEffect(window) {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         val previousBehavior = controller.systemBarsBehavior
+        val previousCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes.layoutInDisplayCutoutMode
+        } else {
+            null
+        }
 
         controller.hide(WindowInsetsCompat.Type.systemBars())
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        // Scoped to playback: the default cutout policy may letterbox a landscape activity away
+        // from a punch-hole on the short edge, which shrinks the player window before Compose
+        // measures it. Restored on dispose so the rest of the app keeps its normal window.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val attributes = window.attributes
+            attributes.layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            window.attributes = attributes
+        }
 
         onDispose {
             controller.show(WindowInsetsCompat.Type.systemBars())
             controller.systemBarsBehavior = previousBehavior
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && previousCutoutMode != null) {
+                val attributes = window.attributes
+                attributes.layoutInDisplayCutoutMode = previousCutoutMode
+                window.attributes = attributes
+            }
         }
     }
 }

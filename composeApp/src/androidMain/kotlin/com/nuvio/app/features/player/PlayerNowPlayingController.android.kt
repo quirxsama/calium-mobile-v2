@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadata
@@ -14,9 +15,11 @@ import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
 import android.os.Handler
+import android.os.LocaleList
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import androidx.appcompat.app.AppCompatDelegate
 import com.nuvio.app.R
 import com.nuvio.app.core.build.AppFeaturePolicy
 import java.io.ByteArrayOutputStream
@@ -42,6 +45,38 @@ private data class AndroidNowPlayingMetadata(
     val artworkUrl: String?,
 )
 
+/**
+ * Resolves platform strings without blocking, following the in-app language.
+ *
+ * The application context already tracks the system locale, but the in-app picker applies its
+ * choice through [AppCompatDelegate], which older platforms do not propagate to a stored
+ * application context. The locale-aware context is rebuilt only when the effective locales
+ * change, so frequent notification rebuilds reuse one [Context].
+ */
+private class NotificationStringResolver(context: Context) {
+    private val appContext = context.applicationContext
+    private var resolvedLanguageTags: String? = null
+    private var resolvedContext: Context = appContext
+
+    @Synchronized
+    fun getString(resId: Int): String {
+        val locales = AppCompatDelegate.getApplicationLocales()
+        val languageTags = locales.toLanguageTags()
+        if (languageTags != resolvedLanguageTags) {
+            resolvedLanguageTags = languageTags
+            resolvedContext = if (locales.isEmpty) {
+                appContext
+            } else {
+                val configuration = Configuration(appContext.resources.configuration).apply {
+                    setLocales(LocaleList.forLanguageTags(languageTags))
+                }
+                appContext.createConfigurationContext(configuration)
+            }
+        }
+        return resolvedContext.getString(resId)
+    }
+}
+
 internal class AndroidPlayerNowPlayingController(
     context: Context,
     private val controls: PlaybackControls,
@@ -54,6 +89,7 @@ internal class AndroidPlayerNowPlayingController(
     )
 
     private val appContext = context.applicationContext
+    private val notificationStrings = NotificationStringResolver(appContext)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val artworkExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "NuvioNowPlayingArtwork").apply { isDaemon = true }
@@ -102,7 +138,7 @@ internal class AndroidPlayerNowPlayingController(
 
     init {
         if (AppFeaturePolicy.mediaPlaybackForegroundServiceEnabled) {
-            createNotificationChannel(appContext)
+            createNotificationChannel(appContext, notificationStrings)
         }
         AndroidNowPlayingActionDispatcher.register(this)
     }
@@ -289,6 +325,7 @@ internal class AndroidPlayerNowPlayingController(
         val currentMetadata = metadata ?: return
         val notification = buildNotification(
             context = appContext,
+            strings = notificationStrings,
             sessionToken = mediaSession.sessionToken,
             metadata = currentMetadata,
             snapshot = snapshot,
@@ -361,15 +398,15 @@ private object AndroidNowPlayingActionDispatcher {
     }
 }
 
-private fun createNotificationChannel(context: Context) {
+private fun createNotificationChannel(context: Context, strings: NotificationStringResolver) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     val manager = context.getSystemService(NotificationManager::class.java) ?: return
     val channel = NotificationChannel(
         NOW_PLAYING_CHANNEL_ID,
-        "Playback",
+        strings.getString(R.string.now_playing_channel_name),
         NotificationManager.IMPORTANCE_LOW,
     ).apply {
-        description = "Media playback controls"
+        description = strings.getString(R.string.now_playing_channel_description)
         setSound(null, null)
         enableVibration(false)
         setShowBadge(false)
@@ -380,6 +417,7 @@ private fun createNotificationChannel(context: Context) {
 
 private fun buildNotification(
     context: Context,
+    strings: NotificationStringResolver,
     sessionToken: MediaSession.Token,
     metadata: AndroidNowPlayingMetadata,
     snapshot: PlayerPlaybackSnapshot,
@@ -395,13 +433,13 @@ private fun buildNotification(
     val playPauseAction = if (snapshot.isPlaying) {
         Notification.Action.Builder(
             android.R.drawable.ic_media_pause,
-            "Pause",
+            strings.getString(R.string.now_playing_action_pause),
             buildActionIntent(context, ACTION_PAUSE, 2),
         ).build()
     } else {
         Notification.Action.Builder(
             android.R.drawable.ic_media_play,
-            "Play",
+            strings.getString(R.string.now_playing_action_play),
             buildActionIntent(context, ACTION_PLAY, 2),
         ).build()
     }
@@ -420,7 +458,7 @@ private fun buildNotification(
         .addAction(
             Notification.Action.Builder(
                 android.R.drawable.ic_media_rew,
-                "Rewind 10 seconds",
+                strings.getString(R.string.now_playing_action_rewind_10),
                 buildActionIntent(context, ACTION_REWIND, 1),
             ).build(),
         )
@@ -428,7 +466,7 @@ private fun buildNotification(
         .addAction(
             Notification.Action.Builder(
                 android.R.drawable.ic_media_ff,
-                "Forward 10 seconds",
+                strings.getString(R.string.now_playing_action_forward_10),
                 buildActionIntent(context, ACTION_FAST_FORWARD, 3),
             ).build(),
         )

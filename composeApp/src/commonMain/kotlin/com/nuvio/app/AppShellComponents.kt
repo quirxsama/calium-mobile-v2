@@ -77,6 +77,8 @@ internal data class AppTabState(
     val libraryDisintegrationRequest: DisintegrationRequest<String>? = null,
     val continueWatchingDisintegrationRequest: DisintegrationRequest<String>? = null,
     val requestedSettingsPageName: String? = null,
+    /** Unread-only Calium social count for the root Social badge; zero hides it. */
+    val socialUnreadCount: Int = 0,
 )
 
 internal data class AppTabRequests(
@@ -94,6 +96,8 @@ internal data class AppTabActions(
     val onLibraryPosterLongClick: ((LibraryItem, LibrarySection) -> Unit)? = null,
     val onLibrarySectionViewAllClick: ((LibrarySection, LibrarySortOption) -> Unit)? = null,
     val onLibraryHistoryResume: ((WatchProgressEntry) -> Unit)? = null,
+    /** Calium liked/owned list detail route (`CaliumListRoute`); supplied by the shell. */
+    val onCaliumListClick: ((String) -> Unit)? = null,
     val onCloudFilePlay: ((CloudLibraryItem, CloudLibraryFile) -> Unit)? = null,
     val onConnectCloudClick: (() -> Unit)? = null,
     val onDownloadsClick: () -> Unit = {},
@@ -103,9 +107,9 @@ internal data class AppTabActions(
     val onHomeProfileClick: (() -> Unit)? = null,
     /** Actual Calium username shown on the Home profile shortcut, or null for a guest. */
     val homeProfileLabel: String? = null,
-    /** Calium Social shortcut; guest clicks route to Account instead. */
+    /** Calium Social shortcut; the shell no longer supplies it because Social is a root tab. */
     val onHomeSocialClick: (() -> Unit)? = null,
-    /** Real unread count from the per-account Calium social repository. */
+    /** Real unread count from the per-account Calium social repository (root tab badge data). */
     val homeSocialUnreadCount: Int = 0,
     /** Calium release calendar shortcut on Home; null hides it on the hosted Nuvio shell. */
     val onCalendarClick: (() -> Unit)? = null,
@@ -119,7 +123,7 @@ internal data class AppTabActions(
     val onAddonsSettingsClick: () -> Unit = {},
     val onPluginsSettingsClick: () -> Unit = {},
     val onAccountSettingsClick: () -> Unit = {},
-    /** Calium Social entry; null hides the row on the hosted Nuvio shell. */
+    /** Calium Social row; the shell no longer supplies it because Social is a root tab. */
     val onSocialSettingsClick: (() -> Unit)? = null,
     val onSupportersContributorsSettingsClick: () -> Unit = {},
     val onLicensesAttributionsSettingsClick: () -> Unit = {},
@@ -139,6 +143,7 @@ internal fun AppTabHost(
     state: AppTabState,
     actions: AppTabActions,
     modifier: Modifier = Modifier,
+    socialContent: (@Composable () -> Unit)? = null,
 ) {
     RootTabHost(
         selectedTab = selectedTab,
@@ -191,6 +196,7 @@ internal fun AppTabHost(
                     onPosterLongClick = actions.onLibraryPosterLongClick,
                     onSectionViewAllClick = actions.onLibrarySectionViewAllClick,
                     onHistoryResume = actions.onLibraryHistoryResume,
+                    onCaliumListClick = actions.onCaliumListClick,
                     onCloudFilePlay = actions.onCloudFilePlay,
                     onConnectCloudClick = actions.onConnectCloudClick,
                     onCatalogClick = actions.onCatalogClick,
@@ -204,6 +210,17 @@ internal fun AppTabHost(
                     },
                     disintegrationRequest = state.libraryDisintegrationRequest,
                 )
+            }
+
+            AppScreenTab.Social -> {
+                // Root Social tab: account-fenced so a guest sees the sign-in gate and an
+                // account change remounts the signed-in surface. The shell owns tab hosting
+                // only; the surface itself is the feature owner's CaliumSocialScreen.
+                if (socialContent != null) {
+                    socialContent()
+                } else {
+                    Box(Modifier.fillMaxSize())
+                }
             }
 
             AppScreenTab.Settings -> {

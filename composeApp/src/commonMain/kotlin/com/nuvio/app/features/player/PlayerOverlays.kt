@@ -40,7 +40,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -158,7 +157,7 @@ internal fun PauseMetadataOverlay(
     pauseDescription: String?,
     providerName: String,
     metrics: PlayerLayoutMetrics,
-    horizontalSafePadding: Dp,
+    horizontalSafeInsets: PlayerHorizontalSafeInsets,
     modifier: Modifier = Modifier,
 ) {
     var logoLoadError by remember(logo) { mutableStateOf(false) }
@@ -202,8 +201,8 @@ internal fun PauseMetadataOverlay(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(
-                    start = horizontalSafePadding + metrics.horizontalPadding,
-                    end = horizontalSafePadding + metrics.horizontalPadding,
+                    start = horizontalSafeInsets.start + metrics.horizontalPadding,
+                    end = horizontalSafeInsets.end + metrics.horizontalPadding,
                     top = topPadding,
                     bottom = bottomPadding,
                 ),

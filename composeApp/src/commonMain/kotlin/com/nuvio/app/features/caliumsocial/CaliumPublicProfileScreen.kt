@@ -663,13 +663,35 @@ private fun ListsTab(
                     color = tokens.colors.textMuted,
                 )
             }
-            ListLikeButton(
-                liked = list.liked == true,
-                count = list.likeCount,
-                enabled = likeBusyListId == null,
-                onClick = { onToggleListLike(list.id) },
-            )
+            if (profile.isOwner) {
+                ListLikeCount(count = list.likeCount)
+            } else {
+                ListLikeButton(
+                    liked = list.liked == true,
+                    count = list.likeCount,
+                    enabled = likeBusyListId == null,
+                    onClick = { onToggleListLike(list.id) },
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun ListLikeCount(count: Int) {
+    val tokens = MaterialTheme.nuvio
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(
+            imageVector = Icons.Rounded.FavoriteBorder,
+            contentDescription = null,
+            tint = tokens.colors.textMuted,
+            modifier = Modifier.size(20.dp),
+        )
+        Text(
+            text = stringResource(Res.string.calium_profile_likes, count),
+            style = MaterialTheme.typography.labelSmall,
+            color = tokens.colors.textMuted,
+        )
     }
 }
 

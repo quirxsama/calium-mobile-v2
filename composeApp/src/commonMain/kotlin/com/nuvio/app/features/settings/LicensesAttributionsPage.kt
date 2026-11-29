@@ -66,6 +66,7 @@ private data class LicenseItem(
     val bodyRes: StringResource,
     val licenseRes: StringResource,
     val link: String,
+    val creditRes: StringResource? = null,
 )
 
 @Composable
@@ -229,7 +230,12 @@ private fun LicenseRow(
     val uriHandler = LocalUriHandler.current
     val itemBody = stringResource(item.bodyRes)
     val itemLicense = stringResource(item.licenseRes)
+    val itemCredit = item.creditRes?.let { stringResource(it) }
     val body = buildString {
+        if (itemCredit != null) {
+            append(itemCredit)
+            append("\n")
+        }
         append(itemBody)
         append("\n")
         append(itemLicense)
@@ -400,6 +406,7 @@ private fun appLicenseItem(): LicenseItem =
         bodyRes = Res.string.settings_licenses_attributions_nuvio_body,
         licenseRes = Res.string.settings_licenses_attributions_nuvio_license,
         link = NuvioRepositoryUrl,
+        creditRes = Res.string.settings_licenses_attributions_nuvio_credit,
     )
 
 private fun platformLicenseItems(): List<LicenseItem> =

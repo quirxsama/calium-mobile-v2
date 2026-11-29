@@ -46,6 +46,7 @@ internal fun SubtitleAppearanceControls(
     style: SubtitleStyleState,
     spacing: Dp,
     supportsAssStyleCustomization: Boolean = false,
+    fontSizeDisplaySp: Int = style.fontSizeSp,
     onStyleChanged: (SubtitleStyleState) -> Unit,
 ) {
     var showFonts by remember { mutableStateOf(false) }
@@ -74,11 +75,11 @@ internal fun SubtitleAppearanceControls(
             }
         }
         SubtitleValueControl(
-            stringResource(Res.string.compose_player_font_size), style.fontSizeSp, subtitleFontSizeRangeSp, 2,
-            display = stringResource(Res.string.compose_player_font_size_value, style.fontSizeSp),
+            stringResource(Res.string.compose_player_font_size), fontSizeDisplaySp, subtitleFontSizeRangeSp, 1,
+            display = stringResource(Res.string.compose_player_font_size_value, fontSizeDisplaySp),
         ) { onStyleChanged(style.copy(fontSizeSp = it)) }
         SubtitleToggleControl(stringResource(Res.string.compose_player_bold), style.bold) {
-            onStyleChanged(style.copy(bold = it))
+            onStyleChanged(style.copy(bold = it, appearance = style.appearance.copy(fontWeight = null)))
         }
         SubtitleColorControl(stringResource(Res.string.compose_player_color), style.textColor) {
             onStyleChanged(style.copy(textColor = it.copy(alpha = style.textColor.alpha)))

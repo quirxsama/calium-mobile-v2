@@ -161,6 +161,7 @@ import com.nuvio.app.features.player.SubtitleLanguageOption
 import com.nuvio.app.features.player.prepareExternalPlayerLaunch
 import com.nuvio.app.features.player.LockPlayerToLandscape
 import com.nuvio.app.features.player.HidePlayerSystemBars
+import com.nuvio.app.features.player.keepsPlaybackLandscape
 import com.nuvio.app.features.player.rememberExternalPlayerLauncher
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.settings.AccountSettingsScreen
@@ -227,7 +228,7 @@ internal fun MainAppContent(
     onGoBack: (() -> Unit)? = null,
     onReplace: ((AppRoute) -> Unit)? = null,
     onActivate: ((AppScreenTab) -> Unit)? = null,
-    onTabTitles: ((home: String, search: String, library: String, profile: String, switchProfile: String, addProfile: String) -> Unit)? = null,
+    onTabTitles: ((home: String, search: String, library: String, social: String, profile: String, switchProfile: String, addProfile: String) -> Unit)? = null,
     appGateController: AppGateController? = null,
     onRootContentReady: ((Boolean) -> Unit)? = null,
     onSwitchProfile: () -> Unit = {},
@@ -505,7 +506,11 @@ internal fun MainAppContent(
     )
     var visiblePlayerEntries by remember { mutableIntStateOf(0) }
     var streamLandscapeLoadingVisible by remember(currentRoute) { mutableStateOf(false) }
-    if (currentRoute is PlayerRoute || visiblePlayerEntries > 0 || streamLandscapeLoadingVisible) {
+    // Playback owns landscape from the player through the room/source handoff. The player stays
+    // in the back stack when a room is created over it, so `visiblePlayerEntries` alone would
+    // release the lock and rotate the room lobby to portrait before Watch rotates back.
+    val playbackFlowKeepsLandscape = currentRoute.keepsPlaybackLandscape(navBackStack)
+    if (playbackFlowKeepsLandscape || visiblePlayerEntries > 0 || streamLandscapeLoadingVisible) {
         LockPlayerToLandscape()
         HidePlayerSystemBars()
     }
@@ -536,7 +541,8 @@ internal fun MainAppContent(
     val nativeTabHomeTitle = stringResource(Res.string.compose_nav_home)
     val nativeTabSearchTitle = stringResource(Res.string.compose_nav_search)
     val nativeTabLibraryTitle = stringResource(Res.string.compose_nav_library)
-    val nativeTabProfileTitle = stringResource(Res.string.compose_nav_profile)
+    val nativeTabSocialTitle = stringResource(Res.string.calium_social_title)
+    val nativeTabSettingsTitle = stringResource(Res.string.compose_settings_page_root)
     val nativeSwitchProfileTitle = stringResource(Res.string.compose_settings_root_switch_profile_title)
     val nativeAddProfileTitle = stringResource(Res.string.compose_profile_add_profile)
     val homescreenSettingsTitle = stringResource(Res.string.compose_settings_page_homescreen)
@@ -611,7 +617,101 @@ internal fun MainAppContent(
                 searchScrollToTopRequests.tryEmit(Unit)
             }
             AppScreenTab.Library -> libraryScrollToTopRequests.tryEmit(Unit)
+            AppScreenTab.Social -> CaliumSocialHubRequests.requestScrollToTop()
             AppScreenTab.Settings -> settingsRootActionRequests.tryEmit(Unit)
+        }
+    }
+
+    // A guest can browse Calium, so Social offers the existing Account surface instead of a dead
+    // end. The shared store remembers the intent across native tab hosts; signing in returns here.
+    fun openSocialAccountSurface() {
+        CaliumSocialSignInStore.request()
+        activateTab(AppScreenTab.Settings)
+        navController.navigate(
+            SettingsPageRoute(
+                pageName = "Account",
+                title = accountSettingsTitle,
+            ),
+        ) {
+            launchSingleTop = true
+        }
+    }
+
+    fun popToTabRoot() {
+        while (navController.currentRoute !is TabsRoute) {
+            if (!navController.popBackStack()) break
+        }
+    }
+
+    // Returning from a successful guest sign-in: select Social and, on the single Android stack,
+    // drop the Account page so the tab bar is reachable again. iOS keeps the Account page in the
+    // Settings stack, where back is already predictable.
+    val socialSignInPending by CaliumSocialSignInStore.pending.collectAsStateWithLifecycle()
+    val socialHubScrollRequest by CaliumSocialHubRequests.scrollToTopRequests.collectAsStateWithLifecycle()
+    LaunchedEffect(ownsAppRuntime, socialSignInPending, caliumRoomAccountKey) {
+        if (!ownsAppRuntime) return@LaunchedEffect
+        if (!socialSignInPending || caliumRoomAccountKey == null) return@LaunchedEffect
+        CaliumSocialSignInStore.clear()
+        // A retained room invite/create may have opened during sign-in. It keeps navigation and
+        // the visible tab; the Social door remains available after the room.
+        if (isPlaybackFlowOnTop(navController)) return@LaunchedEffect
+        if (!useNativeNavigation) popToTabRoot()
+        activateTab(AppScreenTab.Social)
+    }
+
+    // Leaving the Account surface without a session is an explicit dismissal. The live check
+    // keeps a sign-in that is still settling from being treated as a cancel.
+    val accountSurfaceActive = currentRoute is SettingsPageRoute &&
+        (currentRoute as? SettingsPageRoute)?.pageName == "Account"
+    DisposableEffect(accountSurfaceActive) {
+        onDispose {
+            if (
+                accountSurfaceActive &&
+                CaliumSocialSignInStore.pending.value &&
+                !isCaliumAccountSignedIn()
+            ) {
+                CaliumSocialSignInStore.clear()
+                // Cancelling the guest sign-in returns to the tab that offered it and bumps the
+                // social refresh signal so the approved surface re-reads its state.
+                CaliumSocialHubRequests.requestScrollToTop()
+                activateTab(AppScreenTab.Social)
+            }
+        }
+    }
+
+    // Root Social tab slot. Hosting lives here so the tab can be account-fenced and reselect can
+    // reach the approved social surface without moving feature UI into the shell. The screen owns
+    // guest/signed states, its own root header (no back at root), room joins and the create card.
+    val socialTabContent: @Composable () -> Unit = {
+        if (CaliumShellPolicy.caliumSessionEnabled) {
+            key(caliumSocialSession) {
+                CaliumSocialScreen(
+                    repository = caliumSocialSession?.social,
+                    roomRepository = caliumSocialSession?.rooms,
+                    onBack = null,
+                    onOpenRooms = {
+                        navController.navigate(CaliumRoomRoute()) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onJoinRoom = { code ->
+                        navController.navigate(CaliumRoomRoute(code = code)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    openProfile = { username ->
+                        caliumProfileUsername(username)?.let { valid ->
+                            navController.navigate(CaliumProfileRoute(username = valid)) {
+                                launchSingleTop = true
+                            }
+                        }
+                    },
+                    onSignIn = ::openSocialAccountSurface,
+                    refreshSignal = socialHubScrollRequest,
+                )
+            }
+        } else {
+            Box(Modifier.fillMaxSize())
         }
     }
 
@@ -645,7 +745,8 @@ internal fun MainAppContent(
         nativeTabHomeTitle,
         nativeTabSearchTitle,
         nativeTabLibraryTitle,
-        nativeTabProfileTitle,
+        nativeTabSocialTitle,
+        nativeTabSettingsTitle,
         nativeSwitchProfileTitle,
         nativeAddProfileTitle,
         onTabTitles,
@@ -654,16 +755,25 @@ internal fun MainAppContent(
             home = nativeTabHomeTitle,
             search = nativeTabSearchTitle,
             library = nativeTabLibraryTitle,
-            profile = nativeTabProfileTitle,
+            social = nativeTabSocialTitle,
+            profile = nativeTabSettingsTitle,
         )
         onTabTitles?.invoke(
             nativeTabHomeTitle,
             nativeTabSearchTitle,
             nativeTabLibraryTitle,
-            nativeTabProfileTitle,
+            nativeTabSocialTitle,
+            nativeTabSettingsTitle,
             nativeSwitchProfileTitle,
             nativeAddProfileTitle,
         )
+    }
+
+    // The root Social badge counts unread notifications only. The per-account count resets to
+    // zero when the session changes, so a signed-out shell never keeps a stale badge.
+    LaunchedEffect(caliumSocialUnreadCount, ownsAppRuntime) {
+        if (!ownsAppRuntime) return@LaunchedEffect
+        NativeTabBridge.publishSocialUnreadBadge(caliumSocialUnreadCount)
     }
 
     LaunchedEffect(initialTab) {
@@ -1037,22 +1147,23 @@ internal fun MainAppContent(
 
                     is AppDeepLink.CaliumSocial -> {
                         if (CaliumShellPolicy.caliumSessionEnabled) {
-                            val signedIn = CaliumRuntimeHolder.current != null &&
-                                CaliumAccountRuntime.components?.auth?.state?.value?.status ==
-                                CaliumSessionStatus.SignedIn
-                            activateTab(AppScreenTab.Settings)
-                            if (signedIn) {
-                                navController.navigate(CaliumSocialRoute()) {
-                                    launchSingleTop = true
-                                }
-                            } else {
-                                navController.navigate(
-                                    SettingsPageRoute(
-                                        pageName = "Account",
-                                        title = accountSettingsTitle,
-                                    ),
-                                ) {
-                                    launchSingleTop = true
+                            // Wait for the native gate so activateTab is not dropped while the
+                            // app is still becoming ready (iOS ignores non-home tab switches
+                            // until then).
+                            appGateController?.appReady?.first { it }
+                            val signedIn = isCaliumAccountSignedIn()
+                            val playbackOnTop = isPlaybackFlowOnTop(navController)
+                            // Both outcomes select the Social tab; a guest stays there and sees
+                            // the in-tab sign-in CTA instead of being moved to Account. A live
+                            // room/player keeps the screen it is on.
+                            CaliumSocialSignInStore.clear()
+                            if (!playbackOnTop) {
+                                activateTab(AppScreenTab.Social)
+                                if (!useNativeNavigation) popToTabRoot()
+                                if (signedIn) {
+                                    // Signed-in social notification: Activity segment at the
+                                    // top. No pushed CaliumSocialRoute and no hidden navbar.
+                                    CaliumSocialHubRequests.requestScrollToTop()
                                 }
                             }
                         }
@@ -1086,6 +1197,7 @@ internal fun MainAppContent(
                 type = launch.contentType ?: launch.parentMetaType,
                 videoId = launch.videoId ?: launch.parentMetaId,
                 contentId = launch.parentMetaId,
+                sourceTiming = launch.sourceTiming,
                 forwardSubtitles = playerSettingsUiState.externalPlayerForwardSubtitles,
                 sendSkipSegments = shouldSendSkipSegments,
                 preferredLanguage = playerSettingsUiState.preferredSubtitleLanguage,
@@ -1364,6 +1476,13 @@ internal fun MainAppContent(
                         return@launch
                     }
                     val videoId = CaliumContentIds.episodeVideoId(target.contentId, season, episode)
+                    // A player-created room carries the exact position the host was watching.
+                    // It is room-bound and only the room host (the creating account) consumes it;
+                    // guests never inherit it and ordinary details-created rooms have none.
+                    val exactStartMs = CaliumRoomStartPositionStore.take(
+                        roomId = room.id,
+                        accountKey = caliumRoomAccountKey,
+                    )
                     val launchId = StreamLaunchStore.put(
                         StreamLaunch(
                             profileId = activePlaybackProfileId,
@@ -1377,6 +1496,8 @@ internal fun MainAppContent(
                             episodeNumber = episode,
                             episodeTitle = target.episodeTitle,
                             episodeThumbnail = target.episodeThumbnail,
+                            resumePositionMs = exactStartMs,
+                            resumePositionIsExact = exactStartMs != null,
                         ),
                     )
                     // Route-bound, one-shot room authority: only this Stream launch, for this
@@ -1728,7 +1849,13 @@ internal fun MainAppContent(
                     .background(MaterialTheme.nuvio.colors.background),
             ) {
             val verticalBarPadding = LocalVerticalBarPadding.current
-            val drawsUnderVerticalBar = currentRoute.drawsUnderVerticalBar(selectedTab)
+            // Keep the whole playback flow edge-to-edge. During the player exit frame the top
+            // route is already the room/stream destination, but the player (and its HUD) is
+            // still composing, so applying the shell's vertical-bar padding there would shrink
+            // the HUD to the player/video bounds.
+            val drawsUnderVerticalBar = playbackFlowKeepsLandscape ||
+                visiblePlayerEntries > 0 ||
+                currentRoute.drawsUnderVerticalBar(selectedTab)
             SharedTransitionLayout {
                 CompositionLocalProvider(
                     LocalPosterClickAnchor provides if (posterNavigationEnabled) posterNavigation::prepare else null,
@@ -1780,6 +1907,7 @@ internal fun MainAppContent(
                             libraryDisintegrationRequests.current,
                             continueWatchingDisintegrationRequests.current,
                             requestedSettingsPageName,
+                            caliumSocialUnreadCount,
                         ) {
                             AppTabState(
                                 searchListState = searchListState,
@@ -1791,6 +1919,7 @@ internal fun MainAppContent(
                                 libraryDisintegrationRequest = libraryDisintegrationRequests.current,
                                 continueWatchingDisintegrationRequest = continueWatchingDisintegrationRequests.current,
                                 requestedSettingsPageName = requestedSettingsPageName,
+                                socialUnreadCount = caliumSocialUnreadCount,
                             )
                         },
                         actions = { isTabletLayout ->
@@ -1821,6 +1950,15 @@ internal fun MainAppContent(
                                         false,
                                         !entry.isResumable,
                                     )
+                                },
+                                onCaliumListClick = { listId ->
+                                    caliumListId(listId)?.let { valid ->
+                                        navController.navigate(
+                                            CaliumListRoute(listId = valid),
+                                        ) {
+                                            launchSingleTop = true
+                                        }
+                                    }
                                 },
                                 onCloudFilePlay = { item, file ->
                                     coroutineScope.launch {
@@ -1885,21 +2023,9 @@ internal fun MainAppContent(
                                 },
                                 homeProfileLabel = caliumAccountUsername?.let { "@$it" }
                                     ?: accountSettingsTitle,
-                                onHomeSocialClick = if (CaliumShellPolicy.caliumSessionEnabled) {
-                                    {
-                                        if (caliumSocialSession != null) {
-                                            navController.navigate(CaliumSocialRoute()) {
-                                                launchSingleTop = true
-                                            }
-                                        } else {
-                                            requestedSettingsPageName = "Account"
-                                            activateTab(AppScreenTab.Settings)
-                                        }
-                                    }
-                                } else {
-                                    null
-                                },
-                                homeSocialUnreadCount = caliumSocialUnreadCount,
+                                // Social is a root tab now; the Home chip and the Settings row
+                                // would be duplicate doors to the same destination.
+                                onHomeSocialClick = null,
                                 onCalendarClick = if (CaliumShellPolicy.caliumSessionEnabled) {
                                     {
                                         navController.navigate(CaliumCalendarRoute) {
@@ -1929,22 +2055,7 @@ internal fun MainAppContent(
                                     }
                                 },
                                 onAccountSettingsClick = { navController.navigate(AccountSettingsRoute(accountSettingsTitle)) },
-                                onSocialSettingsClick = if (CaliumShellPolicy.caliumSessionEnabled) {
-                                    {
-                                        if (caliumRoomAccountKey != null) {
-                                            navController.navigate(CaliumSocialRoute()) {
-                                                launchSingleTop = true
-                                            }
-                                        } else {
-                                            // Guest: the existing Account settings surface owns
-                                            // the Calium sign-in form.
-                                            requestedSettingsPageName = "Account"
-                                            activateTab(AppScreenTab.Settings)
-                                        }
-                                    }
-                                } else {
-                                    null
-                                },
+                                onSocialSettingsClick = null,
                                 onSupportersContributorsSettingsClick = {
                                     if (AppFeaturePolicy.supportersContributorsPageEnabled) {
                                         navController.navigate(SupportersContributorsSettingsRoute(supportersSettingsTitle))
@@ -1994,23 +2105,19 @@ internal fun MainAppContent(
                             )
                         },
                         onBack = {
-                            if (selectedTab != AppScreenTab.Home) {
-                                activateTab(AppScreenTab.Home)
-                            } else {
-                                showExitConfirmation = !showExitConfirmation
+                            // A peer root tab: back at the Social root leaves the app, like Home,
+                            // instead of teleporting to Home. Other tabs keep the existing
+                            // "back returns Home" behavior.
+                            when (selectedTab) {
+                                AppScreenTab.Home,
+                                AppScreenTab.Social,
+                                -> showExitConfirmation = !showExitConfirmation
+
+                                else -> activateTab(AppScreenTab.Home)
                             }
                         },
                         onTabSelected = ::handleRootTabClick,
-                        onProfileSelected = { profile ->
-                            if (profile.profileIndex != ProfileRepository.state.value.activeProfile?.profileIndex) {
-                                profileSwitchLoading = true
-                                NativeTabBridge.publishTabBarVisible(false)
-                                activateTab(AppScreenTab.Home)
-                                ProfileRepository.selectProfile(profile.profileIndex)
-                                SyncManager.pullAllForProfile(profile.profileIndex)
-                            }
-                        },
-                        onAddProfileRequested = onSwitchProfile,
+                        socialTabContent = socialTabContent,
                     )
                 }
                 entry<DetailRoute> { route ->
@@ -2186,6 +2293,8 @@ internal fun MainAppContent(
                                 onBack = onBack,
                                 onWatch = ::openCaliumRoomPlayback,
                                 caliumOrigin = CaliumRuntimeHolder.current?.environment?.apiOrigin,
+                                createStartPositionMs = target?.startPositionMs,
+                                createAccountKey = caliumRoomAccountKey,
                             )
                         }
                     }
@@ -2705,7 +2814,19 @@ internal fun MainAppContent(
             )
 
             if (showCaliumListsDialog) {
-                CaliumListsDialog(onDismiss = { showCaliumListsDialog = false })
+                CaliumListsDialog(
+                    onDismiss = { showCaliumListsDialog = false },
+                    onOpenList = { listId ->
+                        caliumListId(listId)?.let { valid ->
+                            showCaliumListsDialog = false
+                            navController.navigate(
+                                CaliumListRoute(listId = valid),
+                            ) {
+                                launchSingleTop = true
+                            }
+                        }
+                    },
+                )
             }
 
             NuvioStatusModal(
@@ -2787,6 +2908,23 @@ private fun isRoomScopedPlayback(navController: NuvioNavigator): Boolean =
     when (val route = navController.currentRoute) {
         is PlayerRoute -> PlayerLaunchStore.get(route.launchId)?.roomSession != null
         is StreamRoute -> CaliumSocialSessionHolder.isRoomPlaybackLaunch(route.launchId)
+        else -> false
+    }
+
+/** Live Calium account check, used where a stale composition value would misread a transition. */
+private fun isCaliumAccountSignedIn(): Boolean =
+    CaliumRuntimeHolder.current != null &&
+        CaliumAccountRuntime.components?.auth?.state?.value?.status == CaliumSessionStatus.SignedIn
+
+/** Room/player surfaces a notification tap must not pop out from under the member. */
+private fun isPlaybackFlowOnTop(navController: NuvioNavigator): Boolean =
+    when (navController.currentRoute) {
+        is StreamRoute,
+        is PlayerRoute,
+        is PartyRoute,
+        is CaliumRoomRoute,
+        is CaliumRoomCreateRoute,
+        -> true
         else -> false
     }
 

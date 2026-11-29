@@ -1,4 +1,10 @@
 <resources>
     <!-- Calium shell identity. Launcher label only; upstream icons stay until Calium assets land. -->
     <string name="app_name">Calium</string>
+    <string name="now_playing_channel_name">Playback</string>
+    <string name="now_playing_channel_description">Media playback controls</string>
+    <string name="now_playing_action_play">Play</string>
+    <string name="now_playing_action_pause">Pause</string>
+    <string name="now_playing_action_rewind_10">Rewind 10 seconds</string>
+    <string name="now_playing_action_forward_10">Forward 10 seconds</string>
 </resources>

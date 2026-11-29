@@ -108,14 +108,6 @@ class PlayerSourceFallbackTest {
     }
 
     @Test
-    fun engineSwitchOnErrorExcludesTheFallback() {
-        val runtime = runtime()
-        runtime.playerSettingsUiState = runtime.playerSettingsUiState.copy(autoSwitchPlaybackEngineOnError = true)
-
-        assertFalse(runtime.tryFallbackToNextSourceAfterError("failed"))
-    }
-
-    @Test
     fun failureAfterPlaybackStartedNeverFallsBack() {
         val runtime = runtime()
         runtime.initialLoadCompleted = true

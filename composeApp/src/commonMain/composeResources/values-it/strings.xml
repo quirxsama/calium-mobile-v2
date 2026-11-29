@@ -2495,7 +2495,7 @@
     <string name="settings_playback_page_buffer_description">Memoria, buffering e cache su disco</string>
     <string name="settings_playback_page_p2p">Streaming P2P</string>
     <string name="settings_playback_page_p2p_description">Riproduzione torrent, profilo e cache</string>
-    <string name="settings_appearance_description">Temi, icona dell'app e lingua</string>
+    <string name="settings_appearance_description">Temi e lingua</string>
     <string name="settings_appearance_title">Aspetto</string>
     <string name="subtitle_appearance">Aspetto</string>
     <string name="subtitle_preview">Anteprima</string>

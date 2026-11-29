@@ -24,10 +24,10 @@ import nuvio.composeapp.generated.resources.library_create_list
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun LibraryListManagementButton() {
+internal fun LibraryListManagementButton(onCaliumListClick: ((String) -> Unit)? = null) {
     // Calium accounts use their own server-authoritative lists, not tracker lists.
     if (CaliumAccountRuntime.isInstalled()) {
-        CaliumLibraryListsButton()
+        CaliumLibraryListsButton(onOpenList = onCaliumListClick)
         return
     }
     val profile by ProfileRepository.state.collectAsStateWithLifecycle()

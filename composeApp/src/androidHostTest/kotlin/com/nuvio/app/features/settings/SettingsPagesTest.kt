@@ -17,7 +17,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.nuvio.app.core.ui.NuvioTheme
-import com.nuvio.app.features.player.AndroidPlaybackEngine
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.PlayerSettingsStorage
 import com.nuvio.app.features.player.PlayerSettingsUiState
@@ -173,6 +172,9 @@ class SettingsPagesTest {
                 }
             }
         }
+        // Calium resolves its own sources: the add-on selection and P2P pages are not offered.
+        compose.onNodeWithText("Stream selection").assertDoesNotExist()
+        compose.onNodeWithText("P2P streaming").assertDoesNotExist()
         compose.onNodeWithText("Player interface").performScrollTo().performClick()
         compose.onNodeWithText("Touch Gestures").performScrollTo().performClick()
         assertFalse(PlayerSettingsRepository.uiState.value.touchGesturesEnabled)
@@ -187,16 +189,11 @@ class SettingsPagesTest {
         assertEquals("original", PlayerSettingsRepository.uiState.value.preferredAudioLanguage)
         compose.onNodeWithText("Back").performScrollTo().performClick()
         compose.onNodeWithText("Player").performScrollTo().performClick()
-        compose.onNodeWithText("Auto-switch engine on playback error").performScrollTo().performClick()
-        assertFalse(PlayerSettingsRepository.uiState.value.autoSwitchPlaybackEngineOnError)
-        assertEquals(false, PlayerSettingsStorage.loadAutoSwitchPlaybackEngineOnError())
-        compose.runOnIdle { PlayerSettingsRepository.onProfileChanged() }
-        assertFalse(PlayerSettingsRepository.uiState.value.autoSwitchPlaybackEngineOnError)
-        compose.onNodeWithText("Playback Engine").performClick()
-        compose.onNodeWithText("libmpv").performClick()
-        assertEquals(AndroidPlaybackEngine.Libmpv, PlayerSettingsRepository.uiState.value.androidPlaybackEngine)
+        // Calium Android exposes a single engine: no engine picker and no engine failover switch.
+        compose.onNodeWithText("Playback Engine").assertDoesNotExist()
+        compose.onNodeWithText("Auto-switch engine on playback error").assertDoesNotExist()
         compose.onNodeWithText("Back").performScrollTo().performClick()
-        compose.onNodeWithText("Buffer and cache").assertDoesNotExist()
+        compose.onNodeWithText("Buffer and cache").assertExists()
     }
 
     @Test
@@ -233,7 +230,7 @@ class SettingsPagesTest {
     }
 
     @Test
-    fun searchOpensTheMovedControlsAndFiltersUnsupportedBufferOptions() {
+    fun searchOpensTheMovedControlsAndKeepsBufferOptions() {
         var entries = emptyList<SettingsSearchEntry>()
         compose.setContent {
             NuvioTheme {
@@ -255,20 +252,27 @@ class SettingsPagesTest {
                 "playback-touch-gestures" to SettingsPage.PlaybackInterface,
                 "playback-preferred-audio" to SettingsPage.PlaybackAudio,
                 "playback-preferred-subtitles" to SettingsPage.PlaybackSubtitles,
-                "playback-auto-switch-engine" to SettingsPage.PlaybackPlayer,
                 "playback-libass-render-mode" to SettingsPage.PlaybackSubtitles,
                 "playback-custom-buffers" to SettingsPage.PlaybackBuffer,
                 "liquid-glass" to SettingsPage.Layout,
                 "navigation-bar" to SettingsPage.Layout,
-                "app-icon" to SettingsPage.Appearance,
             ).forEach { (key, page) ->
                 assertEquals(SettingsSearchTarget.Page(page), entries.single { it.key == key }.target)
             }
             assertEquals("Services", entries.single { it.key == "tracking" }.category)
-            PlayerSettingsRepository.setAndroidPlaybackEngine(AndroidPlaybackEngine.Libmpv)
+            assertTrue(entries.none { it.key == "playback-auto-switch-engine" })
+            assertTrue(entries.none { it.key == "playback-reuse-last-link" })
+            assertTrue(entries.none { it.key == "playback-stream-mode" })
+            assertTrue(
+                entries.none {
+                    it.target == SettingsSearchTarget.Page(SettingsPage.PlaybackStreamSelection) ||
+                        it.target == SettingsSearchTarget.Page(SettingsPage.PlaybackP2p)
+                },
+            )
         }
         compose.runOnIdle {
-            assertTrue(entries.none { it.target == SettingsSearchTarget.Page(SettingsPage.PlaybackBuffer) })
+            // Calium Android always decodes with ExoPlayer, so buffer options stay reachable.
+            assertTrue(entries.any { it.target == SettingsSearchTarget.Page(SettingsPage.PlaybackBuffer) })
             assertTrue(entries.any { it.target == SettingsSearchTarget.Page(SettingsPage.PlaybackVideo) })
         }
     }

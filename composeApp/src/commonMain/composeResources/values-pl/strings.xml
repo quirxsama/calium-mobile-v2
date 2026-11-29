@@ -2526,7 +2526,7 @@
     <string name="settings_playback_page_buffer_description">Pamięć, buforowanie i pamięć podręczna na dysku</string>
     <string name="settings_playback_page_p2p">Strumieniowanie P2P</string>
     <string name="settings_playback_page_p2p_description">Odtwarzanie torrentów, profil i pamięć podręczna</string>
-    <string name="settings_appearance_description">Motywy, ikona aplikacji i język</string>
+    <string name="settings_appearance_description">Motywy i język</string>
     <string name="settings_appearance_title">Wygląd</string>
     <string name="subtitle_appearance">Wygląd</string>
     <string name="subtitle_preview">Podgląd</string>

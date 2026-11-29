@@ -9,13 +9,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,15 +51,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.CaliumRoomStartPositionStore
 import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtonStyle
 import com.nuvio.app.core.ui.ResizeForKeyboard
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.features.caliumsocial.CaliumRoomChat
 import com.nuvio.app.features.caliumsocial.CaliumRoomConnection
 import com.nuvio.app.features.caliumsocial.CaliumInviteTarget
@@ -117,7 +123,9 @@ import org.jetbrains.compose.resources.stringResource
  * without knowing catalog types. `onWatch` receives the room detail; the player lane
  * resolves the per-member stream and binds [CaliumRoomPlayer]. `caliumOrigin` is the
  * configured API origin used to turn the relative invite path into a copyable link; without
- * it the screen copies the code instead.
+ * it the screen copies the code instead. `createStartPositionMs` is only set by a create
+ * handed over from an active player; it is stored with the new room id and account for the
+ * host's first Watch launch and is never sent to the room API.
  */
 @Composable
 internal fun CaliumRoomScreen(
@@ -127,9 +135,27 @@ internal fun CaliumRoomScreen(
     onBack: () -> Unit,
     onWatch: (CaliumRoomDetail) -> Unit,
     caliumOrigin: String? = null,
+    createStartPositionMs: Long? = null,
+    createAccountKey: String? = null,
 ) {
     val state by repository.state.collectAsStateWithLifecycle()
     var chatSelected by rememberSaveable { mutableStateOf(false) }
+
+    // Only a player-initiated create carries an exact start. It is bound to the freshly created
+    // room id and signed-in account and stays in memory for the host's first Watch launch; any
+    // other room route clears a stale value.
+    LaunchedEffect(state.room?.id, state.isHost, createStartPositionMs, createAccountKey) {
+        val room = state.room
+        val roomId = room?.id
+        val accountKey = createAccountKey?.trim()?.takeIf { it.isNotEmpty() }
+        val hostAccount = room != null && accountKey != null &&
+            (room.hostId.trim() == accountKey || (room.hostId.isBlank() && state.isHost))
+        if (createStartPositionMs == null) {
+            CaliumRoomStartPositionStore.clear()
+        } else if (roomId != null && hostAccount) {
+            CaliumRoomStartPositionStore.remember(roomId, accountKey, createStartPositionMs)
+        }
+    }
 
     LaunchedEffect(initialCode, createRequest) {
         repository.refreshRooms()
@@ -186,7 +212,7 @@ private fun CaliumRoomLobby(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(top = 8.dp, bottom = 24.dp),
+                .padding(top = 8.dp, bottom = nuvioSafeBottomPadding(24.dp)),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
@@ -394,7 +420,6 @@ private fun CaliumRoomContent(
     caliumOrigin: String?,
 ) {
     val state by repository.state.collectAsStateWithLifecycle()
-    val tokens = MaterialTheme.nuvio
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val members = remember(room.members) { room.members.map { it.toPartyMember() } }
@@ -402,186 +427,326 @@ private fun CaliumRoomContent(
     val inviteTarget = remember(caliumOrigin, state.inviteUrl, room.code) {
         caliumInviteTarget(caliumOrigin, state.inviteUrl, room.code)
     }
+    val copyInvite: () -> Unit = { clipboard.setText(AnnotatedString(inviteTarget.copyValue())) }
+    val invite: () -> Unit = {
+        if (inviteName.isNotBlank()) {
+            scope.launch { repository.invite(username = inviteName) }
+        }
+    }
 
     PartyPage(onBack = onBack) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(tokens.colors.surfaceCard, RoundedCornerShape(20.dp))
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = room.animeName,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = tokens.colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = room.episodeName ?: room.episodeId,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = tokens.colors.textSecondary,
-                )
-                if (state.connection == CaliumRoomConnection.Reconnecting ||
-                    state.connection == CaliumRoomConnection.Connecting
-                ) {
-                    Text(
-                        text = stringResource(Res.string.party_reconnecting),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = tokens.colors.textMuted,
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            // PartyPage caps the room at 520.dp, so a landscape phone (2400x1080 at 420 dpi)
+            // measures wide but short, about 520x350 dp, which is less than the lane's stacked
+            // height. Only that short case collapses the card to one strip and docks the actions;
+            // portrait and tall windows keep the stacked card and the in-lane actions.
+            val compactLandscape = maxWidth > maxHeight
+            // Edge to edge, the IME overlays the room instead of resizing it: Gboard in
+            // landscape is ~261 dp of this 411 dp window. The strip and tabs are 128 dp of fixed
+            // chrome, so the lane ends up shorter than the IME and its imePadding() has no room
+            // for the composer (CP20 95-room-chat-ime). While typing in the short layout, drop
+            // that chrome so the lane owns the IME-free height; it returns when the keyboard does.
+            val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+            val typingInShortLayout = compactLandscape && imeVisible
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (!typingInShortLayout) {
+                    CaliumRoomSummaryCard(
+                        room = room,
+                        members = members,
+                        reconnecting = state.connection == CaliumRoomConnection.Reconnecting ||
+                            state.connection == CaliumRoomConnection.Connecting,
+                        inviteTarget = inviteTarget,
+                        onCopyInvite = copyInvite,
+                        compact = compactLandscape,
                     )
+
+                    Spacer(Modifier.height(if (compactLandscape) 10.dp else 14.dp))
+                    PartyTabs(
+                        chatSelected = chatSelected,
+                        unread = 0,
+                        onSelect = onChatSelected,
+                    )
+                    Spacer(Modifier.height(if (compactLandscape) 10.dp else 12.dp))
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    AvatarStack(members = members, size = 36.dp, animateIn = true)
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        text = stringResource(Res.string.party_code_label) + ": " + room.code,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = tokens.colors.textSecondary,
-                    )
-                    IconButton(
-                        onClick = {
-                            val value = when (val target = inviteTarget) {
-                                is CaliumInviteTarget.Url -> target.value
-                                is CaliumInviteTarget.Code -> target.value
-                            }
-                            clipboard.setText(AnnotatedString(value))
-                        },
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ContentCopy,
-                            contentDescription = when (inviteTarget) {
-                                is CaliumInviteTarget.Url ->
-                                    stringResource(Res.string.calium_social_copy_invite)
-                                is CaliumInviteTarget.Code ->
-                                    stringResource(Res.string.calium_social_copy_code)
+
+                CaliumError(state.error, state.errorDetail)
+
+                AnimatedContent(
+                    targetState = chatSelected,
+                    transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) },
+                    modifier = Modifier.weight(1f),
+                ) { chat ->
+                    if (chat) {
+                        CaliumChat(
+                            repository = repository,
+                            messages = state.messages,
+                            members = members,
+                            chatSendFailed = state.chatSendFailed,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        CaliumPartyLane(
+                            room = room,
+                            inviteName = inviteName,
+                            onInviteNameChange = { value ->
+                                inviteName = value.filter { it.isLetterOrDigit() || it == '_' }.take(32)
                             },
-                            tint = tokens.colors.textSecondary,
+                            onInvite = invite,
+                            busy = state.busy,
+                            inviteUrl = state.inviteUrl,
+                            inviteTarget = inviteTarget,
+                            onCopyInvite = copyInvite,
+                            showActions = !compactLandscape,
+                            onWatch = onWatch,
+                            onLeave = { scope.launch { repository.leave() } },
                         )
                     }
                 }
-            }
 
-            Spacer(Modifier.height(14.dp))
-            PartyTabs(
-                chatSelected = chatSelected,
-                unread = 0,
-                onSelect = onChatSelected,
-            )
-            Spacer(Modifier.height(12.dp))
-
-            CaliumError(state.error, state.errorDetail)
-
-            AnimatedContent(
-                targetState = chatSelected,
-                transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) },
-                modifier = Modifier.weight(1f),
-            ) { chat ->
-                if (chat) {
-                    CaliumChat(
-                        repository = repository,
-                        messages = state.messages,
-                        members = members,
-                        chatSendFailed = state.chatSendFailed,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    Column(
+                // The short landscape lane cannot hold the stacked actions, so the primary action
+                // docks above the safe inset as a full 48.dp target instead of being clipped.
+                // While the IME is up that 68 dp would come out of the lane's IME-free height, so
+                // the dock yields to the composer and returns when the keyboard closes.
+                if (compactLandscape && !chatSelected && !imeVisible) {
+                    Row(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(bottom = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                            .fillMaxWidth()
+                            .padding(top = 8.dp, bottom = nuvioSafeBottomPadding(12.dp)),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        room.members.forEach { member ->
-                            CaliumMemberRow(member)
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "@",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = tokens.colors.textMuted,
-                            )
-                            CaliumTextField(
-                                value = inviteName,
-                                onValueChange = { value ->
-                                    inviteName = value.filter { it.isLetterOrDigit() || it == '_' }.take(32)
-                                },
-                                placeholder = "",
-                                modifier = Modifier.weight(1f),
-                                imeAction = ImeAction.Send,
-                                onSend = {
-                                    if (inviteName.isNotBlank()) {
-                                        scope.launch { repository.invite(username = inviteName) }
-                                    }
-                                },
-                            )
-                            DialogButton(
-                                text = stringResource(Res.string.party_open_seat),
-                                onClick = {
-                                    if (inviteName.isNotBlank()) {
-                                        scope.launch { repository.invite(username = inviteName) }
-                                    }
-                                },
-                                style = DialogButtonStyle.Secondary,
-                                enabled = !state.busy && inviteName.isNotBlank(),
-                            )
-                        }
-                        if (state.inviteUrl != null) {
-                            when (val target = inviteTarget) {
-                                is CaliumInviteTarget.Url -> Text(
-                                    text = stringResource(Res.string.calium_social_copy_invite),
-                                    modifier = Modifier
-                                        .clickable { clipboard.setText(AnnotatedString(target.value)) }
-                                        .padding(vertical = 6.dp),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = tokens.colors.textSecondary,
-                                )
-
-                                is CaliumInviteTarget.Code -> Column {
-                                    Text(
-                                        text = stringResource(
-                                            Res.string.calium_social_invite_code,
-                                            target.value,
-                                        ),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = tokens.colors.textSecondary,
-                                    )
-                                    Text(
-                                        text = stringResource(Res.string.calium_social_copy_code),
-                                        modifier = Modifier
-                                            .clickable { clipboard.setText(AnnotatedString(target.value)) }
-                                            .padding(vertical = 6.dp),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = tokens.colors.textSecondary,
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(4.dp))
                         DialogButton(
                             text = stringResource(Res.string.party_watch_with_party),
                             onClick = onWatch,
+                            modifier = Modifier.weight(1f),
                             style = DialogButtonStyle.Primary,
                         )
                         DialogButton(
                             text = stringResource(Res.string.party_leave),
                             onClick = { scope.launch { repository.leave() } },
+                            modifier = Modifier.weight(1f),
                             style = DialogButtonStyle.Secondary,
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CaliumRoomSummaryCard(
+    room: CaliumRoomDetail,
+    members: List<PartyMember>,
+    reconnecting: Boolean,
+    inviteTarget: CaliumInviteTarget,
+    onCopyInvite: () -> Unit,
+    compact: Boolean,
+) {
+    val tokens = MaterialTheme.nuvio
+    val episode = room.episodeName ?: room.episodeId
+    if (compact) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(tokens.colors.surfaceCard, RoundedCornerShape(20.dp))
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = room.animeName,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = tokens.colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = episode,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (reconnecting) {
+                    Text(
+                        text = stringResource(Res.string.party_reconnecting),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tokens.colors.textMuted,
+                        maxLines = 1,
+                    )
+                }
+            }
+            AvatarStack(members = members, size = 32.dp, animateIn = true)
+            Text(
+                text = stringResource(Res.string.party_code_label) + ": " + room.code,
+                style = MaterialTheme.typography.labelMedium,
+                color = tokens.colors.textSecondary,
+                maxLines = 1,
+            )
+            CaliumCopyInviteButton(inviteTarget = inviteTarget, onCopyInvite = onCopyInvite)
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(tokens.colors.surfaceCard, RoundedCornerShape(20.dp))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = room.animeName,
+                style = MaterialTheme.typography.titleLarge,
+                color = tokens.colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = episode,
+                style = MaterialTheme.typography.bodyMedium,
+                color = tokens.colors.textSecondary,
+            )
+            if (reconnecting) {
+                Text(
+                    text = stringResource(Res.string.party_reconnecting),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = tokens.colors.textMuted,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AvatarStack(members = members, size = 36.dp, animateIn = true)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = stringResource(Res.string.party_code_label) + ": " + room.code,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = tokens.colors.textSecondary,
+                )
+                CaliumCopyInviteButton(inviteTarget = inviteTarget, onCopyInvite = onCopyInvite)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CaliumCopyInviteButton(
+    inviteTarget: CaliumInviteTarget,
+    onCopyInvite: () -> Unit,
+) {
+    val tokens = MaterialTheme.nuvio
+    IconButton(onClick = onCopyInvite) {
+        Icon(
+            imageVector = Icons.Rounded.ContentCopy,
+            contentDescription = when (inviteTarget) {
+                is CaliumInviteTarget.Url ->
+                    stringResource(Res.string.calium_social_copy_invite)
+                is CaliumInviteTarget.Code ->
+                    stringResource(Res.string.calium_social_copy_code)
+            },
+            tint = tokens.colors.textSecondary,
+        )
+    }
+}
+
+@Composable
+private fun CaliumPartyLane(
+    room: CaliumRoomDetail,
+    inviteName: String,
+    onInviteNameChange: (String) -> Unit,
+    onInvite: () -> Unit,
+    busy: Boolean,
+    inviteUrl: String?,
+    inviteTarget: CaliumInviteTarget,
+    onCopyInvite: () -> Unit,
+    showActions: Boolean,
+    onWatch: () -> Unit,
+    onLeave: () -> Unit,
+) {
+    val tokens = MaterialTheme.nuvio
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = nuvioSafeBottomPadding(if (showActions) 16.dp else 12.dp)),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        room.members.forEach { member ->
+            CaliumMemberRow(member)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "@",
+                style = MaterialTheme.typography.bodyMedium,
+                color = tokens.colors.textMuted,
+            )
+            CaliumTextField(
+                value = inviteName,
+                onValueChange = onInviteNameChange,
+                placeholder = "",
+                modifier = Modifier.weight(1f),
+                imeAction = ImeAction.Send,
+                onSend = onInvite,
+            )
+            DialogButton(
+                text = stringResource(Res.string.party_open_seat),
+                onClick = onInvite,
+                style = DialogButtonStyle.Secondary,
+                enabled = !busy && inviteName.isNotBlank(),
+            )
+        }
+        if (inviteUrl != null) {
+            when (val target = inviteTarget) {
+                is CaliumInviteTarget.Url -> Text(
+                    text = stringResource(Res.string.calium_social_copy_invite),
+                    modifier = Modifier
+                        .clickable { onCopyInvite() }
+                        .padding(vertical = 6.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = tokens.colors.textSecondary,
+                )
+
+                is CaliumInviteTarget.Code -> Column {
+                    Text(
+                        text = stringResource(
+                            Res.string.calium_social_invite_code,
+                            target.value,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.colors.textSecondary,
+                    )
+                    Text(
+                        text = stringResource(Res.string.calium_social_copy_code),
+                        modifier = Modifier
+                            .clickable { onCopyInvite() }
+                            .padding(vertical = 6.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = tokens.colors.textSecondary,
+                    )
+                }
+            }
+        }
+        if (showActions) {
+            Spacer(Modifier.height(4.dp))
+            DialogButton(
+                text = stringResource(Res.string.party_watch_with_party),
+                onClick = onWatch,
+                style = DialogButtonStyle.Primary,
+            )
+            DialogButton(
+                text = stringResource(Res.string.party_leave),
+                onClick = onLeave,
+                style = DialogButtonStyle.Secondary,
+            )
         }
     }
 }
@@ -656,39 +821,52 @@ private fun CaliumChat(
     }
 
     Column(modifier = modifier.imePadding()) {
-        if (rows.isEmpty()) {
-            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = stringResource(Res.string.party_chat_empty_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = tokens.colors.textPrimary,
-                    )
-                    Text(
-                        text = stringResource(Res.string.party_chat_empty_message),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = tokens.colors.textMuted,
-                    )
+        // With the keyboard open the IME inset already covers the system bar; otherwise the
+        // composer keeps clear of the navigation/gesture inset, matching the room lanes.
+        val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        BoxWithConstraints(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (rows.isEmpty()) {
+                // The compact landscape IME state leaves a strip of history next to the composer;
+                // the two-line empty copy would only be clipped there, so it is left out.
+                if (maxHeight >= 72.dp) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = stringResource(Res.string.party_chat_empty_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = tokens.colors.textPrimary,
+                        )
+                        Text(
+                            text = stringResource(Res.string.party_chat_empty_message),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = tokens.colors.textMuted,
+                        )
+                    }
                 }
-            }
-        } else {
-            LazyColumn(
-                reverseLayout = true,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            ) {
-                items(rows, key = { it.message.key }) { row ->
-                    MessageRow(
-                        row = row,
-                        members = members,
-                        bubbleWidth = 280.dp,
-                    )
+            } else {
+                LazyColumn(
+                    reverseLayout = true,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    items(rows, key = { it.message.key }) { row ->
+                        MessageRow(
+                            row = row,
+                            members = members,
+                            bubbleWidth = 280.dp,
+                        )
+                    }
                 }
             }
         }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 8.dp, bottom = 12.dp),
+                .padding(
+                    top = 8.dp,
+                    bottom = if (keyboardOpen) 8.dp else nuvioSafeBottomPadding(12.dp),
+                ),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -802,3 +980,8 @@ private fun CaliumRoomMember.toPartyMember(): PartyMember = PartyMember(
     avatarUrl = user.avatarUrl,
     avatarColor = null,
 )
+
+private fun CaliumInviteTarget.copyValue(): String = when (this) {
+    is CaliumInviteTarget.Url -> value
+    is CaliumInviteTarget.Code -> value
+}

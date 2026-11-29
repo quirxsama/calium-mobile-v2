@@ -339,12 +339,22 @@ object MetaDetailsRepository {
                     null
                 }
                 val resolvedDetail = detail.await()
-                resolvedDetail.toMetaDetails(
-                    similar = similar?.await().orEmpty(),
-                    cast = resolvedDetail.tmdbId?.let { tmdbId ->
+                val castDeferred = async {
+                    resolvedDetail.tmdbId?.let { tmdbId ->
                         bestEffortCaliumCast(source, tmdbId)
-                    }.orEmpty(),
+                    }.orEmpty()
+                }
+                // Calium publishes tmdb_id but no IMDb id. The existing Nuvio TMDB client can
+                // resolve the exact IMDb id; this is what lets IntroDB recap/outro lookup work
+                // for Calium items without guessing a title match.
+                val imdbDeferred = async {
+                    bestEffortCaliumImdbId(resolvedDetail.tmdbId, resolvedDetail.type)
+                }
+                val meta = resolvedDetail.toMetaDetails(
+                    similar = similar?.await().orEmpty(),
+                    cast = castDeferred.await(),
                 )
+                meta.copy(imdbId = imdbDeferred.await() ?: meta.imdbId)
             }
         }
     }
@@ -365,6 +375,28 @@ object MetaDetailsRepository {
         } catch (error: Exception) {
             log.w { "Calium cast lookup failed for tmdb=$tmdbId: ${error.message}" }
             emptyList()
+        }
+    }
+
+    /**
+     * Exact IMDb id for a Calium title through the trusted `tmdb_id` field and Nuvio's existing
+     * TMDB client. This is deliberately not a title/name match: no id means no recap lookup.
+     * Without a configured TMDB key, or when TMDB has no IMDb id, details still load unchanged.
+     */
+    private suspend fun bestEffortCaliumImdbId(tmdbId: Int?, rawType: String?): String? {
+        val id = tmdbId?.takeIf { it > 0 } ?: return null
+        val mediaType = caliumTmdbMediaType(rawType) ?: return null
+        // Do not emit a keyless TMDB request when neither the user nor the build configured one.
+        if (TmdbSettingsRepository.effectiveApiKey().isBlank()) return null
+        return try {
+            withTimeoutOrNull(CALIUM_IMDB_TIMEOUT_MS) {
+                TmdbService.tmdbToImdb(tmdbId = id, mediaType = mediaType)
+            }?.let(::validImdbId)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            log.w { "Calium IMDb lookup failed for tmdb=$id: ${error.message}" }
+            null
         }
     }
 
@@ -402,6 +434,7 @@ object MetaDetailsRepository {
     private const val FETCH_TIMEOUT_MS = 5_000L
     private const val CALIUM_FETCH_TIMEOUT_MS = 15_000L
     private const val CALIUM_CAST_TIMEOUT_MS = 4_000L
+    private const val CALIUM_IMDB_TIMEOUT_MS = 4_000L
     private const val METADATA_PROVIDER_READY_TIMEOUT_MS = 10_000L
     private const val TMDB_ENRICH_TIMEOUT_MS = 5_000L
     private const val MDBLIST_ENRICH_TIMEOUT_MS = 5_000L

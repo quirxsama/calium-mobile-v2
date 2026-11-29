@@ -35,11 +35,12 @@ object SubtitleRepository {
         type: String,
         videoId: String,
         extras: SubtitleRequestExtras? = null,
+        openSubtitlesOnly: Boolean = false,
     ) {
         activeFetchJob?.cancel()
         _loadingProgress.value = null
         activeFetchJob = scope.launch {
-            executeSubtitleFetch(type, videoId, extras)
+            executeSubtitleFetch(type, videoId, extras, openSubtitlesOnly)
         }
     }
 
@@ -54,6 +55,7 @@ object SubtitleRepository {
         sourceUrl: String,
         sourceHeaders: Map<String, String>,
         onExtrasUpdated: (SubtitleRequestExtras) -> Unit,
+        openSubtitlesOnly: Boolean = false,
     ) {
         activeFetchJob?.cancel()
         _loadingProgress.value = null
@@ -79,7 +81,7 @@ object SubtitleRepository {
                 extras
             }
 
-            executeSubtitleLoad(type, videoId, enrichedExtras)
+            executeSubtitleLoad(type, videoId, enrichedExtras, openSubtitlesOnly)
         }
     }
 
@@ -95,19 +97,25 @@ object SubtitleRepository {
         type: String,
         videoId: String,
         extras: SubtitleRequestExtras?,
+        openSubtitlesOnly: Boolean,
     ) {
         _isLoading.value = true
         _error.value = null
         _addonSubtitles.value = emptyList()
-        executeSubtitleLoad(type, videoId, extras)
+        executeSubtitleLoad(type, videoId, extras, openSubtitlesOnly)
     }
 
     private suspend fun executeSubtitleLoad(
         type: String,
         videoId: String,
         extras: SubtitleRequestExtras?,
+        openSubtitlesOnly: Boolean,
     ) {
-        val requests = addonSubtitleRequests(type, videoId, extras)
+        val requests = if (openSubtitlesOnly) {
+            listOfNotNull(caliumOpenSubtitlesRequest(type, videoId, extras))
+        } else {
+            addonSubtitleRequests(type, videoId, extras)
+        }
         if (requests.isEmpty()) {
             _isLoading.value = false
             return

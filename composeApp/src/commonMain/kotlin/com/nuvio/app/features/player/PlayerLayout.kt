@@ -4,10 +4,15 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.waterfall
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
@@ -119,13 +124,44 @@ internal data class PlayerLayoutMetrics(
     }
 }
 
+/**
+ * Horizontal system insets for the player HUD, kept per side.
+ *
+ * A landscape display cutout sits on one short edge only. Collapsing the two sides onto
+ * `max(left, right)` applied that inset to both edges, so on a phone whose cutout is roughly as
+ * deep as the 16:9 pillarbox the window-anchored HUD read as "video width". The pair keeps the
+ * real cutout inset on the edge that has it and leaves the opposite edge at the plain HUD
+ * padding; the cutout side is never relaxed.
+ */
+internal data class PlayerHorizontalSafeInsets(
+    val start: Dp = 0.dp,
+    val end: Dp = 0.dp,
+) {
+    companion object {
+        val None = PlayerHorizontalSafeInsets()
+    }
+
+    fun plus(padding: Dp): PlayerHorizontalSafeInsets =
+        PlayerHorizontalSafeInsets(start = start + padding, end = end + padding)
+}
+
 @Composable
-internal fun playerHorizontalSafePadding(): Dp {
+internal fun playerHorizontalSafeInsets(): PlayerHorizontalSafeInsets {
     val layoutDirection = LocalLayoutDirection.current
-    val safePadding = WindowInsets.safeContent.asPaddingValues()
-    val left = safePadding.calculateLeftPadding(layoutDirection)
-    val right = safePadding.calculateRightPadding(layoutDirection)
-    return if (left > right) left else right
+    val safeInsets = if (isIos) {
+        WindowInsets.safeContent
+    } else {
+        // Back-swipe space doesn't obscure the HUD. Surface seeking reserves it separately.
+        WindowInsets.safeDrawing
+            .union(WindowInsets.mandatorySystemGestures)
+            .union(WindowInsets.tappableElement)
+            .union(WindowInsets.waterfall)
+    }
+    val safePadding = safeInsets.asPaddingValues()
+    return PlayerHorizontalSafeInsets(
+        start = safePadding.calculateStartPadding(layoutDirection),
+        end = safePadding.calculateEndPadding(layoutDirection),
+    )
 }
 
 @Composable

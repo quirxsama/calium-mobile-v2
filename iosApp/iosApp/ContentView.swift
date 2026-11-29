@@ -273,6 +273,15 @@ struct RouteWrapper: Hashable, Identifiable {
 }
 
 @available(iOS 16.0, *)
+private func isPlaybackRoute(_ route: AppRoute?) -> Bool {
+    route is StreamRoute
+        || route is PlayerRoute
+        || route is PartyRoute
+        || route is CaliumRoomRoute
+        || route is CaliumRoomCreateRoute
+}
+
+@available(iOS 16.0, *)
 @MainActor
 final class TabNavigationCoordinator: ObservableObject {
     @Published var path: [RouteWrapper] = []
@@ -325,6 +334,7 @@ enum NuvioAppTab: String, CaseIterable, Hashable {
     case home = "Home"
     case search = "Search"
     case library = "Library"
+    case social = "Social"
     case settings = "Settings"
 
     var fallbackTitle: String {
@@ -336,6 +346,7 @@ enum NuvioAppTab: String, CaseIterable, Hashable {
         case "home": return .home
         case "search": return .search
         case "library": return .library
+        case "social": return .social
         case "settings", "profile": return .settings
         default: return nil
         }
@@ -346,7 +357,8 @@ enum NuvioAppTab: String, CaseIterable, Hashable {
         case .home: return "NuvioTabHome"
         case .search: return "NuvioTabSearch"
         case .library: return "NuvioTabLibrary"
-        case .settings: return "NuvioTabProfile"
+        case .social: return "NuvioTabSocial"
+        case .settings: return "NuvioTabSettings"
         }
     }
 
@@ -355,7 +367,8 @@ enum NuvioAppTab: String, CaseIterable, Hashable {
         case .home: return "house.fill"
         case .search: return "magnifyingglass"
         case .library: return "rectangle.stack.fill"
-        case .settings: return "person.crop.circle.fill"
+        case .social: return "person.2.fill"
+        case .settings: return "gearshape.fill"
         }
     }
 }
@@ -456,6 +469,7 @@ final class NativeTabIconStore: ObservableObject {
     private static let profileColorKey = "NuvioNativeProfileAvatarColor"
     private static let profileURLKey = "NuvioNativeProfileAvatarURL"
     private static let profileBackgroundKey = "NuvioNativeProfileAvatarBackgroundColor"
+    private static let socialUnreadBadgeKey = "NuvioNativeSocialUnreadBadge"
 
     /// Calium rose (`#F43F5E`), used until Compose publishes the stored theme accent.
     private static let defaultAccentColor = UIColor(
@@ -467,6 +481,7 @@ final class NativeTabIconStore: ObservableObject {
 
     @Published private(set) var revision = 0
     @Published private(set) var accentColor = NativeTabIconStore.defaultAccentColor
+    @Published private(set) var socialUnreadBadge = 0
 
     private var observer: NSObjectProtocol?
     private var profileAvatarURL: String?
@@ -498,25 +513,19 @@ final class NativeTabIconStore: ObservableObject {
     }
 
     func image(for tab: NuvioAppTab, selected: Bool) -> UIImage {
-        guard tab == .settings else {
-            return NuvioNativeTabIcon.image(for: tab)
-        }
-
-        let defaults = UserDefaults.standard
-        return NuvioNativeTabIcon.profileAvatar(
-            name: defaults.string(forKey: Self.profileNameKey),
-            avatarColor: UIColor(hexString: defaults.string(forKey: Self.profileColorKey)),
-            backgroundColor: UIColor(hexString: defaults.string(forKey: Self.profileBackgroundKey)),
-            avatarImage: profileAvatarImage,
-            selected: selected,
-            accent: accentColor
-        )
+        // Calium shows the settings glyph on the Settings tab; the profile identity has its own
+        // Home/Social affordances, so no stored avatar can turn this tab back into a profile.
+        NuvioNativeTabIcon.image(for: tab)
     }
 
     private func reload() {
         let defaults = UserDefaults.standard
         accentColor = UIColor(hexString: defaults.string(forKey: Self.accentKey))
             ?? Self.defaultAccentColor
+        let unreadBadge = max(0, defaults.integer(forKey: Self.socialUnreadBadgeKey))
+        if unreadBadge != socialUnreadBadge {
+            socialUnreadBadge = unreadBadge
+        }
 
         let nextURL = defaults.string(forKey: Self.profileURLKey)
         guard nextURL != profileAvatarURL else {
@@ -645,6 +654,7 @@ final class AppNavigationCoordinator: ObservableObject {
     let homeCoordinator = TabNavigationCoordinator()
     let searchCoordinator = TabNavigationCoordinator()
     let libraryCoordinator = TabNavigationCoordinator()
+    let socialCoordinator = TabNavigationCoordinator()
     let settingsCoordinator = TabNavigationCoordinator()
     let appGateController = AppGateController()
     let profileSwitcherController = NativeProfileSwitcherController()
@@ -658,7 +668,7 @@ final class AppNavigationCoordinator: ObservableObject {
     }
 
     private var allCoordinators: [TabNavigationCoordinator] {
-        [homeCoordinator, searchCoordinator, libraryCoordinator, settingsCoordinator]
+        [homeCoordinator, searchCoordinator, libraryCoordinator, socialCoordinator, settingsCoordinator]
     }
 
     func coordinator(for tab: NuvioAppTab) -> TabNavigationCoordinator {
@@ -666,6 +676,7 @@ final class AppNavigationCoordinator: ObservableObject {
         case .home: return homeCoordinator
         case .search: return searchCoordinator
         case .library: return libraryCoordinator
+        case .social: return socialCoordinator
         case .settings: return settingsCoordinator
         }
     }
@@ -673,6 +684,15 @@ final class AppNavigationCoordinator: ObservableObject {
     func activateTab(named tabName: String) {
         guard let tab = NuvioAppTab.from(kotlinName: tabName) else { return }
         if tab == .home || isAppReady {
+            if tab == .social {
+                // Programmatic Social selection (notification, guest sign-in return) lands on
+                // the tab root. A live room/player keeps its route so a notification cannot end
+                // playback; explicit profile/list pushes still use `push` directly.
+                let social = coordinator(for: .social)
+                if !isPlaybackRoute(social.path.last?.route) {
+                    social.popToRoot()
+                }
+            }
             selectedTab = tab
         }
     }
@@ -685,6 +705,7 @@ final class AppNavigationCoordinator: ObservableObject {
         home: String,
         search: String,
         library: String,
+        social: String,
         profile: String,
         switchProfile: String,
         addProfile: String
@@ -693,6 +714,7 @@ final class AppNavigationCoordinator: ObservableObject {
             .home: home,
             .search: search,
             .library: library,
+            .social: social,
             .settings: profile,
         ]
         localizedSwitchProfileTitle = switchProfile
@@ -787,11 +809,12 @@ struct NativeNavComposeView: UIViewControllerRepresentable {
             onActivate: { tabName in
                 appCoordinator.activateTab(named: tabName)
             },
-            onTabTitles: { home, search, library, profile, switchProfile, addProfile in
+            onTabTitles: { home, search, library, social, profile, switchProfile, addProfile in
                 appCoordinator.updateTabTitles(
                     home: home,
                     search: search,
                     library: library,
+                    social: social,
                     profile: profile,
                     switchProfile: switchProfile,
                     addProfile: addProfile
@@ -1342,6 +1365,11 @@ struct NativeNavContentView: View {
                 }
                 if newTab == appCoordinator.selectedTab {
                     NativeTabBridgeKt.nativeTabSelect(tabName: newTab.rawValue)
+                    if newTab == .social {
+                        // Reselect returns the Social tab to its root; the Compose host receives
+                        // the same request and refreshes/scrolls the root surface.
+                        appCoordinator.coordinator(for: .social).popToRoot()
+                    }
                     return
                 }
                 if appCoordinator.isAppReady || newTab == .home {
@@ -1349,6 +1377,13 @@ struct NativeNavContentView: View {
                 }
             }
         )
+    }
+
+    private func socialBadge(_ tab: NuvioAppTab) -> Text? {
+        guard tab == .social else { return nil }
+        let count = iconStore.socialUnreadBadge
+        guard count > 0 else { return nil }
+        return Text(count > 99 ? "99+" : "\(count)")
     }
 
     private var legacyTabs: some View {
@@ -1377,6 +1412,7 @@ struct NativeNavContentView: View {
                         )
                     }
                 }
+                .badge(socialBadge(tab))
                 .tag(tab)
             }
         }
@@ -1449,6 +1485,7 @@ struct NativeNavContentView: View {
                             )
                         }
                     }
+                    .badge(socialBadge(tab))
                 }
             }
         }
