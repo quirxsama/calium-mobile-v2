@@ -6,8 +6,10 @@ Quirx.
 
 ## Status
 
-- **Pre-release and source-only.** Calium has no release channel: no Play Store, App Store, APK,
-  IPA, AltStore/SideStore feed, or published CI artifact.
+- **Private pre-release.** The repository is not public yet. Every push to `main` runs the
+  release workflow, builds a signed Android APK split by ABI, and publishes it on the GitHub
+  Releases page with notes taken from the commit messages. There is no Play Store or App Store
+  listing.
 - No Nuvio download, store, or support link applies to Calium. Upstream links install upstream
   Nuvio, not this fork.
 - Verification is host tests plus a fixture debug build in CI. Runtime verification is
