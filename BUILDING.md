@@ -53,7 +53,7 @@ runtime config. Do not put production values in the repository.
 
 ## CI
 
-`.github/workflows/ci.yml` is the only active workflow. One `verify` job runs on
+`.github/workflows/ci.yml` is the verification workflow. One `verify` job runs on
 `ubuntu-latest`:
 
 1. Installs `platforms;android-37.1` and `build-tools;37.0.0` explicitly.
@@ -75,7 +75,10 @@ GitHub's `bash -o pipefail` turns the expected SIGPIPE exit of `yes` into a step
 
 The inherited Nuvio release, store-feed, iOS, PR-build and issue-triage workflows were removed
 because they depend on Nuvio releases, Nuvio repository secrets, or GitHub runners this fork does
-not have (`xcode-27`).
+not have (`xcode-27`). A Calium-owned `release.yml` replaces the inherited release workflow: on
+each non-documentation push to `main` it builds the signed `full` release, verifies the APK
+identity and signature, and publishes a GitHub Release with the ABI APKs and
+`release-sha256.txt`. It uses a Calium release keystore stored in repository secrets.
 
 Not covered by CI:
 
@@ -83,10 +86,9 @@ Not covered by CI:
   acceptance path.
 - iOS builds require macOS, Xcode 27 and the MPVKit submodule plus the pinned Nuvio Engine Apple
   XCFramework; no hosted runner is available.
-- Release APK/IPA signing requires a Calium keystore and store properties that are intentionally
-  not configured.
-- Play Store / TestFlight publication and sideload feeds are out of scope. Calium has no release
-  channel, and the upstream AltStore feed files were removed from this repository.
+- iOS signing and IPA distribution.
+- Play Store / TestFlight publication and sideload feeds. The upstream AltStore feed files were
+  removed from this repository.
 
 ## Reproducibility
 
