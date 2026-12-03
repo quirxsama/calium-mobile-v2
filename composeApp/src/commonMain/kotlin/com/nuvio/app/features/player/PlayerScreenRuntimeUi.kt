@@ -1,5 +1,15 @@
 package com.nuvio.app.features.player
 
+import nuvio.composeapp.generated.resources.Res
+import org.jetbrains.compose.resources.stringResource
+import androidx.compose.material3.Text
+import nuvio.composeapp.generated.resources.calium_clip_saved
+import kotlinx.coroutines.delay
+import com.nuvio.app.features.caliumcontent.CaliumContentIds
+import com.nuvio.app.features.caliumaccount.CaliumAccountRuntime
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.Snackbar
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -390,6 +400,26 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
         // replaying it when the player comes back to the foreground.
         if (isInPip) showFillerBanner = false
     }
+    val clipTarget = CaliumContentIds.resolvePlayback(activeVideoId, parentMetaId, activeSeasonNumber, activeEpisodeNumber)
+        ?.takeIf { CaliumAccountRuntime.components?.auth?.currentUser() != null }
+    var clipRange by remember(activeVideoId) { mutableStateOf<PlayerClipRange?>(null) }
+    var savedClipId by remember(activeVideoId) { mutableStateOf<String?>(null) }
+    val openClip: (() -> Unit)? = if (clipTarget != null && playbackSnapshot.durationMs >= 100L && !playbackSnapshot.isLoading) {
+        {
+            val duration = playbackSnapshot.durationMs
+            val end = displayedPositionMs.coerceIn(minOf(1000L, duration), duration)
+            clipRange = PlayerClipRange(duration, maxOf(0L, end - 15_000L), end)
+        }
+    } else null
+    val seekSource = remember(activeSourceUrl, activeSourceHeaders, p2pResolvedSourceUrl) {
+        PlayerSeekPreviewSource(p2pResolvedSourceUrl ?: activeSourceUrl, activeSourceHeaders)
+    }
+    LaunchedEffect(savedClipId) {
+        if (savedClipId != null) {
+            delay(3200)
+            savedClipId = null
+        }
+    }
     AnimatedVisibility(
         visible = (controlsVisible || folded || showParentalGuide || showFillerBanner) &&
             !playerControlsLocked && !isInPip && !(folded && isPanelOpen),
@@ -399,165 +429,170 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
         // measured video surface.
         modifier = Modifier.fillMaxSize(),
     ) {
-        PlayerControlsShell(
-            title = title,
-            streamTitle = activeStreamTitle,
-            providerName = activeProviderName,
-            seasonNumber = activeSeasonNumber,
-            episodeNumber = activeEpisodeNumber,
-            episodeTitle = activeEpisodeTitle,
-            playbackSnapshot = playbackSnapshot,
-            displayedPositionMs = displayedPositionMs,
-            metrics = metrics,
-            resizeMode = resizeMode,
-            isLocked = playerControlsLocked,
-            useLegacyLayout = playerSettingsUiState.useLegacyPlayerLayout,
-            showRemainingTime = showRemainingTime,
-            onRuntimeClick = { showRemainingTime = !showRemainingTime },
-            releaseInfo = metaUiState.meta?.takeIf { it.id == parentMetaId }?.releaseInfo,
-            badges = playerBadges,
-            hideDetails = activeSkipInterval != null && !skipIntervalDismissed,
-            onNextEpisodeClick = if (nextEpisodeInfo?.hasAired == true && !nextEpisodeAutoPlaySearching && nextEpisodeAutoPlayCountdown == null) {
-                {
-                    if (!partyBlocksControl()) playNextEpisode()
-                }
-            } else null,
-            onInteraction = { controlsActivityTick += 1 },
-            showPlaybackControls = controlsVisible,
-            onLockToggle = {
-                if (playerControlsLocked) unlockPlayerControls() else lockPlayerControls()
-            },
-            onBack = {
-                flushWatchProgress()
-                args.onBack()
-            },
-            onPartyClick = when {
-                caliumRoomSource != null -> {
-                    { openCaliumRoomFromPlayback() }
-                }
-                CaliumShellPolicy.caliumSessionEnabled -> null
-                hostedPartyAvailable -> {
-                    { openPartyPanel() }
-                }
-                else -> null
-            },
-            partyActive = partyActive,
-            onTogglePlayback = { togglePlayback() },
-            onSeekBack = { seekBy(-10_000L) },
-            onSeekForward = { seekBy(10_000L) },
-            onResizeModeClick = { cycleResizeMode() },
-            onSpeedClick = { cyclePlaybackSpeed() },
-            onSubtitleClick = {
-                refreshTracks()
-                showSubtitleModal = true
-            },
-            onAudioClick = {
-                refreshTracks()
-                if (isCaliumPlayback()) {
-                    scope.launch { refreshProvidedSourceStreams() }
-                }
-                showAudioModal = true
-            },
-            onVideoSettingsClick = if (isIos) {
-                {
-                    showVideoSettingsModal = true
-                    controlsVisible = true
-                }
-            } else {
-                null
-            },
-            onSourcesClick = if (activeVideoId != null) { { openSourcesPanel() } } else null,
-            onEpisodesClick = if (isSeries) { { openEpisodesPanel() } } else null,
-            chapters = chapters,
-            onChaptersClick = if (chapters.isNotEmpty()) { { openChaptersPanel() } } else null,
-            onOpenInExternalPlayer = args.onOpenInExternalPlayer
-                ?.takeUnless { ServerStreams.isServerSourceId(activeProviderAddonId) }
-                // A room owns this playback: leaving the in-app player would drop it out of sync.
-                ?.takeIf { args.roomSession == null }
-                ?.let { openExternal ->
-                {
-                    val loadedSubtitles = addonSubtitles
-                        .takeIf { it.isNotEmpty() }
-                        ?.map { sub ->
-                            SubtitleInput(
-                                url = sub.url,
-                                name = buildString {
-                                    if (!sub.addonName.isNullOrBlank()) append("[${sub.addonName}] ")
-                                    append(sub.display)
-                                },
-                                lang = sub.language,
-                            )
-                        }
-                    PlayerStreamsRepository.pauseSearchForPlayback()
-                    openExternal(
-                        ExternalPlayerPlaybackRequest(
-                            sourceUrl = activeSourceUrl,
-                            title = title,
-                            streamTitle = activeStreamTitle,
-                            sourceHeaders = activeSourceHeaders,
-                            resumePositionMs = playbackSnapshot.positionMs,
-                            durationMs = playbackSnapshot.durationMs.takeIf { it > 0L },
-                            playbackSession = playbackSession,
-                            subtitles = loadedSubtitles,
-                            season = activeSeasonNumber,
-                            episode = activeEpisodeNumber,
-                            episodeTitle = activeEpisodeTitle,
-                        ),
-                    )
-                }
-            },
-            onSubmitIntroClick = if (
-                isSeries &&
-                playerSettingsUiState.introSubmitEnabled &&
-                playerSettingsUiState.introDbApiKey.isNotBlank()
-            ) {
-                { showSubmitIntroModal = true }
-            } else {
-                null
-            },
-            onSwitchEngineClick = null,
-            onStreamInfoClick = { openStreamInfo() },
-            parentalWarnings = parentalWarnings,
-            showParentalGuide = showParentalGuide,
-            onParentalGuideAnimationComplete = { showParentalGuide = false },
-            onScrubChange = { positionMs ->
-                if (canControlPlayback) {
-                    isScrubbingTimeline = true
-                    scrubbingPositionMs = positionMs
-                }
-            },
-            onScrubFinished = { positionMs ->
-                if (roomBlocksControl()) {
-                    isScrubbingTimeline = false
-                    scrubbingPositionMs = null
-                    return@PlayerControlsShell
-                }
-                val targetMs = if (isPartyControlLocked) ownSeekTarget(positionMs) else positionMs
-                if (targetMs == null) {
-                    isScrubbingTimeline = false
-                    scrubbingPositionMs = null
+        CompositionLocalProvider(
+            LocalCreatePlayerClip provides openClip,
+            LocalPlayerSeekPreview provides seekSource,
+        ) {
+            PlayerControlsShell(
+                title = title,
+                streamTitle = activeStreamTitle,
+                providerName = activeProviderName,
+                seasonNumber = activeSeasonNumber,
+                episodeNumber = activeEpisodeNumber,
+                episodeTitle = activeEpisodeTitle,
+                playbackSnapshot = playbackSnapshot,
+                displayedPositionMs = displayedPositionMs,
+                metrics = metrics,
+                resizeMode = resizeMode,
+                isLocked = playerControlsLocked,
+                useLegacyLayout = playerSettingsUiState.useLegacyPlayerLayout,
+                showRemainingTime = showRemainingTime,
+                onRuntimeClick = { showRemainingTime = !showRemainingTime },
+                releaseInfo = metaUiState.meta?.takeIf { it.id == parentMetaId }?.releaseInfo,
+                badges = playerBadges,
+                hideDetails = activeSkipInterval != null && !skipIntervalDismissed,
+                onNextEpisodeClick = if (nextEpisodeInfo?.hasAired == true && !nextEpisodeAutoPlaySearching && nextEpisodeAutoPlayCountdown == null) {
+                    {
+                        if (!partyBlocksControl()) playNextEpisode()
+                    }
+                } else null,
+                onInteraction = { controlsActivityTick += 1 },
+                showPlaybackControls = controlsVisible,
+                onLockToggle = {
+                    if (playerControlsLocked) unlockPlayerControls() else lockPlayerControls()
+                },
+                onBack = {
+                    flushWatchProgress()
+                    args.onBack()
+                },
+                onPartyClick = when {
+                    caliumRoomSource != null -> {
+                        { openCaliumRoomFromPlayback() }
+                    }
+                    CaliumShellPolicy.caliumSessionEnabled -> null
+                    hostedPartyAvailable -> {
+                        { openPartyPanel() }
+                    }
+                    else -> null
+                },
+                partyActive = partyActive,
+                onTogglePlayback = { togglePlayback() },
+                onSeekBack = { seekBy(-10_000L) },
+                onSeekForward = { seekBy(10_000L) },
+                onResizeModeClick = { cycleResizeMode() },
+                onSpeedClick = { cyclePlaybackSpeed() },
+                onSubtitleClick = {
+                    refreshTracks()
+                    showSubtitleModal = true
+                },
+                onAudioClick = {
+                    refreshTracks()
+                    if (isCaliumPlayback()) {
+                        scope.launch { refreshProvidedSourceStreams() }
+                    }
+                    showAudioModal = true
+                },
+                onVideoSettingsClick = if (isIos) {
+                    {
+                        showVideoSettingsModal = true
+                        controlsVisible = true
+                    }
                 } else {
-                    finishTimelineScrub(targetMs)
-                    playerController?.seekTo(targetMs)
-                    scheduleProgressSyncAfterSeek()
-                    publishPartyPlayback(positionMs = targetMs)
-                    notifyRoomLocalSeeked(targetMs)
-                }
-            },
-            horizontalSafeInsets = horizontalSafeInsets,
-            showFillerBanner = showFillerBanner,
-            onFillerBannerFinished = { showFillerBanner = false },
-            modifier = modifier,
-            foldLayout = folded,
-            gestureController = gestureController,
-            onWake = {
-                controlsVisible = true
-                controlsActivityTick += 1
-            },
-            onOverlayAnchorChanged = { anchorHeight ->
-                hudTimelineAnchorHeight = anchorHeight
-            },
-        )
+                    null
+                },
+                onSourcesClick = if (activeVideoId != null) { { openSourcesPanel() } } else null,
+                onEpisodesClick = if (isSeries) { { openEpisodesPanel() } } else null,
+                chapters = chapters,
+                onChaptersClick = if (chapters.isNotEmpty()) { { openChaptersPanel() } } else null,
+                onOpenInExternalPlayer = args.onOpenInExternalPlayer
+                    ?.takeUnless { ServerStreams.isServerSourceId(activeProviderAddonId) }
+                    // A room owns this playback: leaving the in-app player would drop it out of sync.
+                    ?.takeIf { args.roomSession == null }
+                    ?.let { openExternal ->
+                    {
+                        val loadedSubtitles = addonSubtitles
+                            .takeIf { it.isNotEmpty() }
+                            ?.map { sub ->
+                                SubtitleInput(
+                                    url = sub.url,
+                                    name = buildString {
+                                        if (!sub.addonName.isNullOrBlank()) append("[${sub.addonName}] ")
+                                        append(sub.display)
+                                    },
+                                    lang = sub.language,
+                                )
+                            }
+                        PlayerStreamsRepository.pauseSearchForPlayback()
+                        openExternal(
+                            ExternalPlayerPlaybackRequest(
+                                sourceUrl = activeSourceUrl,
+                                title = title,
+                                streamTitle = activeStreamTitle,
+                                sourceHeaders = activeSourceHeaders,
+                                resumePositionMs = playbackSnapshot.positionMs,
+                                durationMs = playbackSnapshot.durationMs.takeIf { it > 0L },
+                                playbackSession = playbackSession,
+                                subtitles = loadedSubtitles,
+                                season = activeSeasonNumber,
+                                episode = activeEpisodeNumber,
+                                episodeTitle = activeEpisodeTitle,
+                            ),
+                        )
+                    }
+                },
+                onSubmitIntroClick = if (
+                    isSeries &&
+                    playerSettingsUiState.introSubmitEnabled &&
+                    playerSettingsUiState.introDbApiKey.isNotBlank()
+                ) {
+                    { showSubmitIntroModal = true }
+                } else {
+                    null
+                },
+                onSwitchEngineClick = null,
+                onStreamInfoClick = { openStreamInfo() },
+                parentalWarnings = parentalWarnings,
+                showParentalGuide = showParentalGuide,
+                onParentalGuideAnimationComplete = { showParentalGuide = false },
+                onScrubChange = { positionMs ->
+                    if (canControlPlayback) {
+                        isScrubbingTimeline = true
+                        scrubbingPositionMs = positionMs
+                    }
+                },
+                onScrubFinished = { positionMs ->
+                    if (roomBlocksControl()) {
+                        isScrubbingTimeline = false
+                        scrubbingPositionMs = null
+                        return@PlayerControlsShell
+                    }
+                    val targetMs = if (isPartyControlLocked) ownSeekTarget(positionMs) else positionMs
+                    if (targetMs == null) {
+                        isScrubbingTimeline = false
+                        scrubbingPositionMs = null
+                    } else {
+                        finishTimelineScrub(targetMs)
+                        playerController?.seekTo(targetMs)
+                        scheduleProgressSyncAfterSeek()
+                        publishPartyPlayback(positionMs = targetMs)
+                        notifyRoomLocalSeeked(targetMs)
+                    }
+                },
+                horizontalSafeInsets = horizontalSafeInsets,
+                showFillerBanner = showFillerBanner,
+                onFillerBannerFinished = { showFillerBanner = false },
+                modifier = modifier,
+                foldLayout = folded,
+                gestureController = gestureController,
+                onWake = {
+                    controlsVisible = true
+                    controlsActivityTick += 1
+                },
+                onOverlayAnchorChanged = { anchorHeight ->
+                    hudTimelineAnchorHeight = anchorHeight
+                },
+            )
+        }
     }
     AnimatedVisibility(
         visible = folded && playerControlsLocked && !isInPip,
@@ -568,6 +603,18 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             onUnlock = { unlockPlayerControls() },
             modifier = modifier,
         )
+    }
+    val range = clipRange
+    if (range != null && clipTarget != null && !isInPip) {
+        PlayerClipEditor(clipTarget, range, onDismiss = { clipRange = null }) { clip ->
+            clipRange = null
+            savedClipId = clip.id
+        }
+    }
+    if (savedClipId != null && !isInPip) {
+        Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.TopCenter) {
+            Snackbar { Text(stringResource(Res.string.calium_clip_saved)) }
+        }
     }
 }
 

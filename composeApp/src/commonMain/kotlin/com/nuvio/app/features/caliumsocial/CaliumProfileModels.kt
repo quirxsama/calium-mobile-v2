@@ -1,5 +1,6 @@
 package com.nuvio.app.features.caliumsocial
 
+import com.nuvio.app.features.caliumclips.CaliumClip
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -22,6 +23,7 @@ internal data class CaliumProfileEnvelope(
     val followStatus: String? = null,
     val lists: List<CaliumProfileList> = emptyList(),
     val recentHistory: List<CaliumProfileHistoryItem> = emptyList(),
+    val clips: List<CaliumClip> = emptyList(),
     val historyVisible: Boolean = false,
     val restricted: Boolean = false,
     val error: String? = null,
@@ -198,6 +200,7 @@ internal data class CaliumProfile(
     val followStatus: CaliumFollowState,
     val lists: List<CaliumProfileList> = emptyList(),
     val recentHistory: List<CaliumProfileHistoryItem> = emptyList(),
+    val clips: List<CaliumClip> = emptyList(),
     val historyVisible: Boolean = false,
     val restricted: Boolean = false,
 ) {
@@ -240,6 +243,7 @@ internal fun CaliumProfileEnvelope.toProfile(): CaliumProfile {
         followStatus = CaliumFollowState.fromWire(followStatus),
         lists = lists,
         recentHistory = recentHistory,
+        clips = clips,
         historyVisible = historyVisible,
         restricted = restricted,
     )

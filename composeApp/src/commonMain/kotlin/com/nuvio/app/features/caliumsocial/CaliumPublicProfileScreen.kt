@@ -1,5 +1,7 @@
 package com.nuvio.app.features.caliumsocial
 
+import com.nuvio.app.features.caliumclips.CaliumProfileClips
+import nuvio.composeapp.generated.resources.calium_clips
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -434,6 +436,7 @@ private fun ProfileTabRow(selectedTab: Int, onSelect: (Int) -> Unit) {
         stringResource(Res.string.calium_profile_tab_lists),
         stringResource(Res.string.calium_profile_tab_about),
         stringResource(Res.string.calium_profile_tab_comments),
+        stringResource(Res.string.calium_clips),
     )
     Row(
         modifier = Modifier
@@ -501,6 +504,7 @@ private fun ProfileTabContent(
                 openList = openList,
             )
             2 -> AboutTab(profile)
+            4 -> CaliumProfileClips(profile.clips, profile.isOwner)
             else -> CommentsTab(
                 state = state,
                 onLoadMoreComments = onLoadMoreComments,

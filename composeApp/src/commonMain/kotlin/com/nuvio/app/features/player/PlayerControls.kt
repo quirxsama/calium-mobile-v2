@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -569,6 +570,15 @@ private fun PlayerHeader(
                             onClick = onOpenInExternalPlayer,
                         )
                     }
+                    LocalCreatePlayerClip.current?.let { createClip ->
+                        PlayerHeaderIconButton(
+                            icon = Icons.Rounded.ContentCut,
+                            contentDescription = stringResource(Res.string.calium_clip_create),
+                            buttonSize = metrics.headerIconSize + 16.dp,
+                            iconSize = metrics.headerIconSize,
+                            onClick = createClip,
+                        )
+                    }
                     if (onPartyClick != null) {
                         PlayerHeaderIconButton(
                             icon = Icons.Rounded.Groups,
@@ -872,29 +882,23 @@ internal fun PlayerSeekBar(
 ) {
     val seekDurationMs = durationMs.coerceAtLeast(1L)
     val seekDescription = stringResource(Res.string.player_seek_position)
-    var scrubPosition by remember { mutableStateOf<Long?>(null) }
     val seekState = remember(seekDurationMs) { SliderState(trackRange = 0f..seekDurationMs.toFloat()) }
     seekState.value = displayedPositionMs.coerceIn(0L, seekDurationMs).toFloat()
     Column(modifier = modifier) {
-        Slider(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(metrics.sliderTouchHeight)
-                .graphicsLayer(scaleY = metrics.sliderScaleY)
-                .semantics { contentDescription = seekDescription },
-            state = seekState,
-            onValueChange = { value ->
-                val position = value.toLong().coerceIn(0L, seekDurationMs)
-                scrubPosition = position
-                onScrubChange(position)
-            },
-            onValueChangeFinished = {
-                onScrubFinished((scrubPosition ?: displayedPositionMs).coerceIn(0L, seekDurationMs))
-                scrubPosition = null
-            },
-            enabled = durationMs > 0L,
-            track = { sliderState -> PlayerProgressTrack(sliderState, chapters, durationMs) },
-        )
+        SeekPreviewTimeline(durationMs, displayedPositionMs, onScrubChange, onScrubFinished) { gesture, onChange, onFinish ->
+            Slider(
+                modifier = gesture
+                    .fillMaxWidth()
+                    .height(metrics.sliderTouchHeight)
+                    .graphicsLayer(scaleY = metrics.sliderScaleY)
+                    .semantics { contentDescription = seekDescription },
+                state = seekState,
+                onValueChange = { onChange(it.toLong().coerceIn(0L, seekDurationMs)) },
+                onValueChangeFinished = onFinish,
+                enabled = durationMs > 0L,
+                track = { sliderState -> PlayerProgressTrack(sliderState, chapters, durationMs) },
+            )
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()

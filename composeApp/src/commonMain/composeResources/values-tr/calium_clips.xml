@@ -1,0 +1,22 @@
+<resources>
+    <string name="calium_clip_create">Klip al</string>
+    <string name="calium_clip_start">Başlangıç</string>
+    <string name="calium_clip_end">Bitiş</string>
+    <string name="calium_clip_duration">%1$s / 1:30</string>
+    <string name="calium_clip_title">Klip adı (isteğe bağlı)</string>
+    <string name="calium_clip_private">Özel</string>
+    <string name="calium_clip_public">Herkese açık</string>
+    <string name="calium_clip_save">Kaydet</string>
+    <string name="calium_clip_saving">Kaydediliyor…</string>
+    <string name="calium_clip_saved">Klip profiline kaydedildi</string>
+    <string name="calium_clip_error">Klip kaydedilemedi. Tekrar dene.</string>
+    <string name="calium_clips">Klipler</string>
+    <string name="calium_clip_empty">Henüz klip yok.</string>
+    <string name="calium_clip_delete">Klibi sil</string>
+    <string name="calium_clip_copy_link">Bağlantıyı kopyala</string>
+    <string name="calium_clip_copied">Bağlantı kopyalandı</string>
+    <string name="calium_clip_update_error">Klip güncellenemedi.</string>
+    <string name="player_precise_seek">Hassas sarma</string>
+    <string name="calium_clip_close">Kapat</string>
+    <string name="calium_clip_playback_error">Bu klip oynatılamıyor.</string>
+</resources>

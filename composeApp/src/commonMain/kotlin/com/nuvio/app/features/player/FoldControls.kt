@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -223,6 +224,13 @@ internal fun FoldControls(
                 description = stringResource(Res.string.compose_player_lock_controls),
                 onClick = onLockToggle,
             )
+            LocalCreatePlayerClip.current?.let { createClip ->
+                IconTile(
+                    icon = Icons.Rounded.ContentCut,
+                    description = stringResource(Res.string.calium_clip_create),
+                    onClick = interact(createClip),
+                )
+            }
             if (onPartyClick != null) {
                 IconTile(
                     icon = Icons.Rounded.Groups,

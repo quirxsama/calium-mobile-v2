@@ -1,0 +1,22 @@
+<resources>
+    <string name="calium_clip_create">Create clip</string>
+    <string name="calium_clip_start">Start</string>
+    <string name="calium_clip_end">End</string>
+    <string name="calium_clip_duration">%1$s / 1:30</string>
+    <string name="calium_clip_title">Clip title (optional)</string>
+    <string name="calium_clip_private">Private</string>
+    <string name="calium_clip_public">Public</string>
+    <string name="calium_clip_save">Save</string>
+    <string name="calium_clip_saving">Saving…</string>
+    <string name="calium_clip_saved">Clip saved to your profile</string>
+    <string name="calium_clip_error">Could not save clip. Try again.</string>
+    <string name="calium_clips">Clips</string>
+    <string name="calium_clip_empty">No clips yet.</string>
+    <string name="calium_clip_delete">Delete clip</string>
+    <string name="calium_clip_copy_link">Copy link</string>
+    <string name="calium_clip_copied">Link copied</string>
+    <string name="calium_clip_update_error">Could not update clip.</string>
+    <string name="player_precise_seek">Precise seek</string>
+    <string name="calium_clip_close">Close</string>
+    <string name="calium_clip_playback_error">This clip is unavailable.</string>
+</resources>

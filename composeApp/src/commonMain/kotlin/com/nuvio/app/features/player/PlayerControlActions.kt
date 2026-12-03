@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -73,6 +74,13 @@ internal fun PlayerToolbar(
                 description = stringResource(Res.string.cd_switch_player_engine),
                 icon = Icons.Rounded.SwapHoriz,
                 onClick = onSwitchEngineClick,
+            )
+        }
+        LocalCreatePlayerClip.current?.let { createClip ->
+            PlayerAction(
+                description = stringResource(Res.string.calium_clip_create),
+                icon = Icons.Rounded.ContentCut,
+                onClick = createClip,
             )
         }
         if (onPartyClick != null) {
