@@ -29,6 +29,7 @@ data class AppUpdate(
     val assetName: String,
     val assetUrl: String,
     val assetSizeBytes: Long?,
+    val versionCode: Long? = null,
 )
 
 data class AppUpdaterUiState(
@@ -53,7 +54,7 @@ class AppUpdaterController internal constructor(
     private val _uiState = MutableStateFlow(AppUpdaterUiState(updateChannel = preferences.channel.value))
     val uiState: StateFlow<AppUpdaterUiState> = _uiState.asStateFlow()
 
-    private var autoCheckStarted = false
+    private var lastAutoCheck: kotlin.time.TimeMark? = null
     private var updateCheckJob: Job? = null
     private var downloadJob: Job? = null
 
@@ -74,12 +75,13 @@ class AppUpdaterController internal constructor(
     }
 
     fun ensureAutoCheckStarted() {
-        if (autoCheckStarted || !AppFeaturePolicy.inAppUpdaterEnabled ||
+        if (lastAutoCheck?.elapsedNow()?.inWholeMinutes?.let { it < 15 } == true ||
+            !AppFeaturePolicy.inAppUpdaterEnabled ||
             !AppUpdaterPlatform.isSupported || AppUpdaterPlatform.isDebugBuild
         ) {
             return
         }
-        autoCheckStarted = true
+        lastAutoCheck = kotlin.time.TimeSource.Monotonic.markNow()
         checkForUpdates(force = false, showNoUpdateFeedback = false)
     }
 
@@ -112,7 +114,8 @@ class AppUpdaterController internal constructor(
             if (channel != preferences.channel.value) return@launch
 
             result.onSuccess { update ->
-                val remoteNewer = VersionUtils.isRemoteNewer(update.tag, AppVersionConfig.VERSION_NAME)
+                val remoteNewer = update.versionCode?.let { it > AppVersionConfig.VERSION_CODE.toLong() }
+                    ?: VersionUtils.isRemoteNewer(update.tag, AppVersionConfig.VERSION_NAME)
                 val ignored = ignoredTag != null && ignoredTag == update.tag
                 val shouldShowDialog = remoteNewer && (force || !ignored)
 

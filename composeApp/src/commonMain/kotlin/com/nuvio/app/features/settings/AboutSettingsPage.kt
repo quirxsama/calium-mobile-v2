@@ -62,7 +62,7 @@ internal fun LazyListScope.aboutSettingsContent(
                     isTablet = isTablet,
                     onClick = onLicensesAttributionsClick,
                 )
-                if (CaliumShellPolicy.upstreamUpdateFlowEnabled && onCheckForUpdatesClick != null) {
+                if (CaliumShellPolicy.caliumUpdateFlowEnabled && onCheckForUpdatesClick != null) {
                     SettingsGroupDivider(isTablet = isTablet)
                     UpdateChannelSettingsRow(isTablet = isTablet)
                     SettingsGroupDivider(isTablet = isTablet)
@@ -74,7 +74,7 @@ internal fun LazyListScope.aboutSettingsContent(
                         onClick = onCheckForUpdatesClick,
                     )
                 }
-                if (CaliumShellPolicy.upstreamUpdateFlowEnabled && onTestUpdateBannerClick != null) {
+                if (CaliumShellPolicy.caliumUpdateFlowEnabled && onTestUpdateBannerClick != null) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
                         title = stringResource(Res.string.updates_debug_test_title),

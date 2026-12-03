@@ -24,6 +24,10 @@ internal expect object DownloadsPlatformDownloader {
         onPaused: () -> Unit,
     ): DownloadsTaskHandle
 
+    val smartDownloadsSupported: Boolean
+    fun isOnDownloadWifi(): Boolean
+    fun smartDownloadUsageBytes(): Long
+
     fun availableBytes(): Long
 
     suspend fun estimateHlsBytes(url: String, headers: Map<String, String>): Long?

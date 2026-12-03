@@ -614,7 +614,7 @@ private fun MobileSettingsScreen(
                                 personalMediaAddonCopyEnabled = AppFeaturePolicy.personalMediaAddonCopyEnabled,
                                 liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
                                 switchProfileAvailable = onSwitchProfile != null,
-                                checkForUpdatesAvailable = CaliumShellPolicy.upstreamUpdateFlowEnabled && onCheckForUpdatesClick != null,
+                                checkForUpdatesAvailable = CaliumShellPolicy.caliumUpdateFlowEnabled && onCheckForUpdatesClick != null,
                             ).filter { it.target.isExposedInCaliumSearchTarget() }
                         },
                         isTablet = false,
@@ -1021,7 +1021,7 @@ private fun TabletSettingsScreen(
                                     personalMediaAddonCopyEnabled = AppFeaturePolicy.personalMediaAddonCopyEnabled,
                                     liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
                                     switchProfileAvailable = onSwitchProfile != null,
-                                    checkForUpdatesAvailable = CaliumShellPolicy.upstreamUpdateFlowEnabled && onCheckForUpdatesClick != null,
+                                    checkForUpdatesAvailable = CaliumShellPolicy.caliumUpdateFlowEnabled && onCheckForUpdatesClick != null,
                                 ).filter { it.target.isExposedInCaliumSearchTarget() }
                             },
                             isTablet = true,

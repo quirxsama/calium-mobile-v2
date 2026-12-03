@@ -178,6 +178,10 @@ internal actual object DownloadsPlatformDownloader {
         return handle
     }
 
+    actual val smartDownloadsSupported = false
+    actual fun isOnDownloadWifi(): Boolean = false
+    actual fun smartDownloadUsageBytes(): Long = 0L
+
     actual fun availableBytes(): Long =
         (iosFreeBytes() - DOWNLOAD_STORAGE_RESERVE -
             DownloadsRepository.uiState.value.items.uncommittedDownloadBytes()).coerceAtLeast(0L)

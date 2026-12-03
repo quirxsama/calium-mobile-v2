@@ -184,6 +184,7 @@ import com.nuvio.app.features.tracking.TrackingLibraryTab
 import com.nuvio.app.features.tracking.TrackingMembershipApplyResult
 import com.nuvio.app.features.tracking.TrackingProviderId
 import com.nuvio.app.features.tracking.toggleTrackingLibraryMembership
+import com.nuvio.app.features.downloads.SmartDownloads
 import com.nuvio.app.features.updater.AppUpdaterHost
 import com.nuvio.app.features.updater.AppUpdaterPlatform
 import com.nuvio.app.features.updater.rememberAppUpdaterController
@@ -257,6 +258,9 @@ internal fun MainAppContent(
             )
         }
         val appUpdaterController = rememberAppUpdaterController()
+        LaunchedEffect(ownsAppRuntime) {
+            if (ownsAppRuntime) SmartDownloads.observe()
+        }
         // Hosted Nuvio feature observers: notifications, collection sync and profile settings
         // sync all read hosted account state, so the Calium shell does not start them.
         if (ownsAppRuntime && !CaliumShellPolicy.caliumSessionEnabled) {

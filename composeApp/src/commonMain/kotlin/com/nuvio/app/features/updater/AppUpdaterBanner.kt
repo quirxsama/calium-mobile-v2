@@ -49,6 +49,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import com.nuvio.app.CaliumShellPolicy
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.ui.AppTheme
@@ -84,7 +86,7 @@ fun AppUpdaterHost(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    if (!CaliumShellPolicy.upstreamUpdateFlowEnabled ||
+    if (!CaliumShellPolicy.caliumUpdateFlowEnabled ||
         !AppFeaturePolicy.inAppUpdaterEnabled ||
         !AppUpdaterPlatform.isSupported
     ) {
@@ -95,9 +97,7 @@ fun AppUpdaterHost(
     val state by controller.uiState.collectAsStateWithLifecycle()
     var showReleaseNotes by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(controller) {
-        controller.ensureAutoCheckStarted()
-    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { controller.ensureAutoCheckStarted() }
     LaunchedEffect(state.update?.tag) {
         showReleaseNotes = false
     }

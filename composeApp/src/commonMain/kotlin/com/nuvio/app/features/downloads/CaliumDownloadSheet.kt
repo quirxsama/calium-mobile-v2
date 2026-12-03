@@ -28,6 +28,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +62,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.calium_smart_download_enable
+import nuvio.composeapp.generated.resources.calium_smart_download_disable
+import nuvio.composeapp.generated.resources.calium_smart_download_preference
+import nuvio.composeapp.generated.resources.calium_smart_download_save
 import nuvio.composeapp.generated.resources.calium_download_already
 import nuvio.composeapp.generated.resources.calium_download_audio_section
 import nuvio.composeapp.generated.resources.calium_download_cancel_batch
@@ -147,6 +152,11 @@ fun CaliumDownloadSheet(
         )
     }
 
+    val smartSettings by SmartDownloads.settings.collectAsStateWithLifecycle()
+    val smartRule = smartSettings.series[meta.id]
+    if (DownloadsPlatformDownloader.smartDownloadsSupported) {
+        LaunchedEffect(meta.id) { SmartDownloads.ensureLoaded() }
+    }
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var optionsState by remember(meta.id, singleTarget.videoId) {
@@ -476,6 +486,33 @@ fun CaliumDownloadSheet(
                                     null
                                 },
                             )
+                        }
+                    }
+
+                    if (DownloadsPlatformDownloader.smartDownloadsSupported &&
+                        !isMovie && resolved != null && review == null && !isQueueing
+                    ) {
+                        FilterChip(
+                            selected = smartRule != null,
+                            onClick = { SmartDownloads.setRule(meta.id, resolved.takeIf { smartRule == null }) },
+                            label = {
+                                Text(stringResource(
+                                    if (smartRule == null) Res.string.calium_smart_download_enable
+                                    else Res.string.calium_smart_download_disable,
+                                ))
+                            },
+                        )
+                        if (smartRule != null) {
+                            Text(stringResource(
+                                Res.string.calium_smart_download_preference,
+                                smartRule.selection.audioLabel,
+                                smartRule.selection.qualityLabel,
+                            ))
+                            if (smartRule.selection != resolved) {
+                                TextButton(onClick = { SmartDownloads.setRule(meta.id, resolved) }) {
+                                    Text(stringResource(Res.string.calium_smart_download_save))
+                                }
+                            }
                         }
                     }
 

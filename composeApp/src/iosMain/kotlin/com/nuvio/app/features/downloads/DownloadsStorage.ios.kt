@@ -13,6 +13,12 @@ internal actual object DownloadsStorage {
         NSUserDefaults.standardUserDefaults.setObject(payload, forKey = ProfileScopedKey.of(payloadKey))
     }
 
+    actual fun loadSmartSettings(key: String): String? = NSUserDefaults.standardUserDefaults.stringForKey(key)
+
+    actual fun saveSmartSettings(key: String, payload: String) {
+        NSUserDefaults.standardUserDefaults.setObject(payload, forKey = key)
+    }
+
     actual fun loadParallelLimit(): Int =
         NSUserDefaults.standardUserDefaults.objectForKey("downloads.parallel_limit")
             ?.let { NSUserDefaults.standardUserDefaults.integerForKey("downloads.parallel_limit").toInt() } ?: 3

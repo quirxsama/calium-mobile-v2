@@ -37,4 +37,12 @@
     <string name="calium_download_notification_progress">%1$d downloading • %2$d waiting</string>
     <string name="calium_download_notification_inactive">%1$d paused • %2$d failed</string>
     <string name="calium_download_skipped_preflight">%1$d already in downloads • %2$d unavailable • %3$d failed</string>
+    <string name="calium_update_invalid_apk">The APK does not match the installed Calium app or is not newer.</string>
+    <string name="calium_smart_download_enable">Keep next episode on Wi-Fi</string>
+    <string name="calium_smart_download_disable">Stop keeping next episode</string>
+    <string name="calium_smart_download_preference">Smart downloads · %1$s · %2$s</string>
+    <string name="calium_smart_download_save">Save smart download preferences</string>
+    <string name="calium_smart_download_budget">Smart download storage budget</string>
+    <string name="calium_smart_download_budget_amount">%1$d GB</string>
+    <string name="calium_smart_download_waiting_network">Waiting for unmetered Wi-Fi</string>
 </resources>

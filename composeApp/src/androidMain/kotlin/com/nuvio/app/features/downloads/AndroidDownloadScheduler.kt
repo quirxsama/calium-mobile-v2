@@ -53,16 +53,20 @@ internal class AndroidDownloadScheduler(val context: Context) {
         val previous = store.get(item.fileName)
         val transfer = store.begin(item)
         val existing = previous?.generation == transfer.generation
-        if (existing && Build.VERSION.SDK_INT >= 34) return transfer
+        if (existing && usesUserInitiatedJob(transfer)) return transfer
         try {
-            if (Build.VERSION.SDK_INT >= 34) {
+            if (Build.VERSION.SDK_INT >= 34 && usesUserInitiatedJob(transfer)) {
                 check(jobScheduler().schedule(buildJob(transfer)) == JobScheduler.RESULT_SUCCESS) {
                     "Android could not start the download. Open the app and try again."
                 }
             } else {
                 val work = OneTimeWorkRequestBuilder<DownloadsTransferWorker>()
                     .setInputData(workDataOf(FILE_NAME to item.fileName, GENERATION to transfer.generation))
-                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                    .setConstraints(
+                        Constraints.Builder().setRequiredNetworkType(
+                            if (item.smartDownload) NetworkType.UNMETERED else NetworkType.CONNECTED,
+                        ).build(),
+                    )
                     .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                     .build()
                 val operation = WorkManager.getInstance(context).enqueueUniqueWork(
@@ -107,6 +111,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 item.copy(status = DownloadStatus.Paused, errorMessage = null)
             } else item
         if (transfer.item.status == DownloadStatus.Downloading && Build.VERSION.SDK_INT >= 34 &&
+            usesUserInitiatedJob(transfer) &&
             jobScheduler().getPendingJob(transfer.jobId) == null) {
             pause(item.fileName)
             transfer = store.get(item.fileName) ?: transfer
@@ -141,8 +146,11 @@ internal class AndroidDownloadScheduler(val context: Context) {
         }
     }
 
+    private fun usesUserInitiatedJob(transfer: AndroidDownloadTransfer): Boolean =
+        Build.VERSION.SDK_INT >= 34 && !transfer.item.smartDownload
+
     private fun cancelScheduled(transfer: AndroidDownloadTransfer) {
-        if (Build.VERSION.SDK_INT >= 34) jobScheduler().cancel(transfer.jobId)
+        if (Build.VERSION.SDK_INT >= 34 && usesUserInitiatedJob(transfer)) jobScheduler().cancel(transfer.jobId)
         else WorkManager.getInstance(context).cancelUniqueWork(workName(transfer))
     }
 
@@ -166,7 +174,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                         }
                         val next = store.transfers.value.values
                             .filter { it.item.status == DownloadStatus.Downloading && it.generation !in active }
-                            .filter { it.retryCount == 0 || it.generation in ready.value }
+                            .filter { (it.retryCount == 0 && !it.item.smartDownload) || it.generation in ready.value }
                             .minByOrNull(AndroidDownloadTransfer::queuePosition)
                         if (next?.generation != generation) return@withLock false
                         admitted = true
@@ -197,10 +205,13 @@ internal class AndroidDownloadScheduler(val context: Context) {
         val fileName = transfer.item.fileName
         if (!isActive(transfer)) return@withLock false
         val destination = File(directory, fileName)
-        val client = if (network != null) {
+        val transferNetwork = if (transfer.item.smartDownload) {
+            context.downloadWifiNetwork() ?: return@withLock true
+        } else network
+        val client = if (transferNetwork != null) {
             downloadHttpClient.newBuilder()
-                .socketFactory(network.socketFactory)
-                .dns { network.getAllByName(it).toList() }
+                .socketFactory(transferNetwork.socketFactory)
+                .dns { transferNetwork.getAllByName(it).toList() }
                 .connectionPool(ConnectionPool())
                 .build()
         } else downloadHttpClient
@@ -291,12 +302,15 @@ internal class AndroidDownloadScheduler(val context: Context) {
         } catch (error: Exception) {
             currentCoroutineContext().ensureActive()
             if (!isActive(transfer)) return@withLock false
+            if (transfer.item.smartDownload && context.downloadWifiNetwork() != transferNetwork) {
+                return@withLock true
+            }
             val retry = shouldRetryAndroidDownload(error, transfer.retryCount)
             if (retry) updateActive(transfer) { it.copy(retryCount = it.retryCount + 1) }
             else fail(transfer, error)
             retry
         } finally {
-            if (network != null) withContext(NonCancellable + Dispatchers.IO) { client.connectionPool.evictAll() }
+            if (transferNetwork != null) withContext(NonCancellable + Dispatchers.IO) { client.connectionPool.evictAll() }
         }
     }
 

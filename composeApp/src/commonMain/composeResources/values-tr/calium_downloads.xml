@@ -37,4 +37,12 @@
     <string name="calium_download_notification_progress">%1$d indiriliyor • %2$d bekliyor</string>
     <string name="calium_download_notification_inactive">%1$d duraklatıldı • %2$d başarısız</string>
     <string name="calium_download_skipped_preflight">%1$d zaten indirmelerde • %2$d kullanılamıyor • %3$d başarısız</string>
+    <string name="calium_update_invalid_apk">APK yüklü Calium uygulamasıyla eşleşmiyor veya daha yeni değil.</string>
+    <string name="calium_smart_download_enable">Sıradaki bölümü Wi-Fi ile indir</string>
+    <string name="calium_smart_download_disable">Akıllı indirmeyi kapat</string>
+    <string name="calium_smart_download_preference">Akıllı indirmeler · %1$s · %2$s</string>
+    <string name="calium_smart_download_save">Akıllı indirme tercihini kaydet</string>
+    <string name="calium_smart_download_budget">Akıllı indirmeler için alan sınırı</string>
+    <string name="calium_smart_download_budget_amount">%1$d GB</string>
+    <string name="calium_smart_download_waiting_network">Kotasız Wi-Fi bekleniyor</string>
 </resources>

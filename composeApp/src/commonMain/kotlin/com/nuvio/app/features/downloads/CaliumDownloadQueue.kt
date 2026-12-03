@@ -7,6 +7,7 @@ import com.nuvio.app.features.streams.StreamItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.serialization.Serializable
 
 /**
  * Result of one download-sheet queue attempt.
@@ -66,6 +67,7 @@ internal data class CaliumDownloadTarget(
 }
 
 /** Audio/quality pair selected in the sheet. */
+@Serializable
 internal data class CaliumDownloadSelection(
     val audioKey: String?,
     val audioLabel: String,

@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -36,6 +37,7 @@ import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioTypeScale
 import com.nuvio.app.core.ui.themePalette
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.calium_smart_download_waiting_network
 import nuvio.composeapp.generated.resources.action_resume
 import nuvio.composeapp.generated.resources.action_retry
 import nuvio.composeapp.generated.resources.compose_action_pause
@@ -78,7 +80,12 @@ internal fun ActiveDownloadRow(
                     color = tokens.colors.danger,
                 )
             } else {
-                StatusText(text = activeStatusText(item, speedBytesPerSecond))
+                val wifiAvailable by SmartDownloads.wifiAvailable.collectAsStateWithLifecycle()
+                StatusText(
+                    text = if (item.smartDownload && item.status == DownloadStatus.Downloading && !wifiAvailable) {
+                        stringResource(Res.string.calium_smart_download_waiting_network)
+                    } else activeStatusText(item, speedBytesPerSecond),
+                )
             }
         },
         trailing = {

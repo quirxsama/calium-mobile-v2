@@ -207,6 +207,7 @@ object DownloadsRepository {
         episodeThumbnail: String?,
         stream: StreamItem,
         estimatedBytes: Long? = null,
+        smartDownload: Boolean = false,
     ): DownloadEnqueueResult {
         ensureLoaded()
 
@@ -336,6 +337,7 @@ object DownloadsRepository {
             createdAtEpochMs = now,
             updatedAtEpochMs = now,
             estimatedBytes = estimatedBytes,
+            smartDownload = smartDownload,
         )
 
         currentItems.add(0, item)

@@ -7,8 +7,8 @@ package com.nuvio.app
  * editing the owning feature. See `docs/calium-shell-handoff.md` for the integration contract.
  */
 internal object CaliumShellPolicy {
-    /** Upstream Nuvio in-app updater: off in Calium, so no update check runs at startup. */
-    const val upstreamUpdateFlowEnabled: Boolean = false
+    /** Native Android update UI backed by the Calium release repository. */
+    const val caliumUpdateFlowEnabled: Boolean = true
 
     /**
      * The app gate follows the Calium account session instead of the hosted Nuvio/Supabase

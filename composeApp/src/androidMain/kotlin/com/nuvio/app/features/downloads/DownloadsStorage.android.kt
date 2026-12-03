@@ -25,6 +25,12 @@ internal actual object DownloadsStorage {
             ?.apply()
     }
 
+    actual fun loadSmartSettings(key: String): String? = preferences?.getString(key, null)
+
+    actual fun saveSmartSettings(key: String, payload: String) {
+        preferences?.edit()?.putString(key, payload)?.apply()
+    }
+
     actual fun loadParallelLimit(): Int = preferences?.getInt("parallel_limit", 3) ?: 3
     actual fun saveParallelLimit(limit: Int) {
         preferences?.edit()?.putInt("parallel_limit", limit)?.apply()

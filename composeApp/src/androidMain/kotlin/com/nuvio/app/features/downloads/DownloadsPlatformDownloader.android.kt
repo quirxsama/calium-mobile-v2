@@ -2,6 +2,9 @@ package com.nuvio.app.features.downloads
 
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +41,15 @@ internal actual object DownloadsPlatformDownloader {
         downloadScheduler?.store?.transfers?.value?.values?.toList().orEmpty()
 
     internal fun runningGenerations(): Set<String> = downloadScheduler?.runningGenerations.orEmpty()
+
+    actual val smartDownloadsSupported = true
+
+    actual fun isOnDownloadWifi(): Boolean = appContext?.downloadWifiNetwork() != null
+
+    actual fun smartDownloadUsageBytes(): Long = managedTransfers().asSequence()
+        .map { it.item }
+        .filter { it.smartDownload }
+        .sumOf { maxOf(it.totalBytes ?: it.estimatedBytes ?: 0L, it.downloadedBytes) }
 
     actual fun availableBytes(): Long {
         val scheduler = downloadScheduler ?: return 0L
@@ -160,4 +172,15 @@ private fun String.toLocalFileOrNull(): File? {
             File(this)
         }
     }.getOrNull()
+}
+
+internal fun Context.downloadWifiNetwork(): Network? {
+    val manager = getSystemService(ConnectivityManager::class.java) ?: return null
+    val network = manager.activeNetwork ?: return null
+    val capabilities = manager.getNetworkCapabilities(network) ?: return null
+    return network.takeIf {
+        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
 }

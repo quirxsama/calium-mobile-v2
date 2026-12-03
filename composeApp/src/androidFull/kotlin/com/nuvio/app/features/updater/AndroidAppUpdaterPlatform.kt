@@ -3,6 +3,8 @@ package com.nuvio.app.features.updater
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import androidx.core.content.pm.PackageInfoCompat
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -13,6 +15,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.calium_update_invalid_apk
 import nuvio.composeapp.generated.resources.updates_download_failed_http
 import nuvio.composeapp.generated.resources.updates_downloaded_file_missing
 import nuvio.composeapp.generated.resources.updates_empty_download_body
@@ -139,11 +142,13 @@ object AndroidAppUpdaterPlatform {
         context.startActivity(intent)
     }
 
+    @Suppress("DEPRECATION")
     fun installDownloadedApk(path: String): Result<Unit> = runCatching {
         val context = requireContext()
         val apkFile = File(path)
         check(apkFile.exists()) { runBlocking { getString(Res.string.updates_downloaded_file_missing) } }
 
+        verifyCaliumUpdate(context, apkFile)
         val apkUri = FileProvider.getUriForFile(
             context,
             "${context.packageName}.fileprovider",
@@ -156,6 +161,21 @@ object AndroidAppUpdaterPlatform {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         context.startActivity(intent)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun verifyCaliumUpdate(context: Context, apk: File) {
+        val packageManager = context.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+        val installed = packageManager.getPackageInfo(context.packageName, flags)
+        val update = packageManager.getPackageArchiveInfo(apk.absolutePath, flags)
+        val expected = if (Build.VERSION.SDK_INT >= 28) installed.signingInfo?.apkContentsSigners else installed.signatures
+        val actual = if (Build.VERSION.SDK_INT >= 28) update?.signingInfo?.apkContentsSigners else update?.signatures
+        check(
+            update != null && update.packageName == context.packageName &&
+                PackageInfoCompat.getLongVersionCode(update) > PackageInfoCompat.getLongVersionCode(installed) &&
+                !expected.isNullOrEmpty() && expected.toSet() == actual?.toSet(),
+        ) { runBlocking { getString(Res.string.calium_update_invalid_apk) } }
     }
 
     private fun preferences() = requireContext().getSharedPreferences(preferencesName, Context.MODE_PRIVATE)

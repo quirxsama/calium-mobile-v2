@@ -48,6 +48,8 @@ import com.nuvio.app.core.ui.nuvioTypeScale
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.calium_smart_download_budget
+import nuvio.composeapp.generated.resources.calium_smart_download_budget_amount
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.action_delete
 import nuvio.composeapp.generated.resources.action_delete_confirm_message
@@ -99,6 +101,7 @@ fun DownloadsScreen(
 
     LaunchedEffect(Unit) { DownloadParallelism.initialize() }
     val parallelLimit by DownloadParallelism.limit.collectAsStateWithLifecycle()
+    val smartSettings by SmartDownloads.settings.collectAsStateWithLifecycle()
     var showParallelLimit by rememberSaveable { mutableStateOf(false) }
     var selectedShowId by rememberSaveable(initialShowId) { mutableStateOf(initialShowId) }
     var actionsItemId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -124,16 +127,27 @@ fun DownloadsScreen(
             onDismissRequest = { showParallelLimit = false },
             title = { Text(stringResource(Res.string.calium_download_parallel_limit)) },
             text = {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DownloadParallelism.range.forEach { limit ->
-                        FilterChip(
-                            selected = parallelLimit == limit,
-                            onClick = {
-                                DownloadParallelism.set(limit)
-                                showParallelLimit = false
-                            },
-                            label = { Text(limit.toString()) },
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DownloadParallelism.range.forEach { limit ->
+                            FilterChip(
+                                selected = parallelLimit == limit,
+                                onClick = { DownloadParallelism.set(limit) },
+                                label = { Text(limit.toString()) },
+                            )
+                        }
+                    }
+                    if (DownloadsPlatformDownloader.smartDownloadsSupported) {
+                        Text(stringResource(Res.string.calium_smart_download_budget))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(1, 2, 4, 8).forEach { gib ->
+                                FilterChip(
+                                    selected = smartSettings.budgetGiB == gib,
+                                    onClick = { SmartDownloads.setBudget(gib) },
+                                    label = { Text(stringResource(Res.string.calium_smart_download_budget_amount, gib)) },
+                                )
+                            }
+                        }
                     }
                 }
             },

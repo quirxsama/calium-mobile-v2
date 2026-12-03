@@ -27,6 +27,7 @@ internal data class GitHubAssetDto(
     val name: String,
     @SerialName("browser_download_url") val browserDownloadUrl: String,
     val size: Long? = null,
+    val state: String? = null,
     @SerialName("content_type") val contentType: String? = null,
 )
 
@@ -39,17 +40,13 @@ internal object AppUpdaterRepository {
     }
 
     suspend fun getLatestChannelUpdate(channel: UpdateChannel): Result<AppUpdate> = runCatching {
-        // The release feed below belongs to NuvioMedia/NuvioMobile. Calium has no release
-        // channel, so no build may reach it even if a future surface calls this repository.
-        if (!CaliumShellPolicy.upstreamUpdateFlowEnabled) {
-            error("In-app updates are disabled for Calium builds.")
-        }
+        check(CaliumShellPolicy.caliumUpdateFlowEnabled)
         val response = httpRequestRaw(
             method = "GET",
-            url = "https://api.github.com/repos/NuvioMedia/NuvioMobile/${releasePath(channel)}",
+            url = "https://api.github.com/repos/quirxsama/calium-mobile-v2/releases?per_page=30",
             headers = mapOf(
                 "Accept" to "application/vnd.github+json",
-                "User-Agent" to "NuvioMobile",
+                "User-Agent" to "CaliumMobile",
             ),
             body = "",
         )
@@ -58,9 +55,45 @@ internal object AppUpdaterRepository {
         if (response.status !in 200..299) {
             error(getString(Res.string.updates_github_api_error, response.status))
         }
-        selectUpdate(response.body, channel, AppUpdaterPlatform.getSupportedAbis())
+        selectCaliumUpdate(response.body, channel)
             ?: throw NoChannelReleaseException()
     }
+
+    private val caliumTag = Regex("""v(\d+\.\d+\.\d+)-(\d+)""")
+    private val caliumTitle = Regex("""Calium (\d+\.\d+\.\d+) \((\d+)\) · build (\d+)""")
+    private const val universalApk = "androidApp-full-universal-release.apk"
+
+    internal fun selectCaliumUpdate(body: String, channel: UpdateChannel): AppUpdate? =
+        json.decodeFromString<List<GitHubReleaseDto>>(body).asSequence()
+            .filter { !it.draft && (channel == UpdateChannel.BETA || !it.prerelease) }
+            .mapNotNull { release ->
+                val tag = release.tagName ?: return@mapNotNull null
+                val tagMatch = caliumTag.matchEntire(tag) ?: return@mapNotNull null
+                val title = release.name ?: return@mapNotNull null
+                val titleMatch = caliumTitle.matchEntire(title) ?: return@mapNotNull null
+                if (tagMatch.groupValues[1] != titleMatch.groupValues[1] ||
+                    tagMatch.groupValues[2] != titleMatch.groupValues[3]) return@mapNotNull null
+                val versionCode = titleMatch.groupValues[2].toLongOrNull()?.takeIf { it > 0 } ?: return@mapNotNull null
+                val build = tagMatch.groupValues[2].toLongOrNull() ?: return@mapNotNull null
+                val repoUrl = "https://github.com/quirxsama/calium-mobile-v2/releases"
+                val assetUrl = "$repoUrl/download/$tag/$universalApk"
+                val asset = release.assets.firstOrNull {
+                    it.name == universalApk && it.browserDownloadUrl == assetUrl &&
+                        it.state == "uploaded" && (it.size ?: 0L) > 0L
+                } ?: return@mapNotNull null
+                build to AppUpdate(
+                    tag = tag,
+                    title = title,
+                    notes = release.body.orEmpty(),
+                    releaseUrl = "$repoUrl/tag/$tag",
+                    assetName = asset.name,
+                    assetUrl = assetUrl,
+                    assetSizeBytes = asset.size,
+                    versionCode = versionCode,
+                )
+            }
+            .maxWithOrNull(compareBy<Pair<Long, AppUpdate>> { it.second.versionCode }.thenBy { it.first })
+            ?.second
 
     internal fun releasePath(channel: UpdateChannel): String = when (channel) {
         UpdateChannel.STABLE -> "releases/latest"
