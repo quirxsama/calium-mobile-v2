@@ -28,6 +28,7 @@ internal actual object DownloadsLiveStatusPlatform {
     internal const val summaryId = 0x43414C
     private var appContext: Context? = null
     private var items: List<DownloadItem> = emptyList()
+    private var lastState: Summary? = null
 
     @Synchronized
     fun initialize(context: Context) {
@@ -53,11 +54,13 @@ internal actual object DownloadsLiveStatusPlatform {
     }
 
     @Synchronized
-    internal fun refreshNotification() {
+    internal fun refreshNotification(force: Boolean = false) {
         val context = appContext ?: return
         if (!canPostNotifications(context)) return
         val manager = NotificationManagerCompat.from(context)
         val state = snapshot()
+        if (!force && state == lastState) return
+        lastState = state
         if (state.active.isEmpty() && state.paused == 0 && state.failed == 0) {
             manager.cancel(summaryId)
         } else {

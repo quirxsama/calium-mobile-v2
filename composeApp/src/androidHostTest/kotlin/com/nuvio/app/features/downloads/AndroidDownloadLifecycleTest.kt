@@ -3,7 +3,10 @@ package com.nuvio.app.features.downloads
 import android.app.job.JobInfo
 import org.robolectric.RuntimeEnvironment
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Rule
@@ -39,6 +42,41 @@ class AndroidDownloadLifecycleTest {
         assertEquals(transfer.item.fileName, job.extras.getString(AndroidDownloadScheduler.FILE_NAME))
         assertEquals(DownloadsTransferJobService::class.java.name, job.service.className)
         assertEquals(2, job.extras.size())
+    }
+
+    @Test
+    fun startsInQueueOrderAndUsesThreeSlotsByDefault(): Unit = runBlocking {
+        val scheduler = AndroidDownloadScheduler(RuntimeEnvironment.getApplication())
+        withTimeout(5_000L) {
+            val release = CompletableDeferred<Unit>()
+            val transfers = (1..4).map { number ->
+                val name = "queue-$number.mkv"
+                scheduler.store.begin(downloadItem().copy(fileName = name)).also {
+                    scheduler.directory.mkdirs()
+                    File(scheduler.directory, name).writeText("existing data")
+                }
+            }
+            val started = mutableListOf<String>()
+            val firstThree = CompletableDeferred<Unit>()
+            val workers = transfers.reversed().map { transfer ->
+                launch {
+                    scheduler.execute(
+                        transfer,
+                        onStarted = {
+                            started.add(transfer.item.fileName)
+                            if (started.size == 3) firstThree.complete(Unit)
+                            release.await()
+                        },
+                        onProgress = {},
+                    )
+                }
+            }
+            firstThree.await()
+            assertEquals(transfers.take(3).map { it.item.fileName }, started.toList())
+            release.complete(Unit)
+            workers.forEach { it.join() }
+            assertEquals(transfers.map { it.item.fileName }, started)
+        }
     }
 
     @Test

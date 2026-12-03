@@ -28,7 +28,10 @@ internal actual object DownloadsPlatformDownloader {
     @Synchronized
     internal fun scheduler(context: Context): AndroidDownloadScheduler {
         appContext = context.applicationContext
-        return downloadScheduler ?: AndroidDownloadScheduler(context.applicationContext).also { downloadScheduler = it }
+        return downloadScheduler ?: AndroidDownloadScheduler(context.applicationContext).also {
+            DownloadsStorage.initialize(context.applicationContext)
+            downloadScheduler = it
+        }
     }
 
     internal fun managedTransfers(): List<AndroidDownloadTransfer> =

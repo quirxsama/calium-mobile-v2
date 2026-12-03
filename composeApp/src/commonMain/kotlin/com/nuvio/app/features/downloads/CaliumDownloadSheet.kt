@@ -52,6 +52,7 @@ import com.nuvio.app.features.caliumcontent.CaliumContentProvider
 import com.nuvio.app.features.caliumcontent.toStreamItems
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.details.components.isCaliumDownloadEligible
 import com.nuvio.app.features.streams.StreamItem
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -122,7 +123,7 @@ fun CaliumDownloadSheet(
             emptyList()
         } else {
             meta.videos
-                .filter { it.season == currentSeason }
+                .filter { it.season == currentSeason && it.isCaliumDownloadEligible(meta.id) }
                 .sortedBy { it.episode ?: Int.MAX_VALUE }
         }
     }
@@ -296,6 +297,7 @@ fun CaliumDownloadSheet(
             storageChanged = true
             return
         }
+        isQueueing = true
         var summary = plan.summary.copy(
             queued = 0,
             skippedExisting = plan.summary.skippedExisting + plan.items.size - newItems.size,

@@ -3,6 +3,8 @@ package com.nuvio.app.features.downloads
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
@@ -39,6 +41,11 @@ class DownloadsTransferWorker(context: Context, parameters: WorkerParameters) : 
             scheduler.fail(transfer, error)
             DownloadsLiveStatusPlatform.refreshNotification()
             return Result.failure()
+        } finally {
+            // WorkManager detaches each foreground worker independently, including its notification id.
+            Handler(Looper.getMainLooper()).postDelayed({
+                DownloadsLiveStatusPlatform.refreshNotification(force = true)
+            }, 500)
         }
     }
 }

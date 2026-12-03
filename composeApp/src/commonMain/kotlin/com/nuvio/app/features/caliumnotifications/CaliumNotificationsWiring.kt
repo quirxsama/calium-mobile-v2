@@ -19,6 +19,8 @@ import com.nuvio.app.features.downloads.buildCaliumDownloadCatalog
 import com.nuvio.app.features.downloads.selectCaliumDownloadStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -178,24 +180,26 @@ private object RepositoryCaliumAutoDownloadSink : CaliumAutoDownloadSink {
         if (!isCurrent()) return false
 
         val estimatedBytes = estimateDownloadBytes(stream) ?: return false
-        if (!isCurrent()) return false
-        val result = DownloadsRepository.enqueueFromStream(
-            contentType = "series",
-            videoId = CaliumContentIds.episodeVideoId(contentId, release.season, release.episode),
-            parentMetaId = contentId,
-            parentMetaType = "series",
-            title = release.animeTitle,
-            logo = null,
-            poster = release.poster,
-            background = null,
-            seasonNumber = release.season,
-            episodeNumber = release.episode,
-            episodeTitle = null,
-            episodeThumbnail = null,
-            stream = stream,
-            estimatedBytes = estimatedBytes,
-        )
-        return isCurrent() &&
-            (result == DownloadEnqueueResult.Started || result == DownloadEnqueueResult.Replaced)
+        return withContext(Dispatchers.Main.immediate) {
+            if (!isCurrent()) return@withContext false
+            val result = DownloadsRepository.enqueueFromStream(
+                contentType = "series",
+                videoId = CaliumContentIds.episodeVideoId(contentId, release.season, release.episode),
+                parentMetaId = contentId,
+                parentMetaType = "series",
+                title = release.animeTitle,
+                logo = null,
+                poster = release.poster,
+                background = null,
+                seasonNumber = release.season,
+                episodeNumber = release.episode,
+                episodeTitle = null,
+                episodeThumbnail = null,
+                stream = stream,
+                estimatedBytes = estimatedBytes,
+            )
+            isCurrent() &&
+                (result == DownloadEnqueueResult.Started || result == DownloadEnqueueResult.Replaced)
+        }
     }
 }

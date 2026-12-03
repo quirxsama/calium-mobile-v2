@@ -42,14 +42,14 @@ class DownloadsTransferJobService : JobService() {
                 val retry = scheduler.execute(
                     transfer = transfer,
                     network = params.network,
-                    onStarted = DownloadsLiveStatusPlatform::refreshNotification,
+                    onStarted = { DownloadsLiveStatusPlatform.refreshNotification() },
                 ) { updated ->
                     updated.item.totalBytes?.let { updateEstimatedNetworkBytes(params, it, 0L) }
                     updateTransferredNetworkBytes(params, updated.item.downloadedBytes, 0L)
                     DownloadsLiveStatusPlatform.refreshNotification()
                 }
                 jobFinished(params, retry)
-                DownloadsLiveStatusPlatform.refreshNotification()
+                DownloadsLiveStatusPlatform.refreshNotification(force = true)
             } finally {
                 if (runs[generation] === currentCoroutineContext()[Job]) runs.remove(generation)
             }

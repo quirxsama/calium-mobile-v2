@@ -31,14 +31,20 @@ internal suspend fun estimateDownloadBytes(stream: StreamItem): Long? {
 }
 
 internal suspend fun estimateDirectDownloadBytes(url: String, headers: Map<String, String>): Long? {
-    val length = estimateClient.prepareHead(url) {
-        headers.forEach { (name, value) -> header(name, value) }
-        header(HttpHeaders.AcceptEncoding, "identity")
-        timeout { requestTimeoutMillis = 5_000 }
-    }.execute { response ->
-        response.headers[HttpHeaders.ContentLength]?.toLongOrNull()?.takeIf {
-            response.status.value == 200 && it > 0L
+    val length = try {
+        estimateClient.prepareHead(url) {
+            headers.forEach { (name, value) -> header(name, value) }
+            header(HttpHeaders.AcceptEncoding, "identity")
+            timeout { requestTimeoutMillis = 5_000 }
+        }.execute { response ->
+            response.headers[HttpHeaders.ContentLength]?.toLongOrNull()?.takeIf {
+                response.status.value == 200 && it > 0L
+            }
         }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
     }
     if (length != null) return length
     return estimateClient.prepareGet(url) {

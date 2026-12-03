@@ -112,7 +112,8 @@ private val estimateHlsClient by lazy {
 internal suspend fun estimateAndroidHlsBytes(url: String, headers: Map<String, String>): Long? = coroutineScope {
     val playlist = loadHlsPlaylist(url, headers, estimateHlsClient)
     val segments = playlist.segmentUrls
-    val samples = listOf(0, segments.size / 2, segments.lastIndex).distinct().map { segments[it] }
+    val last = segments.lastIndex
+    val samples = listOf(last / 4, last / 2, last - last / 4).distinct().map { segments[it] }
     val sampleSizes = samples.map { segment ->
         async { estimateDirectDownloadBytes(segment, headers) }
     }.awaitAll().filterNotNull()
