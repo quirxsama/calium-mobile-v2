@@ -44,8 +44,8 @@ import org.jetbrains.compose.resources.stringResource
 internal fun CaliumProfileClips(
     clips: List<CaliumClip>,
     isOwner: Boolean,
+    onClipChanged: (CaliumClip, Boolean) -> Unit,
 ) {
-    var visibleClips by remember(clips) { mutableStateOf(clips) }
     var playing by remember { mutableStateOf<CaliumClip?>(null) }
     var deleting by remember { mutableStateOf<CaliumClip?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -59,11 +59,7 @@ internal fun CaliumProfileClips(
         scope.launch {
             try {
                 updateCaliumClip(clip, remove)
-                visibleClips = if (remove) {
-                    visibleClips.filterNot { it.id == clip.id }
-                } else {
-                    visibleClips.map { if (it.id == clip.id) it.copy(isPublic = !it.isPublic) else it }
-                }
+                onClipChanged(clip, remove)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -74,10 +70,10 @@ internal fun CaliumProfileClips(
         }
     }
 
-    if (visibleClips.isEmpty()) {
+    if (clips.isEmpty()) {
         Text(stringResource(Res.string.calium_clip_empty), Modifier.padding(12.dp))
     }
-    visibleClips.forEach { clip ->
+    clips.forEach { clip ->
         NuvioSurfaceCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
                 Row(

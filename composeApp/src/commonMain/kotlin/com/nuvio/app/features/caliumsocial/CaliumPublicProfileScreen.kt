@@ -1,6 +1,7 @@
 package com.nuvio.app.features.caliumsocial
 
 import com.nuvio.app.features.caliumclips.CaliumProfileClips
+import com.nuvio.app.features.caliumclips.CaliumClip
 import nuvio.composeapp.generated.resources.calium_clips
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -219,6 +220,7 @@ internal fun CaliumPublicProfileScreen(
                             scope.launch { repository.loadMoreProfileComments() }
                         },
                         onRetryComments = { scope.launch { repository.loadProfile(username) } },
+                        onClipChanged = repository::onProfileClipChanged,
                         openProfile = openProfile,
                         openList = openList,
                         openAnime = openAnime,
@@ -484,6 +486,7 @@ private fun ProfileTabContent(
     onToggleListLike: (String) -> Unit,
     onLoadMoreComments: () -> Unit,
     onRetryComments: () -> Unit,
+    onClipChanged: (CaliumClip, Boolean) -> Unit,
     openProfile: (String) -> Unit,
     openList: (String) -> Unit,
     openAnime: (String) -> Unit,
@@ -504,7 +507,7 @@ private fun ProfileTabContent(
                 openList = openList,
             )
             2 -> AboutTab(profile)
-            4 -> CaliumProfileClips(profile.clips, profile.isOwner)
+            4 -> CaliumProfileClips(profile.clips, profile.isOwner, onClipChanged)
             else -> CommentsTab(
                 state = state,
                 onLoadMoreComments = onLoadMoreComments,

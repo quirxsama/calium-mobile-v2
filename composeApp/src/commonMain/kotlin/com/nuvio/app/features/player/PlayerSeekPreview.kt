@@ -71,6 +71,7 @@ internal fun SeekPreviewTimeline(
     onChange: (Long) -> Unit,
     onFinish: (Long) -> Unit,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
     content: @Composable (Modifier, (Long) -> Unit, () -> Unit) -> Unit,
 ) {
     val source = LocalPlayerSeekPreview.current
@@ -120,7 +121,7 @@ internal fun SeekPreviewTimeline(
         }
     } else Modifier
 
-    Box {
+    Box(modifier) {
         content(
             precisionGesture,
             { position ->

@@ -127,7 +127,7 @@ internal fun PlayerTimeline(
     sliderState.value = displayedPositionMs.coerceIn(0L, durationMs).toFloat()
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        SeekPreviewTimeline(durationMs, displayedPositionMs, onScrubChange, onScrubFinished, enabled) { gesture, onChange, onFinish ->
+        SeekPreviewTimeline(durationMs, displayedPositionMs, onScrubChange, onScrubFinished, enabled, modifier) { gesture, onChange, onFinish ->
             Slider(
                 state = sliderState,
                 onValueChange = { onChange(it.toLong().coerceIn(0L, durationMs)) },
@@ -177,7 +177,7 @@ internal fun PlayerTimeline(
                             },
                     )
                 },
-                modifier = modifier.then(gesture)
+                modifier = gesture
                     .fillMaxWidth()
                     .height(24.dp)
                     .wrapContentHeight(Alignment.Bottom, unbounded = true)

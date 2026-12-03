@@ -1,5 +1,6 @@
 package com.nuvio.app.features.caliumsocial
 
+import com.nuvio.app.features.caliumclips.CaliumClip
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -256,6 +257,21 @@ internal class CaliumSocialRepository(
                     errorDetail = error.toCaliumRoomDetail("Profil yüklenemedi."),
                 )
             }
+        }
+    }
+
+    fun onProfileClipChanged(clip: CaliumClip, removed: Boolean) {
+        _profileState.update { state ->
+            val profile = state.profile ?: return@update state
+            if (!profile.isOwner) return@update state
+            val clips = profile.clips.mapNotNull { current ->
+                when {
+                    current.id != clip.id -> current
+                    removed -> null
+                    else -> current.copy(isPublic = !clip.isPublic)
+                }
+            }
+            state.copy(profile = profile.copy(clips = clips))
         }
     }
 
