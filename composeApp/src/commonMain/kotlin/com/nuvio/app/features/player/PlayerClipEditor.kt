@@ -37,7 +37,17 @@ import com.nuvio.app.features.caliumclips.saveCaliumClip
 import com.nuvio.app.features.caliumcontent.CaliumVideoRef
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import nuvio.composeapp.generated.resources.*
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.calium_clip_create
+import nuvio.composeapp.generated.resources.calium_clip_duration
+import nuvio.composeapp.generated.resources.calium_clip_end
+import nuvio.composeapp.generated.resources.calium_clip_error
+import nuvio.composeapp.generated.resources.calium_clip_private
+import nuvio.composeapp.generated.resources.calium_clip_public
+import nuvio.composeapp.generated.resources.calium_clip_save
+import nuvio.composeapp.generated.resources.calium_clip_saving
+import nuvio.composeapp.generated.resources.calium_clip_start
+import nuvio.composeapp.generated.resources.calium_clip_title
 import org.jetbrains.compose.resources.stringResource
 
 internal val LocalCreatePlayerClip = staticCompositionLocalOf<(() -> Unit)?> { null }

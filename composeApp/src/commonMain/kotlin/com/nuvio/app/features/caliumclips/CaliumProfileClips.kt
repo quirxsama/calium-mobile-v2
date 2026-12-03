@@ -29,7 +29,15 @@ import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.features.player.formatPlaybackTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import nuvio.composeapp.generated.resources.*
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.calium_clip_close
+import nuvio.composeapp.generated.resources.calium_clip_copied
+import nuvio.composeapp.generated.resources.calium_clip_copy_link
+import nuvio.composeapp.generated.resources.calium_clip_delete
+import nuvio.composeapp.generated.resources.calium_clip_empty
+import nuvio.composeapp.generated.resources.calium_clip_private
+import nuvio.composeapp.generated.resources.calium_clip_public
+import nuvio.composeapp.generated.resources.calium_clip_update_error
 import org.jetbrains.compose.resources.stringResource
 
 @Composable

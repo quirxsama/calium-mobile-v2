@@ -33,18 +33,18 @@ private class AndroidPlayerPreviewFrames(
 ) : PlayerPreviewFrames {
     private var extractor: ExperimentalFrameExtractor? = null
 
-    override suspend fun frame(positionMs: Long): ImageBitmap? {
+    override suspend fun frame(positionMs: Long, precise: Boolean): ImageBitmap? {
         if (source.url.startsWith("file:") || source.url.startsWith("content:") || source.url.startsWith("http://") || source.url.startsWith("https://")) {
             val remote = source.url.startsWith("http")
             if (remote && source.headers.isEmpty()) {
-                return media3Frame(positionMs)
+                return media3Frame(positionMs, precise)
             }
             return runInterruptible(frameIo) {
                 val retriever = MediaMetadataRetriever()
                 try {
                     if (remote) retriever.setDataSource(source.url, source.headers)
                     else retriever.setDataSource(context, android.net.Uri.parse(source.url))
-                    val option = MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+                    val option = if (precise) MediaMetadataRetriever.OPTION_CLOSEST else MediaMetadataRetriever.OPTION_CLOSEST_SYNC
                     val bitmap = if (Build.VERSION.SDK_INT >= 27) {
                         retriever.getScaledFrameAtTime(positionMs * 1000L, option, 256, 144)
                     } else {
@@ -63,7 +63,7 @@ private class AndroidPlayerPreviewFrames(
         return null
     }
 
-    private suspend fun media3Frame(positionMs: Long): ImageBitmap {
+    private suspend fun media3Frame(positionMs: Long, precise: Boolean): ImageBitmap {
         val decoder = extractor ?: ExperimentalFrameExtractor(
             context,
             ExperimentalFrameExtractor.Configuration.Builder()
@@ -74,7 +74,7 @@ private class AndroidPlayerPreviewFrames(
             it.setMediaItem(MediaItem.fromUri(source.url), listOf(Presentation.createForHeight(144)))
         }
         return suspendCancellableCoroutine { continuation ->
-            val pending = decoder.getFrame(positionMs)
+            val pending = decoder.getFrame(positionMs, if (precise) SeekParameters.EXACT else SeekParameters.CLOSEST_SYNC)
             pending.addListener({
                 val bitmap = try {
                     pending.get().bitmap.asImageBitmap()

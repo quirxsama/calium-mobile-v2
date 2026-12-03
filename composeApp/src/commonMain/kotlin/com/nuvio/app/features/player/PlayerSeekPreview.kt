@@ -15,9 +15,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -38,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.withTimeoutOrNull
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.player_precise_seek
@@ -50,7 +51,7 @@ internal data class PlayerSeekPreviewSource(val url: String, val headers: Map<St
 internal val LocalPlayerSeekPreview = staticCompositionLocalOf<PlayerSeekPreviewSource?> { null }
 
 internal interface PlayerPreviewFrames {
-    suspend fun frame(positionMs: Long): ImageBitmap?
+    suspend fun frame(positionMs: Long, precise: Boolean): ImageBitmap?
     fun close()
 }
 
@@ -69,6 +70,7 @@ internal fun SeekPreviewTimeline(
     displayedPosition: Long,
     onChange: (Long) -> Unit,
     onFinish: (Long) -> Unit,
+    enabled: Boolean = true,
     content: @Composable (Modifier, (Long) -> Unit, () -> Unit) -> Unit,
 ) {
     val source = LocalPlayerSeekPreview.current
@@ -76,7 +78,7 @@ internal fun SeekPreviewTimeline(
     val currentPosition by rememberUpdatedState(displayedPosition)
     val change by rememberUpdatedState(onChange)
     val finish by rememberUpdatedState(onFinish)
-    val precisionGesture = if (duration > 0L && source != null) {
+    val precisionGesture = if (enabled && duration > 0L && source != null) {
         Modifier.pointerInput(scrub) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -146,26 +148,28 @@ private fun TimelineFrame(source: PlayerSeekPreviewSource, position: Long, durat
     val extractor = rememberPlayerPreviewFrames(source)
     DisposableEffect(extractor) { onDispose(extractor::close) }
     val step = if (precise) 500L else 2000L
-    val sample = (position / step * step).coerceAtMost(duration - 1L)
-    val cache = remember(extractor) { LinkedHashMap<Long, ImageBitmap>() }
-    val frame by produceState<ImageBitmap?>(null, extractor, sample) {
-        // Keep the last frame while the extractor is catching up with the thumb.
-        val cached = cache[sample]
-        if (cached != null) {
-            value = cached
-        } else {
-            delay(85L)
-            val next = try {
-                withTimeoutOrNull(2500L) { extractor.frame(sample) }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                null
-            }
-            if (next != null) {
-                if (cache.size >= 18) cache.remove(cache.keys.first())
-                cache[sample] = next
-                value = next
+    val requestedFrame by rememberUpdatedState((position / step * step).coerceAtMost(duration - 1L) to precise)
+    val cache = remember(extractor) { LinkedHashMap<Pair<Long, Boolean>, ImageBitmap>() }
+    var frame by remember(extractor) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(extractor) {
+        // Finish the current decode while keeping only the latest queued thumb position.
+        snapshotFlow { requestedFrame }.conflate().collect { request ->
+            val cached = cache[request]
+            if (cached != null) {
+                frame = cached
+            } else {
+                val next = try {
+                    withTimeoutOrNull(2500L) { extractor.frame(request.first, request.second) }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    null
+                }
+                if (next != null) {
+                    if (cache.size >= 18) cache.remove(cache.keys.first())
+                    cache[request] = next
+                    frame = next
+                }
             }
         }
     }

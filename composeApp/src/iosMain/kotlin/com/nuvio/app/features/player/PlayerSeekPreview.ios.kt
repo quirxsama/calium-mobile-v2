@@ -28,7 +28,7 @@ internal actual fun rememberPlayerPreviewFrames(source: PlayerSeekPreviewSource)
 private class IosPlayerPreviewFrames(private val source: PlayerSeekPreviewSource) : PlayerPreviewFrames {
     private val io = Dispatchers.Default.limitedParallelism(1)
 
-    override suspend fun frame(positionMs: Long): ImageBitmap? = withContext(io) {
+    override suspend fun frame(positionMs: Long, precise: Boolean): ImageBitmap? = withContext(io) {
         val url = NSURL.URLWithString(source.url) ?: return@withContext null
         if (url.scheme !in setOf("https", "http", "file")) return@withContext null
         val options = if (source.headers.isEmpty()) null else mapOf<Any?, Any>(
@@ -38,8 +38,8 @@ private class IosPlayerPreviewFrames(private val source: PlayerSeekPreviewSource
         val generator = AVAssetImageGenerator(asset).apply {
             appliesPreferredTrackTransform = true
             maximumSize = CGSizeMake(256.0, 144.0)
-            requestedTimeToleranceBefore = CMTimeMake(1, 2)
-            requestedTimeToleranceAfter = CMTimeMake(1, 2)
+            requestedTimeToleranceBefore = CMTimeMake(if (precise) 0 else 1, 2)
+            requestedTimeToleranceAfter = CMTimeMake(if (precise) 0 else 1, 2)
         }
         val frame = generator.copyCGImageAtTime(CMTimeMake(positionMs, 1000), actualTime = null, error = null)
             ?: return@withContext null

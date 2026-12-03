@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
@@ -407,7 +408,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
     val openClip: (() -> Unit)? = if (clipTarget != null && playbackSnapshot.durationMs >= 100L && !playbackSnapshot.isLoading) {
         {
             val duration = playbackSnapshot.durationMs
-            val end = displayedPositionMs.coerceIn(minOf(1000L, duration), duration)
+            val end = displayedPositionMs.coerceIn(minOf(15_000L, duration), duration)
             clipRange = PlayerClipRange(duration, maxOf(0L, end - 15_000L), end)
         }
     } else null

@@ -3,6 +3,8 @@ package com.nuvio.app.features.caliumclips
 import com.nuvio.app.core.calium.CaliumDataMethod
 import com.nuvio.app.core.calium.CaliumDataRequest
 import com.nuvio.app.core.calium.CaliumRuntimeHolder
+import com.nuvio.app.features.caliumcontent.CaliumContentProvider
+import com.nuvio.app.features.caliumcontent.CaliumEpisodeSources
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -68,11 +70,11 @@ private data class ClipPlaybackEnvelope(val clip: ClipEpisode)
 @Serializable
 private data class ClipEpisode(val animeId: String, val season: Int, val episode: Int)
 
-internal suspend fun caliumClipSources(id: String): com.nuvio.app.features.caliumcontent.CaliumEpisodeSources {
+internal suspend fun caliumClipSources(id: String): CaliumEpisodeSources {
     val runtime = checkNotNull(CaliumRuntimeHolder.current)
     val response = runtime.data.get("/api/clips/$id")
     check(response.isSuccessful)
     val clip = clipJson.decodeFromString(ClipPlaybackEnvelope.serializer(), response.body).clip
-    return checkNotNull(com.nuvio.app.features.caliumcontent.CaliumContentProvider.source)
+    return checkNotNull(CaliumContentProvider.source)
         .episodeSources(clip.animeId, clip.season, clip.episode)
 }

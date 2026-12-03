@@ -29,20 +29,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
-import com.nuvio.app.features.caliumcontent.CaliumEpisodeSources
+import com.nuvio.app.features.caliumcontent.toStreamItems
+import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.player.PlatformPlayerSurface
 import com.nuvio.app.features.player.PlayerEngineController
 import com.nuvio.app.features.player.PlayerPlaybackSnapshot
 import com.nuvio.app.features.player.formatPlaybackTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import nuvio.composeapp.generated.resources.*
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.calium_clip_close
+import nuvio.composeapp.generated.resources.calium_clip_playback_error
+import nuvio.composeapp.generated.resources.compose_action_pause
+import nuvio.composeapp.generated.resources.detail_btn_play
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CaliumClipPlayback(clip: CaliumClip, onDismiss: () -> Unit) {
-    var sources by remember(clip.id) { mutableStateOf<CaliumEpisodeSources?>(null) }
+    var stream by remember(clip.id) { mutableStateOf<StreamItem?>(null) }
     var failed by remember(clip.id) { mutableStateOf(false) }
     var controller by remember(clip.id) { mutableStateOf<PlayerEngineController?>(null) }
     var snapshot by remember(clip.id) { mutableStateOf(PlayerPlaybackSnapshot()) }
@@ -50,8 +55,8 @@ internal fun CaliumClipPlayback(clip: CaliumClip, onDismiss: () -> Unit) {
     var ready by remember(clip.id) { mutableStateOf(clip.startMs == 0L) }
     LaunchedEffect(clip.id) {
         try {
-            sources = caliumClipSources(clip.id)
-            failed = sources?.groups?.none { it.items.isNotEmpty() } != false
+            stream = caliumClipSources(clip.id).toStreamItems().firstOrNull { it.playableDirectUrl != null }
+            failed = stream == null
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
@@ -69,7 +74,8 @@ internal fun CaliumClipPlayback(clip: CaliumClip, onDismiss: () -> Unit) {
             stopAtEnd()
         }
     }
-    val media = sources?.groups?.firstNotNullOfOrNull { group -> group.items.firstOrNull() }
+    val media = stream
+    val mediaUrl = media?.playableDirectUrl
     NuvioModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -81,10 +87,11 @@ internal fun CaliumClipPlayback(clip: CaliumClip, onDismiss: () -> Unit) {
         ) {
             Text(clip.title, style = MaterialTheme.typography.titleMedium)
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black), contentAlignment = Alignment.Center) {
-                if (media != null && !failed) {
+                if (media != null && mediaUrl != null && !failed) {
                     PlatformPlayerSurface(
-                        sourceUrl = media.link,
-                        streamType = media.type,
+                        sourceUrl = mediaUrl,
+                        streamType = media.streamType,
+                        externalSubtitles = media.externalSubtitles,
                         modifier = Modifier.fillMaxSize(),
                         playWhenReady = false,
                         initialPositionMs = clip.startMs,
