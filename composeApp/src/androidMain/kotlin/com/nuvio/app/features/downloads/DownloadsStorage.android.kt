@@ -12,6 +12,7 @@ internal actual object DownloadsStorage {
 
     fun initialize(context: Context) {
         preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
+        DownloadParallelism.initialize()
     }
 
     actual fun loadPayload(): String? =
@@ -22,5 +23,10 @@ internal actual object DownloadsStorage {
             ?.edit()
             ?.putString(ProfileScopedKey.of(payloadKey), payload)
             ?.apply()
+    }
+
+    actual fun loadParallelLimit(): Int = preferences?.getInt("parallel_limit", 3) ?: 3
+    actual fun saveParallelLimit(limit: Int) {
+        preferences?.edit()?.putInt("parallel_limit", limit)?.apply()
     }
 }

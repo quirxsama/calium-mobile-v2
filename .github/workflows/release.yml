@@ -95,7 +95,7 @@ jobs:
         run: |
           shopt -s nullglob
           apks=(androidApp/build/outputs/apk/full/release/*.apk)
-          test "${#apks[@]}" -gt 0
+          test -f androidApp/build/outputs/apk/full/release/androidApp-full-universal-release.apk
           aapt2="${ANDROID_HOME}/build-tools/${ANDROID_BUILD_TOOLS_VERSION}/aapt2"
           for apk in "${apks[@]}"; do
             "${aapt2}" dump badging "${apk}" | grep -F "package: name='com.calium.nuvio'"

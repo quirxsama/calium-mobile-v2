@@ -14,6 +14,7 @@ import com.nuvio.app.features.downloads.CaliumDownloadCatalog
 import com.nuvio.app.features.downloads.DownloadEnqueueResult
 import com.nuvio.app.features.downloads.DownloadsPlatformDownloader
 import com.nuvio.app.features.downloads.DownloadsRepository
+import com.nuvio.app.features.downloads.estimateDownloadBytes
 import com.nuvio.app.features.downloads.buildCaliumDownloadCatalog
 import com.nuvio.app.features.downloads.selectCaliumDownloadStream
 import kotlinx.coroutines.CancellationException
@@ -176,6 +177,8 @@ private object RepositoryCaliumAutoDownloadSink : CaliumAutoDownloadSink {
         val stream = selectCaliumDownloadStream(streams, selection, hlsSupported) ?: return false
         if (!isCurrent()) return false
 
+        val estimatedBytes = estimateDownloadBytes(stream) ?: return false
+        if (!isCurrent()) return false
         val result = DownloadsRepository.enqueueFromStream(
             contentType = "series",
             videoId = CaliumContentIds.episodeVideoId(contentId, release.season, release.episode),
@@ -190,6 +193,7 @@ private object RepositoryCaliumAutoDownloadSink : CaliumAutoDownloadSink {
             episodeTitle = null,
             episodeThumbnail = null,
             stream = stream,
+            estimatedBytes = estimatedBytes,
         )
         return isCurrent() &&
             (result == DownloadEnqueueResult.Started || result == DownloadEnqueueResult.Replaced)

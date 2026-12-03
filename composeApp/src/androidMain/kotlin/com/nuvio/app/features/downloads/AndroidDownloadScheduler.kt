@@ -29,6 +29,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -37,9 +41,14 @@ import okhttp3.ConnectionPool
 internal class AndroidDownloadScheduler(val context: Context) {
     val store = AndroidDownloadStore(File(context.filesDir, "download-transfers"))
     val directory = File(context.filesDir, "downloads")
+    private val running = MutableStateFlow<Set<String>>(emptySet())
+    private val ready = MutableStateFlow<Map<String, Int>>(emptyMap())
+    private val admission = Mutex()
+    val runningGenerations: Set<String> get() = running.value
     private val locks = ConcurrentHashMap<String, Mutex>()
     private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    @Synchronized
     fun enqueue(item: DownloadItem): AndroidDownloadTransfer {
         val previous = store.get(item.fileName)
         val transfer = store.begin(item)
@@ -64,7 +73,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                         operation.result.get()
                     } catch (error: Exception) {
                         fail(transfer, error)
-                        notifyCurrent(item.fileName)
+                        DownloadsLiveStatusPlatform.refreshNotification()
                     }
                 }, ContextCompat.getMainExecutor(context))
             }
@@ -80,7 +89,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
             .setUserInitiated(true)
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setPersisted(true)
-            .setEstimatedNetworkBytes(transfer.item.totalBytes ?: JobInfo.NETWORK_BYTES_UNKNOWN.toLong(), 0L)
+            .setEstimatedNetworkBytes(transfer.item.totalBytes ?: transfer.item.estimatedBytes ?: JobInfo.NETWORK_BYTES_UNKNOWN.toLong(), 0L)
             .setBackoffCriteria(30_000L, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
             .setExtras(PersistableBundle().apply {
                 putString(FILE_NAME, transfer.item.fileName)
@@ -112,14 +121,14 @@ internal class AndroidDownloadScheduler(val context: Context) {
             it.copy(item = it.item.copy(status = DownloadStatus.Paused, errorMessage = null))
         }
         cancelScheduled(transfer)
-        paused?.let { DownloadsLiveStatusPlatform.notifyTransfer(it.item) }
+        paused?.let { DownloadsLiveStatusPlatform.refreshNotification() }
     }
 
     fun remove(fileName: String) {
         val transfer = store.get(fileName)
         store.remove(fileName)
         transfer?.let(::cancelScheduled)
-        transfer?.let { DownloadsLiveStatusPlatform.removeNotification(it.item.id) }
+        DownloadsLiveStatusPlatform.refreshNotification()
         cleanupScope.launch {
             lock(fileName).withLock {
                 if (store.get(fileName) == null) {
@@ -138,6 +147,49 @@ internal class AndroidDownloadScheduler(val context: Context) {
     }
 
     suspend fun execute(
+        transfer: AndroidDownloadTransfer,
+        network: Network? = null,
+        onStarted: suspend () -> Unit = {},
+        onProgress: (AndroidDownloadTransfer) -> Unit,
+    ): Boolean {
+        val generation = transfer.generation
+        var admitted = false
+        ready.update { it + (generation to ((it[generation] ?: 0) + 1)) }
+        try {
+            combine(store.transfers, running, ready, DownloadParallelism.limit) { _, _, _, _ -> Unit }
+                .first {
+                    admission.withLock {
+                        if (!isActive(transfer)) return@withLock true
+                        val active = running.value
+                        if (generation in active || active.size >= DownloadParallelism.limit.value) {
+                            return@withLock false
+                        }
+                        val next = store.transfers.value.values
+                            .filter { it.item.status == DownloadStatus.Downloading && it.generation !in active }
+                            .filter { it.retryCount == 0 || it.generation in ready.value }
+                            .minByOrNull(AndroidDownloadTransfer::queuePosition)
+                        if (next?.generation != generation) return@withLock false
+                        admitted = true
+                        running.update { it + generation }
+                        true
+                    }
+                }
+            if (!admitted || !isActive(transfer)) return false
+            onStarted()
+            return executeTransfer(transfer, network, onProgress)
+        } finally {
+            ready.update {
+                val count = it.getValue(generation)
+                if (count == 1) it - generation else it + (generation to (count - 1))
+            }
+            if (admitted) {
+                running.update { it - generation }
+                DownloadsLiveStatusPlatform.refreshNotification()
+            }
+        }
+    }
+
+    private suspend fun executeTransfer(
         transfer: AndroidDownloadTransfer,
         network: Network? = null,
         onProgress: (AndroidDownloadTransfer) -> Unit,
@@ -174,6 +226,10 @@ internal class AndroidDownloadScheduler(val context: Context) {
                         sourceHeaders = activeItem.sourceHeaders,
                     ))
                 }
+            }
+            if (!destination.isFile) {
+                check(directory.isDirectory || directory.mkdirs()) { "Cannot create downloads directory" }
+                requireAndroidDownloadSpace(directory, activeItem.remainingEstimatedBytes())
             }
             DownloadSubtitles.prepare(activeItem, destination.toURI().toString())
             currentCoroutineContext().ensureActive()
@@ -254,9 +310,6 @@ internal class AndroidDownloadScheduler(val context: Context) {
         }
     }
 
-    fun notifyCurrent(fileName: String) {
-        store.get(fileName)?.let { DownloadsLiveStatusPlatform.notifyTransfer(it.item) }
-    }
 
     private fun updateActive(
         transfer: AndroidDownloadTransfer,

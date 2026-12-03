@@ -6,12 +6,18 @@ import kotlinx.cinterop.convert
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.calium_download_insufficient_storage
 import nuvio.composeapp.generated.resources.download_failed
 import nuvio.composeapp.generated.resources.downloads_error_finalize_file_failed
 import nuvio.composeapp.generated.resources.downloads_error_open_partial_file_failed
@@ -23,6 +29,8 @@ import platform.Foundation.NSError
 import platform.Foundation.NSDate
 import platform.Foundation.NSData
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSFileSystemFreeSize
+import platform.Foundation.NSNumber
 import platform.Foundation.NSHTTPURLResponse
 import platform.Foundation.NSHomeDirectory
 import platform.Foundation.NSMutableURLRequest
@@ -68,6 +76,9 @@ fun pauseDownloadsForAppBackground() {
 @OptIn(ExperimentalForeignApi::class)
 internal actual object DownloadsPlatformDownloader {
     actual val supportsHlsDownloads: Boolean = false
+    private val queue = MutableStateFlow<List<Any>>(emptyList())
+    private val running = MutableStateFlow<Set<Any>>(emptySet())
+    private var initialized = false
 
     actual fun start(
         request: DownloadPlatformRequest,
@@ -76,16 +87,30 @@ internal actual object DownloadsPlatformDownloader {
         onFailure: (message: String) -> Unit,
         onPaused: () -> Unit,
     ): DownloadsTaskHandle {
+        if (!initialized) {
+            DownloadParallelism.initialize()
+            initialized = true
+        }
+        val ticket = Any()
+        queue.update { it + ticket }
         val job = SupervisorJob()
-        val scope = CoroutineScope(job + Dispatchers.Default)
+        val scope = CoroutineScope(job + Dispatchers.Main)
         val handle = IosDownloadsTaskHandle(job)
 
-        scope.launch {
-            val downloadsDirectory = downloadsDirectoryPath()
-            val destinationPath = "$downloadsDirectory/${request.destinationFileName}"
-            val tempPath = "$downloadsDirectory/${request.destinationFileName}.part"
-
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
+                combine(queue, running, DownloadParallelism.limit) { _, _, _ -> Unit }.first {
+                    if (queue.value.firstOrNull() != ticket || running.value.size >= DownloadParallelism.limit.value) {
+                        false
+                    } else {
+                        running.update { it + ticket }
+                        queue.update { it - ticket }
+                        true
+                    }
+                }
+                val downloadsDirectory = downloadsDirectoryPath()
+                val destinationPath = "$downloadsDirectory/${request.destinationFileName}"
+                val tempPath = "$downloadsDirectory/${request.destinationFileName}.part"
                 val activeItem = DownloadSourceRefresher.refresh(request.item)
                 DownloadSubtitles.prepare(activeItem, NSURL.fileURLWithPath(destinationPath).absoluteString!!)
                 var resumeFromBytes = fileSizeOrNull(tempPath)?.coerceAtLeast(0L) ?: 0L
@@ -144,11 +169,20 @@ internal actual object DownloadsPlatformDownloader {
                 handle.cancelNativeTask()
             } catch (error: Throwable) {
                 onFailure(error.message ?: runBlocking { getString(Res.string.download_failed) })
+            } finally {
+                queue.update { it - ticket }
+                running.update { it - ticket }
             }
         }
 
         return handle
     }
+
+    actual fun availableBytes(): Long =
+        (iosFreeBytes() - DOWNLOAD_STORAGE_RESERVE -
+            DownloadsRepository.uiState.value.items.uncommittedDownloadBytes()).coerceAtLeast(0L)
+
+    actual suspend fun estimateHlsBytes(url: String, headers: Map<String, String>): Long? = null
 
     actual fun restoreItem(item: DownloadItem): DownloadItem =
         if (item.status == DownloadStatus.Downloading) {
@@ -281,6 +315,11 @@ private class IosDownloadDelegate(
                 contentLength = nextResult.contentLength,
             )
 
+            val remaining = totalBytesForResponse?.minus(startingBytesForResponse) ?: 1L
+            if (!hasSpace(remaining)) {
+                completionHandler(0L)
+                return
+            }
             outputFile = fopen(tempPath, if (isPartialResume) "ab" else "wb") ?: run {
                 fileError = IllegalStateException(runBlocking { getString(Res.string.downloads_error_open_partial_file_failed) })
                 null
@@ -305,6 +344,10 @@ private class IosDownloadDelegate(
         }
 
         val bytesToWrite = didReceiveData.length.toLong()
+        if (!hasSpace(bytesToWrite)) {
+            dataTask.cancel()
+            return
+        }
         val wrote = fwrite(
             didReceiveData.bytes,
             1.convert(),
@@ -331,16 +374,15 @@ private class IosDownloadDelegate(
     ) {
         closeOutputFile()
 
+        val error = fileError
+        if (error != null) {
+            completion.completeExceptionally(error)
+            return
+        }
         if (didCompleteWithError != null) {
             completion.completeExceptionally(
                 IllegalStateException(didCompleteWithError.localizedDescription),
             )
-            return
-        }
-
-        val error = fileError
-        if (error != null) {
-            completion.completeExceptionally(error)
             return
         }
 
@@ -350,6 +392,12 @@ private class IosDownloadDelegate(
     override fun URLSessionDidFinishEventsForBackgroundURLSession(session: NSURLSession) {
         val identifier = session.configuration.identifier ?: return
         backgroundSessionCompletionHandlers.remove(identifier)?.invoke()
+    }
+
+    private fun hasSpace(bytes: Long): Boolean {
+        if (bytes <= (iosFreeBytes() - DOWNLOAD_STORAGE_RESERVE).coerceAtLeast(0L)) return true
+        fileError = InsufficientDownloadStorage(runBlocking { getString(Res.string.calium_download_insufficient_storage) })
+        return false
     }
 
     private fun closeOutputFile() {
@@ -396,6 +444,11 @@ private fun NSURLResponse?.toDownloadResult(): IosDownloadResult {
             ?.takeIf { it > 0L },
     )
 }
+
+@OptIn(ExperimentalForeignApi::class)
+private fun iosFreeBytes(): Long =
+    (NSFileManager.defaultManager.attributesOfFileSystemForPath(NSHomeDirectory(), error = null)
+        ?.get(NSFileSystemFreeSize) as? NSNumber)?.longLongValue ?: 0L
 
 @OptIn(ExperimentalForeignApi::class)
 private fun downloadsDirectoryPath(): String {

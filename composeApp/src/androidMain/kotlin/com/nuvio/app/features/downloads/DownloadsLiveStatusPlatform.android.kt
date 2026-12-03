@@ -1,6 +1,7 @@
 package com.nuvio.app.features.downloads
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -14,251 +15,120 @@ import androidx.core.content.ContextCompat
 import com.nuvio.app.core.deeplink.buildDownloadsDeepLinkUrl
 import com.nuvio.app.features.settings.AppIconPlatform
 import kotlinx.coroutines.runBlocking
-import nuvio.composeapp.generated.resources.*
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.calium_download_notification_inactive
+import nuvio.composeapp.generated.resources.calium_download_notification_progress
+import nuvio.composeapp.generated.resources.compose_settings_root_downloads_title
+import nuvio.composeapp.generated.resources.downloads_channel_description
+import nuvio.composeapp.generated.resources.downloads_channel_name
 import org.jetbrains.compose.resources.getString
 
 internal actual object DownloadsLiveStatusPlatform {
     private const val channelId = "downloads_live_status"
-    private const val notificationsPrefName = "nuvio_download_live_notifications"
-    private const val trackedDownloadIdsKey = "tracked_download_ids"
-
+    internal const val summaryId = 0x43414C
     private var appContext: Context? = null
-    private val lastRenderStateById = mutableMapOf<String, RenderState>()
+    private var items: List<DownloadItem> = emptyList()
 
+    @Synchronized
     fun initialize(context: Context) {
+        if (appContext != null) return
         appContext = context.applicationContext
-        ensureNotificationChannel()
+        ensureNotificationChannel(context)
+        // Clear notifications left by older versions that posted one per transfer.
+        if (Build.VERSION.SDK_INT >= 23) {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            manager.activeNotifications
+                .filter { it.id != summaryId && (
+                    if (Build.VERSION.SDK_INT >= 26) it.notification.channelId == channelId
+                    else it.notification.category == NotificationCompat.CATEGORY_PROGRESS
+                    ) }
+                .forEach { manager.cancel(it.tag, it.id) }
+        }
     }
 
+    @Synchronized
     actual fun onItemsChanged(items: List<DownloadItem>) {
-        val context = appContext ?: return
-        if (!canPostNotifications(context)) return
-
-        val manager = NotificationManagerCompat.from(context)
-        val trackedBefore = preferences(context)
-            .getStringSet(trackedDownloadIdsKey, emptySet())
-            .orEmpty()
-            .toMutableSet()
-
-        val activeItems = items.filter { item ->
-            item.status == DownloadStatus.Downloading ||
-                item.status == DownloadStatus.Paused ||
-                item.status == DownloadStatus.Failed
-        }
-        val managedIds = DownloadsPlatformDownloader.managedTransfers().map { it.item.id }.toSet()
-
-        val trackedNow = managedIds.toMutableSet()
-        activeItems.filterNot { it.id in managedIds }.forEach { item ->
-            val renderState = RenderState(
-                status = item.status,
-                progressPercent = progressPercent(item),
-                downloadedBucket = item.downloadedBytes / (512L * 1024L),
-                totalBytes = item.totalBytes,
-                errorMessage = item.errorMessage,
-            )
-
-            val existingState = lastRenderStateById[item.id]
-            if (existingState == renderState) {
-                trackedNow += item.id
-                return@forEach
-            }
-
-            manager.notify(notificationId(item.id), buildNotification(context, item))
-            lastRenderStateById[item.id] = renderState
-            trackedNow += item.id
-        }
-
-        val staleIds = trackedBefore - trackedNow
-        staleIds.forEach { downloadId ->
-            manager.cancel(notificationId(downloadId))
-            lastRenderStateById.remove(downloadId)
-        }
-
-        preferences(context)
-            .edit()
-            .putStringSet(trackedDownloadIdsKey, trackedNow)
-            .apply()
+        this.items = items
+        refreshNotification()
     }
 
-    internal fun notifyTransfer(item: DownloadItem) {
+    @Synchronized
+    internal fun refreshNotification() {
         val context = appContext ?: return
         if (!canPostNotifications(context)) return
         val manager = NotificationManagerCompat.from(context)
-        if (item.status == DownloadStatus.Completed) {
-            removeNotification(item.id)
+        val state = snapshot()
+        if (state.active.isEmpty() && state.paused == 0 && state.failed == 0) {
+            manager.cancel(summaryId)
         } else {
-            val active = item.status == DownloadStatus.Downloading
-            manager.cancel(notificationId(if (active) "inactive:${item.id}" else item.id))
-            manager.notify(notificationId(if (active) item.id else "inactive:${item.id}"), buildNotification(context, item))
+            manager.notify(summaryId, buildNotification(context, state))
         }
     }
 
-    internal fun removeNotification(downloadId: String) {
-        val context = appContext ?: return
-        NotificationManagerCompat.from(context).apply {
-            cancel(notificationId(downloadId))
-            cancel(notificationId("inactive:$downloadId"))
-        }
+    @Synchronized
+    internal fun buildNotification(context: Context): Notification = buildNotification(context, snapshot())
+
+    private fun snapshot(): Summary {
+        val managed = DownloadsPlatformDownloader.managedTransfers()
+        val transfers = managed.associate { it.item.id to it.item }
+        val active = (items.associateBy(DownloadItem::id) + transfers).values
+        val running = DownloadsPlatformDownloader.runningGenerations()
+        return Summary(
+            active = active.filter { it.status == DownloadStatus.Downloading },
+            running = managed.count { it.generation in running && it.item.status == DownloadStatus.Downloading },
+            paused = active.count { it.status == DownloadStatus.Paused },
+            failed = active.count { it.status == DownloadStatus.Failed },
+        )
     }
 
-    internal fun buildNotification(context: Context, item: DownloadItem): android.app.Notification {
-        val subtitle = buildSubtitle(item)
+    private fun buildNotification(context: Context, state: Summary): Notification {
         val launchIntent = Intent().apply {
             component = AppIconPlatform.currentLauncherComponent(context)
             action = Intent.ACTION_VIEW
             data = android.net.Uri.parse(buildDownloadsDeepLinkUrl())
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                Intent.FLAG_ACTIVITY_SINGLE_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
-        val launchPendingIntent = PendingIntent.getActivity(
+        val launch = PendingIntent.getActivity(
             context,
-            notificationId(item.id),
+            summaryId,
             launchIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-
-        val notificationBuilder = NotificationCompat.Builder(context, channelId)
+        val subtitle = runBlocking {
+            if (state.active.isNotEmpty()) {
+                getString(
+                    Res.string.calium_download_notification_progress,
+                    state.running,
+                    (state.active.size - state.running).coerceAtLeast(0),
+                )
+            } else {
+                getString(Res.string.calium_download_notification_inactive, state.paused, state.failed)
+            }
+        }
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(com.nuvio.app.R.drawable.ic_notification_small)
-            .setContentTitle(item.title)
+            .setContentTitle(runBlocking { getString(Res.string.compose_settings_root_downloads_title) })
             .setContentText(subtitle)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(subtitle))
+            .setContentIntent(launch)
             .setOnlyAlertOnce(true)
-            .setContentIntent(launchPendingIntent)
+            .setOngoing(state.active.isNotEmpty())
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
 
-        when (item.status) {
-            DownloadStatus.Downloading -> {
-                notificationBuilder
-                    .setOngoing(true)
-                    .setPriority(NotificationCompat.PRIORITY_LOW)
-                    .addAction(
-                        0,
-                        runBlocking { getString(Res.string.compose_action_pause) },
-                        buildActionPendingIntent(
-                            context = context,
-                            action = DownloadsNotificationActionReceiver.actionPause,
-                            downloadId = item.id,
-                            fileName = item.fileName,
-                        ),
-                    )
-
-                val progress = progressPercent(item)
-                if (progress >= 0) {
-                    notificationBuilder.setProgress(100, progress, false)
-                } else {
-                    notificationBuilder.setProgress(100, 0, true)
-                }
-            }
-
-            DownloadStatus.Paused,
-            DownloadStatus.Failed,
-            DownloadStatus.Completed,
-            -> {
-                notificationBuilder
-                    .setOngoing(false)
-                    .setAutoCancel(false)
-                    .setPriority(
-                        if (item.status == DownloadStatus.Failed) {
-                            NotificationCompat.PRIORITY_DEFAULT
-                        } else {
-                            NotificationCompat.PRIORITY_LOW
-                        },
-                    )
-                    .setProgress(0, 0, false)
-                    .addAction(
-                        0,
-                        runBlocking { getString(Res.string.action_resume) },
-                        buildActionPendingIntent(
-                            context = context,
-                            action = DownloadsNotificationActionReceiver.actionResume,
-                            downloadId = item.id,
-                            fileName = item.fileName,
-                        ),
-                    )
-            }
+        if (state.active.isNotEmpty()) {
+            val known = state.active.all { (it.totalBytes ?: it.estimatedBytes ?: 0L) > 0L }
+            val total = state.active.sumOf { (it.totalBytes ?: it.estimatedBytes ?: 0L).toDouble() }
+            val downloaded = state.active.sumOf { it.downloadedBytes.toDouble() }
+            val percent = if (known) (100 * downloaded / total).toInt().coerceIn(0, 100) else 0
+            builder.setProgress(100, percent, !known)
         }
-
-        return notificationBuilder.build()
+        return builder.build()
     }
 
-    private fun buildSubtitle(item: DownloadItem): String {
-        val detail = item.displaySubtitle
-        return when (item.status) {
-            DownloadStatus.Downloading -> {
-                val downloaded = formatBytes(item.downloadedBytes)
-                val total = item.totalBytes?.let(::formatBytes)
-                if (total != null) {
-                    runBlocking { getString(Res.string.downloads_live_downloading_with_total, detail, downloaded, total) }
-                } else {
-                    runBlocking { getString(Res.string.downloads_live_downloading, detail, downloaded) }
-                }
-            }
-
-            DownloadStatus.Paused -> runBlocking { getString(Res.string.downloads_live_paused, detail) }
-            DownloadStatus.Failed -> item.errorMessage?.takeIf { it.isNotBlank() } ?: runBlocking { getString(Res.string.downloads_live_failed) }
-            DownloadStatus.Completed -> runBlocking { getString(Res.string.downloads_live_completed) }
-        }
-    }
-
-    private fun formatBytes(bytes: Long): String {
-        val safe = bytes.coerceAtLeast(0L).toDouble()
-        val units = runBlocking {
-            arrayOf(
-                getString(Res.string.unit_bytes_b),
-                getString(Res.string.unit_bytes_kb),
-                getString(Res.string.unit_bytes_mb),
-                getString(Res.string.unit_bytes_gb),
-                getString(Res.string.unit_bytes_tb),
-            )
-        }
-        var value = safe
-        var unitIndex = 0
-        while (value >= 1024.0 && unitIndex < units.lastIndex) {
-            value /= 1024.0
-            unitIndex += 1
-        }
-        return if (unitIndex == 0) {
-            "${value.toLong()} ${units[unitIndex]}"
-        } else {
-            "${"%.1f".format(value)} ${units[unitIndex]}"
-        }
-    }
-
-    private fun progressPercent(item: DownloadItem): Int {
-        val total = item.totalBytes?.takeIf { it > 0L } ?: return -1
-        return ((item.downloadedBytes.toDouble() / total.toDouble()) * 100.0)
-            .toInt()
-            .coerceIn(0, 100)
-    }
-
-    private fun buildActionPendingIntent(
-        context: Context,
-        action: String,
-        downloadId: String,
-        fileName: String,
-    ): PendingIntent {
-        val intent = Intent(context, DownloadsNotificationActionReceiver::class.java).apply {
-            this.action = action
-            putExtra(DownloadsNotificationActionReceiver.extraDownloadId, downloadId)
-            putExtra(AndroidDownloadScheduler.FILE_NAME, fileName)
-        }
-        return PendingIntent.getBroadcast(
-            context,
-            notificationId("$action:$downloadId"),
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-    }
-
-    private fun ensureNotificationChannel() {
-        val context = appContext ?: return
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-            ?: return
+    private fun ensureNotificationChannel(context: Context) {
+        if (Build.VERSION.SDK_INT < 26) return
+        val manager = context.getSystemService(NotificationManager::class.java)
         if (manager.getNotificationChannel(channelId) != null) return
-
         manager.createNotificationChannel(
             NotificationChannel(
                 channelId,
@@ -270,29 +140,15 @@ internal actual object DownloadsLiveStatusPlatform {
         )
     }
 
-    private fun canPostNotifications(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val permissionState = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS,
-            )
-            if (permissionState != PackageManager.PERMISSION_GRANTED) {
-                return false
-            }
-        }
-        return NotificationManagerCompat.from(context).areNotificationsEnabled()
-    }
+    private fun canPostNotifications(context: Context): Boolean =
+        (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(
+            context, Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED) && NotificationManagerCompat.from(context).areNotificationsEnabled()
 
-    private fun preferences(context: Context) =
-        context.getSharedPreferences(notificationsPrefName, Context.MODE_PRIVATE)
-
-    internal fun notificationId(downloadId: String): Int = (downloadId.hashCode() and Int.MAX_VALUE).coerceAtLeast(1)
-
-    private data class RenderState(
-        val status: DownloadStatus,
-        val progressPercent: Int,
-        val downloadedBucket: Long,
-        val totalBytes: Long?,
-        val errorMessage: String?,
+    private data class Summary(
+        val active: List<DownloadItem>,
+        val running: Int,
+        val paused: Int,
+        val failed: Int,
     )
 }

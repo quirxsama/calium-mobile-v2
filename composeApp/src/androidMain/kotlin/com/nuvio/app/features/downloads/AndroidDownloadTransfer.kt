@@ -12,6 +12,10 @@ import kotlinx.coroutines.ensureActive
 import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.calium_download_insufficient_storage
 
 internal val downloadHttpClient = OkHttpClient.Builder()
     .connectTimeout(60, TimeUnit.SECONDS)
@@ -22,6 +26,12 @@ internal val downloadHttpClient = OkHttpClient.Builder()
     .build()
 
 internal class DownloadHttpException(val statusCode: Int) : IOException("Download failed: HTTP $statusCode")
+
+internal fun requireAndroidDownloadSpace(directory: File, bytes: Long) {
+    if (bytes > (directory.usableSpace - DOWNLOAD_STORAGE_RESERVE).coerceAtLeast(0L)) {
+        throw InsufficientDownloadStorage(runBlocking { getString(Res.string.calium_download_insufficient_storage) })
+    }
+}
 
 internal suspend fun transferAndroidDownload(
     item: DownloadItem,
@@ -74,16 +84,22 @@ internal suspend fun transferAndroidDownload(
                     val totalBytes = range?.second ?: contentLength?.let { startingBytes + it }
                     val responseValidator = response.header("ETag")?.takeUnless { it.startsWith("W/") }
                         ?: response.header("Last-Modified")
+                    totalBytes?.let { requireAndroidDownloadSpace(directory, it - startingBytes) }
                     onHeaders(totalBytes, responseValidator)
                     var downloaded = startingBytes
                     onProgress(downloaded, totalBytes)
                     body.byteStream().use { input ->
                         FileOutputStream(partial, resumed && offset > 0L).use { output ->
+                            var nextSpaceCheck = downloaded
                             val buffer = ByteArray(64 * 1024)
                             while (true) {
                                 ensureActive()
                                 val size = input.read(buffer)
                                 if (size == -1) break
+                                if (downloaded >= nextSpaceCheck) {
+                                    requireAndroidDownloadSpace(directory, size.toLong())
+                                    nextSpaceCheck = downloaded + 1024 * 1024
+                                }
                                 output.write(buffer, 0, size)
                                 downloaded += size
                                 onProgress(downloaded, totalBytes)

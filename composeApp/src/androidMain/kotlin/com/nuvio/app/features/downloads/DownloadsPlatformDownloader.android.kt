@@ -34,6 +34,17 @@ internal actual object DownloadsPlatformDownloader {
     internal fun managedTransfers(): List<AndroidDownloadTransfer> =
         downloadScheduler?.store?.transfers?.value?.values?.toList().orEmpty()
 
+    internal fun runningGenerations(): Set<String> = downloadScheduler?.runningGenerations.orEmpty()
+
+    actual fun availableBytes(): Long {
+        val scheduler = downloadScheduler ?: return 0L
+        val reserved = managedTransfers().map { it.item }.uncommittedDownloadBytes()
+        return (scheduler.context.filesDir.usableSpace - DOWNLOAD_STORAGE_RESERVE - reserved).coerceAtLeast(0L)
+    }
+
+    actual suspend fun estimateHlsBytes(url: String, headers: Map<String, String>): Long? =
+        estimateAndroidHlsBytes(url, headers)
+
     actual fun restoreItem(item: DownloadItem): DownloadItem = downloadScheduler?.restore(item)
         ?: if (item.status == DownloadStatus.Downloading) item.copy(status = DownloadStatus.Paused) else item
 

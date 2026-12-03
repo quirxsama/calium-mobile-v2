@@ -22,4 +22,19 @@
     <string name="calium_download_cancelled">Sıra iptal edildi • %1$d eklendi</string>
     <string name="calium_download_close">Kapat</string>
     <string name="calium_download_failed">İndirme eklenemedi. Tekrar deneyin.</string>
+    <string name="calium_favorite_add">Favorilere ekle</string>
+    <string name="calium_favorite_remove">Favorilerden çıkar</string>
+    <string name="calium_download_parallel_limit">Paralel indirme sayısı</string>
+    <string name="calium_download_pick_episodes">Bölümleri seç</string>
+    <string name="calium_download_season_limit">Sezon başına tek seferde en fazla 50 bölüm indirilir.</string>
+    <string name="calium_download_estimated_storage">Tahmini depolama alanı: %1$s</string>
+    <string name="calium_download_estimated_data">Tahmini veri kullanımı: %1$s</string>
+    <string name="calium_download_available_storage">Yeni indirmeler için boş alan: %1$s</string>
+    <string name="calium_download_insufficient_storage">Bu indirmeler için yeterli depolama alanı yok.</string>
+    <string name="calium_download_unknown_size">Kaynak, indirme boyutunu tahmin etmek için yeterli bilgi sağlamadı.</string>
+    <string name="calium_download_confirm_count">İndirmeyi başlat (%1$d)</string>
+    <string name="calium_download_review">İndirmeyi incele</string>
+    <string name="calium_download_notification_progress">%1$d indiriliyor • %2$d bekliyor</string>
+    <string name="calium_download_notification_inactive">%1$d duraklatıldı • %2$d başarısız</string>
+    <string name="calium_download_skipped_preflight">%1$d zaten indirmelerde • %2$d kullanılamıyor • %3$d başarısız</string>
 </resources>

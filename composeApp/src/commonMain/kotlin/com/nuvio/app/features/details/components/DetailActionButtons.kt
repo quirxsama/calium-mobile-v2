@@ -21,6 +21,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
@@ -56,6 +58,8 @@ import com.nuvio.app.core.ui.backdropControlColor
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_play
 import nuvio.composeapp.generated.resources.calium_download_action
+import nuvio.composeapp.generated.resources.calium_favorite_add
+import nuvio.composeapp.generated.resources.calium_favorite_remove
 import nuvio.composeapp.generated.resources.calium_lists_add_title_sheet
 import nuvio.composeapp.generated.resources.calium_tracking_title
 import nuvio.composeapp.generated.resources.details_actions_menu_label
@@ -290,6 +294,7 @@ fun DetailActions(
     onWatchTogetherClick: (() -> Unit)? = null,
     onDownloadClick: (() -> Unit)? = null,
 ) {
+    val isCaliumTitle = onAddToListClick != null
     val shuffleAction = onShuffleClick?.let { onClick ->
         DetailSecondaryAction(
             label = stringResource(if (shuffleEnabled) Res.string.shuffle_stop else Res.string.random_episode_title),
@@ -333,15 +338,26 @@ fun DetailActions(
                     onClick = onWatchedClick,
                 ),
             )
-            add(
-                DetailSecondaryAction(
-                    label = stringResource(if (isSaved) Res.string.hero_remove_from_library else Res.string.hero_add_to_library),
-                    icon = if (isSaved) Icons.Default.Check else Icons.Default.Add,
-                    isActive = isSaved,
-                    onClick = onSaveClick,
-                    onLongClick = onSaveLongClick,
+            val saveAction = DetailSecondaryAction(
+                label = stringResource(
+                    when {
+                        isCaliumTitle && isSaved -> Res.string.calium_favorite_remove
+                        isCaliumTitle -> Res.string.calium_favorite_add
+                        isSaved -> Res.string.hero_remove_from_library
+                        else -> Res.string.hero_add_to_library
+                    },
                 ),
+                icon = when {
+                    isCaliumTitle && isSaved -> Icons.Rounded.Favorite
+                    isCaliumTitle -> Icons.Rounded.FavoriteBorder
+                    isSaved -> Icons.Default.Check
+                    else -> Icons.Default.Add
+                },
+                isActive = isSaved,
+                onClick = onSaveClick,
+                onLongClick = onSaveLongClick,
             )
+            if (isCaliumTitle) add(0, saveAction) else add(saveAction)
             onAddToListClick?.let { onClick ->
                 add(
                     DetailSecondaryAction(

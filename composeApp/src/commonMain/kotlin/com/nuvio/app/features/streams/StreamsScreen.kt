@@ -34,6 +34,9 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -71,7 +74,12 @@ import com.nuvio.app.core.ui.backdropControlColor
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.featherArtwork
 import com.nuvio.app.core.ui.rememberArtworkBackdrop
+import com.nuvio.app.features.downloads.DownloadEstimateDetails
+import com.nuvio.app.features.downloads.DownloadEnqueueResult
+import com.nuvio.app.features.downloads.DownloadSources
+import com.nuvio.app.features.downloads.DownloadsPlatformDownloader
 import com.nuvio.app.features.downloads.DownloadsRepository
+import com.nuvio.app.features.downloads.estimateDownloadBytes
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -172,6 +180,29 @@ fun StreamsScreen(
     val noDirectStreamLinkText = stringResource(Res.string.streams_no_direct_link)
     var streamActionsTarget by remember(videoId) { mutableStateOf<StreamItem?>(null) }
     val downloadScope = rememberCoroutineScope()
+    var downloadTarget by remember(videoId) { mutableStateOf<StreamItem?>(null) }
+    var downloadEstimate by remember(downloadTarget) { mutableStateOf<Long?>(null) }
+    var estimatingDownload by remember(downloadTarget) { mutableStateOf(true) }
+
+    LaunchedEffect(downloadTarget) {
+        val target = downloadTarget ?: return@LaunchedEffect
+        downloadEstimate = estimateDownloadBytes(target)
+        estimatingDownload = false
+    }
+
+    fun reviewDownload(stream: StreamItem) {
+        val url = stream.playableDirectUrl?.trim()?.takeIf(String::isNotEmpty)
+        when {
+            url == null -> NuvioToastController.show(DownloadEnqueueResult.MissingUrl.toastMessage())
+            !DownloadSources.isSupportedDownloadUrl(
+                url, DownloadsPlatformDownloader.supportsHlsDownloads, stream.streamType,
+            ) -> NuvioToastController.show(DownloadEnqueueResult.UnsupportedFormat.toastMessage())
+            else -> {
+                DownloadsRepository.ensureLoaded()
+                downloadTarget = stream
+            }
+        }
+    }
     var preferredFilterApplied by remember(videoId) { mutableStateOf(false) }
     val episodeProgress = watchProgressUiState.progressForVideo(
         videoId = videoId,
@@ -311,6 +342,57 @@ fun StreamsScreen(
         }
 
 
+        val pendingDownload = downloadTarget
+        if (pendingDownload != null && streamActionsTarget == null) {
+            val available = DownloadsPlatformDownloader.availableBytes()
+            val bytes = downloadEstimate
+            AlertDialog(
+                onDismissRequest = { downloadTarget = null },
+                title = { Text(stringResource(Res.string.calium_download_review)) },
+                text = {
+                    if (estimatingDownload) {
+                        CircularProgressIndicator()
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            DownloadEstimateDetails(bytes, available)
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !estimatingDownload && bytes != null && bytes <= available,
+                        onClick = {
+                            val result = DownloadsRepository.enqueueFromStream(
+                                contentType = type,
+                                videoId = videoId,
+                                parentMetaId = parentMetaId,
+                                parentMetaType = parentMetaType,
+                                title = title,
+                                logo = logo,
+                                poster = poster,
+                                background = background,
+                                seasonNumber = seasonNumber,
+                                episodeNumber = episodeNumber,
+                                episodeTitle = episodeTitle,
+                                episodeThumbnail = episodeThumbnail,
+                                stream = pendingDownload,
+                                estimatedBytes = checkNotNull(bytes),
+                            )
+                            NuvioToastController.show(result.toastMessage())
+                            downloadTarget = null
+                        },
+                    ) {
+                        Text(stringResource(Res.string.calium_download_action))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { downloadTarget = null }) {
+                        Text(stringResource(Res.string.action_cancel))
+                    }
+                },
+            )
+        }
+
         StreamActionsSheet(
             stream = streamActionsTarget,
             externalPlayerEnabled = playerSettings.externalPlayerEnabled,
@@ -360,22 +442,7 @@ fun StreamsScreen(
                         )
                         when (resolved) {
                             is DirectDebridPlayableResult.Success -> {
-                                val result = DownloadsRepository.enqueueFromStream(
-                                    contentType = type,
-                                    videoId = videoId,
-                                    parentMetaId = parentMetaId,
-                                    parentMetaType = parentMetaType,
-                                    title = title,
-                                    logo = logo,
-                                    poster = poster,
-                                    background = background,
-                                    seasonNumber = seasonNumber,
-                                    episodeNumber = episodeNumber,
-                                    episodeTitle = episodeTitle,
-                                    episodeThumbnail = episodeThumbnail,
-                                    stream = resolved.stream,
-                                )
-                                NuvioToastController.show(result.toastMessage())
+                                reviewDownload(resolved.stream)
                             }
                             else -> {
                                 val message = resolved.toastMessage()
@@ -386,22 +453,7 @@ fun StreamsScreen(
                         }
                     }
                 } else {
-                    val result = DownloadsRepository.enqueueFromStream(
-                        contentType = type,
-                        videoId = videoId,
-                        parentMetaId = parentMetaId,
-                        parentMetaType = parentMetaType,
-                        title = title,
-                        logo = logo,
-                        poster = poster,
-                        background = background,
-                        seasonNumber = seasonNumber,
-                        episodeNumber = episodeNumber,
-                        episodeTitle = episodeTitle,
-                        episodeThumbnail = episodeThumbnail,
-                        stream = stream,
-                    )
-                    NuvioToastController.show(result.toastMessage())
+                    reviewDownload(stream)
                 }
             },
             onOpen = { stream, openExternally ->

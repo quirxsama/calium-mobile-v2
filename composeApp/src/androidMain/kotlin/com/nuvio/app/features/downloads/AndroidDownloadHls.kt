@@ -7,6 +7,9 @@ import java.io.RandomAccessFile
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlin.math.ceil
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.Serializable
@@ -49,7 +52,7 @@ internal suspend fun transferAndroidHlsDownload(
     val partial = File(directory, "${item.fileName}.part")
     val checkpointFile = File(directory, "${item.fileName}.part.json")
 
-    val playlist = loadHlsPlaylist(item, client)
+    val playlist = loadHlsPlaylist(item.sourceUrl, item.sourceHeaders, client)
     val checkpoint = readHlsCheckpoint(checkpointFile)
         ?.takeIf { saved ->
             saved.identity == playlist.identity &&
@@ -66,8 +69,9 @@ internal suspend fun transferAndroidHlsDownload(
         output.seek(writtenBytes)
         if (writtenBytes == 0L) {
             playlist.initSegmentUrl?.let { initUrl ->
-                val initBytes = fetchHlsBytes(client, initUrl, item, maxBytes = null)
+                val initBytes = fetchHlsBytes(client, initUrl, item.sourceHeaders, maxBytes = null)
                 if (initBytes.isEmpty()) throw IOException("HLS initialization segment is empty")
+                requireAndroidDownloadSpace(directory, initBytes.size.toLong())
                 output.write(initBytes)
                 writtenBytes += initBytes.size
                 writeHlsCheckpoint(
@@ -82,10 +86,11 @@ internal suspend fun transferAndroidHlsDownload(
             val segment = fetchHlsBytes(
                 client = client,
                 url = playlist.segmentUrls[nextSegment],
-                item = item,
+                headers = item.sourceHeaders,
                 maxBytes = null,
             )
             if (segment.isEmpty()) throw IOException("HLS segment is empty")
+            requireAndroidDownloadSpace(directory, segment.size.toLong())
             output.write(segment)
             writtenBytes += segment.size
             nextSegment += 1
@@ -100,11 +105,32 @@ internal suspend fun transferAndroidHlsDownload(
     partial
 }
 
-private suspend fun loadHlsPlaylist(item: DownloadItem, client: OkHttpClient): HlsMediaPlaylist {
-    var url = item.sourceUrl.trim().toHttpUrlOrNull()
+private val estimateHlsClient by lazy {
+    downloadHttpClient.newBuilder().callTimeout(6, TimeUnit.SECONDS).build()
+}
+
+internal suspend fun estimateAndroidHlsBytes(url: String, headers: Map<String, String>): Long? = coroutineScope {
+    val playlist = loadHlsPlaylist(url, headers, estimateHlsClient)
+    val segments = playlist.segmentUrls
+    val samples = listOf(0, segments.size / 2, segments.lastIndex).distinct().map { segments[it] }
+    val sampleSizes = samples.map { segment ->
+        async { estimateDirectDownloadBytes(segment, headers) }
+    }.awaitAll().filterNotNull()
+    if (sampleSizes.isEmpty()) return@coroutineScope null
+    val initialization = playlist.initSegmentUrl?.let { estimateDirectDownloadBytes(it, headers) } ?: 0L
+    // Sample across the playlist to estimate variable bitrate videos without downloading segments.
+    ceil(sampleSizes.average() * segments.size + initialization).toLong()
+}
+
+private suspend fun loadHlsPlaylist(
+    sourceUrl: String,
+    headers: Map<String, String>,
+    client: OkHttpClient,
+): HlsMediaPlaylist {
+    var url = sourceUrl.trim().toHttpUrlOrNull()
         ?: throw HlsDownloadUnsupportedException("HLS URL is invalid")
     repeat(MAX_PLAYLIST_DEPTH) {
-        val content = fetchHlsBytes(client, url.toString(), item, maxBytes = MAX_PLAYLIST_BYTES)
+        val content = fetchHlsBytes(client, url.toString(), headers, maxBytes = MAX_PLAYLIST_BYTES)
             .decodeToString()
         val variant = hlsVariantUrl(content, url)
         if (variant == null) return parseHlsMediaPlaylist(content, url)
@@ -117,13 +143,13 @@ private suspend fun loadHlsPlaylist(item: DownloadItem, client: OkHttpClient): H
 private suspend fun fetchHlsBytes(
     client: OkHttpClient,
     url: String,
-    item: DownloadItem,
+    headers: Map<String, String>,
     maxBytes: Long?,
 ): ByteArray = coroutineScope {
     val activeCall = AtomicReference<Call?>()
     val request = async(Dispatchers.IO) {
         val httpRequest = Request.Builder().url(url).apply {
-            item.sourceHeaders.forEach { (key, value) ->
+            headers.forEach { (key, value) ->
                 if (!key.equals("Range", true) && !key.equals("If-Range", true) &&
                     !key.equals("Accept-Encoding", true)) header(key, value)
             }

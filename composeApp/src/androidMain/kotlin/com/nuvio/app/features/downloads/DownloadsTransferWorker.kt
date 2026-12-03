@@ -18,21 +18,26 @@ class DownloadsTransferWorker(context: Context, parameters: WorkerParameters) : 
         if (!scheduler.isActive(transfer)) return Result.success()
         DownloadsLiveStatusPlatform.initialize(applicationContext)
         try {
-            if (AppFeaturePolicy.downloadForegroundServiceEnabled) {
-                setForeground(ForegroundInfo(
-                    DownloadsLiveStatusPlatform.notificationId(transfer.item.id),
-                    DownloadsLiveStatusPlatform.buildNotification(applicationContext, transfer.item),
-                    if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
-                ))
-            }
-            val retry = scheduler.execute(transfer) { DownloadsLiveStatusPlatform.notifyTransfer(it.item) }
-            scheduler.notifyCurrent(fileName)
+            val retry = scheduler.execute(
+                transfer = transfer,
+                onStarted = {
+                    if (AppFeaturePolicy.downloadForegroundServiceEnabled) {
+                        setForeground(ForegroundInfo(
+                            DownloadsLiveStatusPlatform.summaryId,
+                            DownloadsLiveStatusPlatform.buildNotification(applicationContext),
+                            if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
+                        ))
+                    }
+                    DownloadsLiveStatusPlatform.refreshNotification()
+                },
+                onProgress = { DownloadsLiveStatusPlatform.refreshNotification() },
+            )
             return if (retry) Result.retry() else Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             scheduler.fail(transfer, error)
-            scheduler.notifyCurrent(fileName)
+            DownloadsLiveStatusPlatform.refreshNotification()
             return Result.failure()
         }
     }

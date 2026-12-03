@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -16,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -54,6 +52,10 @@ import com.nuvio.app.features.caliumcontent.CaliumContentProvider
 import com.nuvio.app.features.caliumcontent.toStreamItems
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.streams.StreamItem
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -62,6 +64,11 @@ import nuvio.composeapp.generated.resources.calium_download_already
 import nuvio.composeapp.generated.resources.calium_download_audio_section
 import nuvio.composeapp.generated.resources.calium_download_cancel_batch
 import nuvio.composeapp.generated.resources.calium_download_cancelled
+import nuvio.composeapp.generated.resources.calium_download_confirm_count
+import nuvio.composeapp.generated.resources.calium_download_insufficient_storage
+import nuvio.composeapp.generated.resources.calium_download_pick_episodes
+import nuvio.composeapp.generated.resources.calium_download_season_limit
+import nuvio.composeapp.generated.resources.calium_download_skipped_preflight
 import nuvio.composeapp.generated.resources.calium_download_close
 import nuvio.composeapp.generated.resources.calium_download_episode_button
 import nuvio.composeapp.generated.resources.calium_download_episode_button_plain
@@ -91,27 +98,8 @@ import org.jetbrains.compose.resources.stringResource
 fun isCaliumDownloadAvailable(metaId: String?): Boolean =
     CaliumContentProvider.isActive && CaliumContentIds.isCaliumId(metaId)
 
-/**
- * Details-owned entry point for choosing one episode, an explicit selection, or
- * the whole season and one audio/quality rendition, then queueing the existing
- * download engine.
- *
- * Exact signature for the details owner:
- * ```
- * CaliumDownloadSheet(
- *     meta = metaDetails,
- *     selectedVideo = selectedEpisode,
- *     onDismiss = { downloadSheetVideo = null },
- *     onQueued = { summary -> /* optional toast/navigation */ },
- *     selectedEpisodes = selectedEpisodes, // optional; same MetaVideo ids
- * )
- * ```
- *
- * [selectedVideo] is the episode the user acted on. The sheet derives the
- * rest of that season from [MetaDetails.videos]; movies ignore season batching.
- * [selectedEpisodes] comes from the details-owned multi-select state; the sheet
- * never invents a selection and only queues the exact ids it receives.
- */
+private const val SeasonDownloadLimit = 50
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CaliumDownloadSheet(
@@ -120,10 +108,11 @@ fun CaliumDownloadSheet(
     onDismiss: () -> Unit,
     onQueued: (CaliumDownloadQueueSummary) -> Unit = {},
     selectedEpisodes: List<MetaVideo> = emptyList(),
+    onSelectEpisodes: (() -> Unit)? = null,
 ) {
     if (!CaliumContentIds.isCaliumId(meta.id)) return
 
-    val isMovie = meta.type.equals("movie", ignoreCase = true)
+    val isMovie = meta.type.trim().lowercase() in setOf("movie", "film")
     val currentVideo = selectedVideo
         ?: meta.videos.firstOrNull { it.id == meta.defaultVideoId }
         ?: meta.videos.firstOrNull()
@@ -172,13 +161,13 @@ fun CaliumDownloadSheet(
         mutableStateOf<Pair<Int, Int>?>(null)
     }
     var queueFailure by remember(meta.id, singleTarget.videoId) { mutableStateOf(false) }
-    var cancelledAfter by remember(meta.id, singleTarget.videoId) { mutableStateOf<Int?>(null) }
+    var review by remember(meta.id, singleTarget.videoId) { mutableStateOf<CaliumDownloadReview?>(null) }
+    var storageChanged by remember(meta.id, singleTarget.videoId) { mutableStateOf(false) }
 
     LaunchedEffect(meta.id, singleTarget.videoId, reloadKey) {
         optionsState = CaliumDownloadOptionsState.Loading
         selection = null
         queueFailure = false
-        cancelledAfter = null
 
         val source = CaliumContentProvider.source
         if (source == null) {
@@ -231,111 +220,97 @@ fun CaliumDownloadSheet(
         NuvioToastController.show(message)
     }
 
-    fun enqueueSingle(catalog: CaliumDownloadCatalog) {
-        if (isQueueing) return
-        queueFailure = false
-        cancelledAfter = null
-        val chosenQuality = catalog.qualityFor(selection)
-        val resolved = currentSelection(catalog)
-        if (chosenQuality == null || resolved == null) return
-        val sink = RepositoryCaliumDownloadSink
-        val existing = sink.existing()
-        val seasonNumber = singleTarget.season.takeUnless { singleTarget.isMovie }
-        val episodeNumber = singleTarget.episode.takeUnless { singleTarget.isMovie }
-        val requestedKey = downloadLogicalContentKey(
-            parentMetaId = downloadMeta.contentId,
-            seasonNumber = seasonNumber,
-            episodeNumber = episodeNumber,
-            isCalium = true,
-            qualityLabel = resolved.qualityLabel,
-            audioLabel = resolved.audioLabel,
-        )
-        val summary = when {
-            existing.contains(requestedKey) ->
-                CaliumDownloadQueueSummary(requested = 1, skippedExisting = 1)
-            else -> {
-                val actualQualityLabel = chosenQuality.stream.name?.trim()?.takeIf { it.isNotBlank() }
-                val actualAudioLabel = chosenQuality.stream.caliumAudioSourceLabel()
-                val actualKey = downloadLogicalContentKey(
-                    parentMetaId = downloadMeta.contentId,
-                    seasonNumber = seasonNumber,
-                    episodeNumber = episodeNumber,
-                    isCalium = true,
-                    qualityLabel = actualQualityLabel,
-                    audioLabel = actualAudioLabel,
-                )
-                when {
-                    downloadRenditionIdentitySuffix(actualQualityLabel, actualAudioLabel) == null ->
-                        CaliumDownloadQueueSummary(requested = 1, failed = 1)
-                    existing.contains(actualKey) ->
-                        CaliumDownloadQueueSummary(requested = 1, skippedExisting = 1)
-                    else -> when (sink.enqueue(downloadMeta, singleTarget, chosenQuality.stream)) {
-                        DownloadEnqueueResult.Started ->
-                            CaliumDownloadQueueSummary(requested = 1, queued = 1)
-                        DownloadEnqueueResult.Replaced ->
-                            CaliumDownloadQueueSummary(requested = 1, replaced = 1)
-                        DownloadEnqueueResult.MissingUrl,
-                        DownloadEnqueueResult.UnsupportedFormat,
-                        -> CaliumDownloadQueueSummary(requested = 1, failed = 1)
-                    }
-                }
-            }
-        }
-
-        if (summary.failed > 0) {
-            queueFailure = true
-            scope.launch {
-                showMessage(getString(Res.string.calium_download_failed))
-            }
-            return
-        }
-
-        isQueueing = true
-        scope.launch {
-            showMessage(caliumDownloadQueueMessage(summary))
-            onQueued(summary)
-            onDismiss()
-        }
-    }
-
-    fun enqueueBatch(targets: List<CaliumDownloadTarget>, catalog: CaliumDownloadCatalog) {
+    fun prepareDownload(
+        targets: List<CaliumDownloadTarget>,
+        catalog: CaliumDownloadCatalog,
+        single: Boolean = false,
+    ) {
         if (isQueueing || targets.isEmpty()) return
         val resolved = currentSelection(catalog) ?: return
+        val resolvedStream = if (single) {
+            singleTarget to (catalog.qualityFor(selection)?.stream ?: return)
+        } else null
         isQueueing = true
         queueFailure = false
-        cancelledAfter = null
+        storageChanged = false
         queueProgress = 0 to targets.size
-        var lastSummary = CaliumDownloadQueueSummary(requested = targets.size)
 
         queueJob = scope.launch {
             try {
+                val sources = mutableListOf<Pair<CaliumDownloadTarget, StreamItem>>()
                 val summary = queueCaliumDownloads(
                     source = CaliumContentProvider.source,
                     meta = downloadMeta,
                     targets = targets,
                     selection = resolved,
                     hlsSupported = DownloadsPlatformDownloader.supportsHlsDownloads,
-                    sink = RepositoryCaliumDownloadSink,
-                    onProgress = { progress ->
-                        lastSummary = progress
-                        queueProgress = progress.processed to targets.size
+                    sink = object : CaliumDownloadQueueSink {
+                        override fun existing() = repositoryCaliumDownloads()
+
+                        override fun enqueue(
+                            meta: CaliumDownloadMeta,
+                            target: CaliumDownloadTarget,
+                            stream: StreamItem,
+                        ): DownloadEnqueueResult {
+                            sources += target to stream
+                            return DownloadEnqueueResult.Started
+                        }
                     },
+                    onProgress = { queueProgress = it.processed to targets.size },
+                    resolvedStream = resolvedStream,
                 )
-                showMessage(caliumDownloadQueueMessage(summary))
-                onQueued(summary)
-                onDismiss()
+                if (sources.isEmpty()) {
+                    showMessage(caliumDownloadQueueMessage(summary))
+                    return@launch
+                }
+                var estimatedCount = 0
+                val prepared = sources.chunked(3).flatMap { group ->
+                    coroutineScope {
+                        group.map { (target, stream) ->
+                            async { PreparedCaliumDownload(target, stream, estimateDownloadBytes(stream)) }
+                        }.awaitAll()
+                    }.also {
+                        estimatedCount += it.size
+                        queueProgress = estimatedCount to sources.size
+                    }
+                }
+                review = CaliumDownloadReview(prepared, summary)
             } catch (cancelled: CancellationException) {
-                lastSummary = lastSummary.copy(cancelled = true)
-                cancelledAfter = lastSummary.added
                 throw cancelled
-            } catch (_: Throwable) {
+            } catch (_: Exception) {
                 queueFailure = true
-                showMessage(getString(Res.string.calium_download_failed))
             } finally {
                 isQueueing = false
                 queueJob = null
                 queueProgress = null
             }
+        }
+    }
+
+    fun confirmDownload(plan: CaliumDownloadReview) {
+        val existingKeys = repositoryCaliumDownloads()
+        val newItems = plan.items.filterNot { existingKeys.contains(it.logicalKey) }
+        if (plan.totalBytes == null) return
+        val bytes = newItems.sumOf { checkNotNull(it.bytes) }
+        if (bytes > DownloadsPlatformDownloader.availableBytes()) {
+            storageChanged = true
+            return
+        }
+        var summary = plan.summary.copy(
+            queued = 0,
+            skippedExisting = plan.summary.skippedExisting + plan.items.size - newItems.size,
+        )
+        for (item in newItems) {
+            summary = when (enqueueCaliumDownload(downloadMeta, item.target, item.stream, checkNotNull(item.bytes))) {
+                DownloadEnqueueResult.Started -> summary.copy(queued = summary.queued + 1)
+                DownloadEnqueueResult.Replaced -> summary.copy(replaced = summary.replaced + 1)
+                else -> summary.copy(failed = summary.failed + 1)
+            }
+        }
+        scope.launch {
+            showMessage(caliumDownloadQueueMessage(summary))
+            onQueued(summary)
+            onDismiss()
         }
     }
 
@@ -436,7 +411,7 @@ fun CaliumDownloadSheet(
                                 currentAudio.label.equals(audio.label, ignoreCase = true)
                             FilterChip(
                                 selected = selected,
-                                enabled = !isQueueing,
+                                enabled = !isQueueing && review == null,
                                 onClick = {
                                     val nextQuality = audio.qualities.firstOrNull { quality ->
                                         quality.label.equals(selection?.qualityLabel, ignoreCase = true)
@@ -468,7 +443,7 @@ fun CaliumDownloadSheet(
                             val selected = currentQuality?.label.equals(quality.label, ignoreCase = true)
                             FilterChip(
                                 selected = selected,
-                                enabled = !isQueueing,
+                                enabled = !isQueueing && review == null,
                                 onClick = {
                                     val audio = currentAudio
                                     if (audio != null) {
@@ -515,71 +490,80 @@ fun CaliumDownloadSheet(
                         )
                     }
 
-                    cancelledAfter?.let { addedCount ->
-                        Text(
-                            text = stringResource(Res.string.calium_download_cancelled, addedCount),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = tokens.colors.textSecondary,
-                        )
-                    }
-
-                    NuvioPrimaryButton(
-                        text = resolved?.qualityLabel?.let { quality ->
-                            stringResource(Res.string.calium_download_episode_button, quality)
-                        } ?: stringResource(Res.string.calium_download_episode_button_plain),
-                        enabled = resolved != null && !isQueueing,
-                        onClick = { enqueueSingle(catalog) },
-                    )
-
-                    if (!isMovie && selectedTargets.isNotEmpty()) {
-                        OutlinedButton(
-                            onClick = { enqueueBatch(selectedTargets, catalog) },
-                            enabled = resolved != null && !isQueueing,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                            shape = RoundedCornerShape(NuvioTokens.Space.s12),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Download,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
+                    val plan = review
+                    if (plan != null) {
+                        val available = DownloadsPlatformDownloader.availableBytes()
+                        DownloadEstimateDetails(plan.totalBytes, available)
+                        if (storageChanged && plan.totalBytes?.let { it <= available } == true) {
+                            Text(stringResource(Res.string.calium_download_insufficient_storage))
+                        }
+                        val summary = plan.summary
+                        if (summary.skippedExisting + summary.unavailable + summary.failed > 0) {
                             Text(
-                                text = stringResource(
-                                    Res.string.calium_download_selected_button,
-                                    selectedTargets.size,
+                                stringResource(
+                                    Res.string.calium_download_skipped_preflight,
+                                    summary.skippedExisting,
+                                    summary.unavailable,
+                                    summary.failed,
                                 ),
-                                modifier = Modifier.padding(start = NuvioTokens.Space.s8),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                             )
                         }
-                    }
-
-                    if (!isMovie && seasonTargets.size > 1) {
-                        OutlinedButton(
-                            onClick = { enqueueBatch(seasonTargets, catalog) },
+                        NuvioPrimaryButton(
+                            text = stringResource(Res.string.calium_download_confirm_count, plan.items.size),
+                            enabled = plan.totalBytes?.let { it <= available } == true,
+                            onClick = { confirmDownload(plan) },
+                        )
+                        TextButton(onClick = { review = null }) {
+                            Text(stringResource(Res.string.calium_download_cancel_batch))
+                        }
+                    } else if (selectedTargets.isNotEmpty()) {
+                        NuvioPrimaryButton(
+                            text = stringResource(Res.string.calium_download_selected_button, selectedTargets.size),
                             enabled = resolved != null && !isQueueing,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                            shape = RoundedCornerShape(NuvioTokens.Space.s12),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DownloadDone,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Text(
-                                text = stringResource(
-                                    Res.string.calium_download_season_button,
-                                    seasonTargets.size,
-                                ),
-                                modifier = Modifier.padding(start = NuvioTokens.Space.s8),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            onClick = { prepareDownload(selectedTargets, catalog) },
+                        )
+                    } else {
+                        NuvioPrimaryButton(
+                            text = resolved?.qualityLabel?.let { quality ->
+                                stringResource(Res.string.calium_download_episode_button, quality)
+                            } ?: stringResource(Res.string.calium_download_episode_button_plain),
+                            enabled = resolved != null && !isQueueing,
+                            onClick = { prepareDownload(listOf(singleTarget), catalog, single = true) },
+                        )
+                        if (onSelectEpisodes != null) {
+                            OutlinedButton(
+                                onClick = onSelectEpisodes,
+                                enabled = !isQueueing,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(Res.string.calium_download_pick_episodes))
+                            }
+                        }
+                        if (seasonTargets.size > 1 && resolved != null) {
+                            val existing = repositoryCaliumDownloads()
+                            val remaining = seasonTargets.filterNot { target ->
+                                existing.contains(
+                                    downloadLogicalContentKey(
+                                        parentMetaId = target.parentMetaId,
+                                        seasonNumber = target.season,
+                                        episodeNumber = target.episode,
+                                        isCalium = true,
+                                        qualityLabel = resolved.qualityLabel,
+                                        audioLabel = resolved.audioLabel,
+                                    ),
+                                )
+                            }
+                            val limitedTargets = remaining.take(SeasonDownloadLimit)
+                            OutlinedButton(
+                                onClick = { prepareDownload(limitedTargets, catalog) },
+                                enabled = limitedTargets.isNotEmpty() && !isQueueing,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(Res.string.calium_download_season_button, limitedTargets.size))
+                            }
+                            if (remaining.size > SeasonDownloadLimit) {
+                                Text(stringResource(Res.string.calium_download_season_limit))
+                            }
                         }
                     }
 
@@ -716,36 +700,57 @@ private suspend fun caliumDownloadQueueMessage(summary: CaliumDownloadQueueSumma
             getString(Res.string.calium_download_queued, summary.added)
     }
 
-private object RepositoryCaliumDownloadSink : CaliumDownloadQueueSink {
-    override fun existing(): CaliumDownloadExisting {
-        DownloadsRepository.ensureLoaded()
-        val items = DownloadsRepository.uiState.value.items
-        return CaliumDownloadExisting(
-            logicalKeys = items.mapTo(mutableSetOf(), DownloadItem::logicalContentKey),
-        )
-    }
-
-    override fun enqueue(
-        meta: CaliumDownloadMeta,
-        target: CaliumDownloadTarget,
-        stream: com.nuvio.app.features.streams.StreamItem,
-    ): DownloadEnqueueResult =
-        DownloadsRepository.enqueueFromStream(
-            contentType = meta.contentType,
-            videoId = target.videoId,
-            parentMetaId = meta.contentId,
-            parentMetaType = meta.contentType,
-            title = meta.title,
-            logo = meta.logo,
-            poster = meta.poster,
-            background = meta.background,
-            seasonNumber = target.season.takeUnless { target.isMovie },
-            episodeNumber = target.episode.takeUnless { target.isMovie },
-            episodeTitle = target.episodeTitle.takeUnless { target.isMovie },
-            episodeThumbnail = target.episodeThumbnail.takeUnless { target.isMovie },
-            stream = stream,
-        )
+private data class PreparedCaliumDownload(
+    val target: CaliumDownloadTarget,
+    val stream: StreamItem,
+    val bytes: Long?,
+) {
+    val logicalKey: String get() = downloadLogicalContentKey(
+        parentMetaId = target.parentMetaId,
+        seasonNumber = target.season.takeUnless { target.isMovie },
+        episodeNumber = target.episode.takeUnless { target.isMovie },
+        isCalium = true,
+        qualityLabel = stream.name,
+        audioLabel = stream.caliumAudioSourceLabel(),
+    )
 }
+
+private data class CaliumDownloadReview(
+    val items: List<PreparedCaliumDownload>,
+    val summary: CaliumDownloadQueueSummary,
+) {
+    val totalBytes: Long? = if (items.any { it.bytes == null }) null else items.sumOf { checkNotNull(it.bytes) }
+}
+
+private fun repositoryCaliumDownloads(): CaliumDownloadExisting {
+    DownloadsRepository.ensureLoaded()
+    return CaliumDownloadExisting(
+        logicalKeys = DownloadsRepository.uiState.value.items.mapTo(mutableSetOf(), DownloadItem::logicalContentKey),
+    )
+}
+
+private fun enqueueCaliumDownload(
+    meta: CaliumDownloadMeta,
+    target: CaliumDownloadTarget,
+    stream: StreamItem,
+    estimatedBytes: Long,
+): DownloadEnqueueResult =
+    DownloadsRepository.enqueueFromStream(
+        contentType = meta.contentType,
+        videoId = target.videoId,
+        parentMetaId = meta.contentId,
+        parentMetaType = meta.contentType,
+        title = meta.title,
+        logo = meta.logo,
+        poster = meta.poster,
+        background = meta.background,
+        seasonNumber = target.season.takeUnless { target.isMovie },
+        episodeNumber = target.episode.takeUnless { target.isMovie },
+        episodeTitle = target.episodeTitle.takeUnless { target.isMovie },
+        episodeThumbnail = target.episodeThumbnail.takeUnless { target.isMovie },
+        stream = stream,
+        estimatedBytes = estimatedBytes,
+    )
 
 private sealed interface CaliumDownloadOptionsState {
     data object Loading : CaliumDownloadOptionsState

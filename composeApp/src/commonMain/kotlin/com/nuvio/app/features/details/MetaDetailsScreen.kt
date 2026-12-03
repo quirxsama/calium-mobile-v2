@@ -1143,6 +1143,17 @@ fun MetaDetailsScreen(
                         meta = meta,
                         selectedVideo = caliumDownloadVideo,
                         selectedEpisodes = caliumDownloadSelectedEpisodes,
+                        onSelectEpisodes = if (
+                            caliumSelectableEpisodeCount > 1 &&
+                            meta.type.trim().lowercase() !in setOf("movie", "film")
+                        ) {
+                            {
+                                caliumSelectionSeason = caliumDownloadVideo?.season
+                                caliumSelectionInitialIds = caliumDownloadVideo?.let { setOf(it.id) }.orEmpty()
+                                showCaliumDownload = false
+                                showCaliumEpisodeSelection = true
+                            }
+                        } else null,
                         onDismiss = {
                             showCaliumDownload = false
                             caliumDownloadVideo = null

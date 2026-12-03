@@ -206,6 +206,7 @@ object DownloadsRepository {
         episodeTitle: String?,
         episodeThumbnail: String?,
         stream: StreamItem,
+        estimatedBytes: Long? = null,
     ): DownloadEnqueueResult {
         ensureLoaded()
 
@@ -218,6 +219,9 @@ object DownloadsRepository {
             return DownloadEnqueueResult.UnsupportedFormat
         }
 
+        if (estimatedBytes != null && estimatedBytes > DownloadsPlatformDownloader.availableBytes()) {
+            return DownloadEnqueueResult.InsufficientStorage
+        }
         val now = DownloadsClock.nowEpochMs()
         val sourceStreamType = stream.streamType?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
         val isCaliumStream = stream.addonId.equals(CaliumContentIds.PROVIDER_ID, ignoreCase = true)
@@ -331,6 +335,7 @@ object DownloadsRepository {
             errorMessage = null,
             createdAtEpochMs = now,
             updatedAtEpochMs = now,
+            estimatedBytes = estimatedBytes,
         )
 
         currentItems.add(0, item)
@@ -372,6 +377,7 @@ object DownloadsRepository {
         ensureLoaded()
         _uiState.value.items
             .filter { it.status == DownloadStatus.Paused }
+            .asReversed()
             .map { it.id }
             .forEach(::resumeDownload)
     }

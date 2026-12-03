@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="calium_library_tab_saved">Kaydedilenler</string>
+    <string name="calium_library_tab_saved">Favoriler</string>
     <string name="calium_library_tab_lists">Listeler</string>
     <string name="calium_library_tab_history">Geçmiş</string>
     <string name="calium_library_tab_tracking">Takip</string>

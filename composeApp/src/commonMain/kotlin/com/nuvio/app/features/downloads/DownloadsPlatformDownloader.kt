@@ -24,6 +24,10 @@ internal expect object DownloadsPlatformDownloader {
         onPaused: () -> Unit,
     ): DownloadsTaskHandle
 
+    fun availableBytes(): Long
+
+    suspend fun estimateHlsBytes(url: String, headers: Map<String, String>): Long?
+
     fun restoreItem(item: DownloadItem): DownloadItem
 
     fun removeFile(localFileUri: String?): Boolean

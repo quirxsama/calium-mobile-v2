@@ -17,6 +17,7 @@ internal data class AndroidDownloadTransfer(
     val generation: String,
     val validator: String? = null,
     val retryCount: Int = 0,
+    val queuePosition: Long = jobId.toLong(),
 )
 
 internal class AndroidDownloadStore(private val directory: File) {
@@ -35,6 +36,7 @@ internal class AndroidDownloadStore(private val directory: File) {
             jobId = previous?.jobId ?: ((state.value.values.maxOfOrNull { it.jobId } ?: 0) + 1),
             generation = UUID.randomUUID().toString(),
             validator = previous?.validator,
+            queuePosition = (state.value.values.maxOfOrNull { it.queuePosition } ?: 0L) + 1,
         )
         save(transfer)
         transfer

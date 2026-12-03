@@ -22,4 +22,19 @@
     <string name="calium_download_cancelled">Queue cancelled • added %1$d</string>
     <string name="calium_download_close">Close</string>
     <string name="calium_download_failed">Could not add the download. Try again.</string>
+    <string name="calium_favorite_add">Add to favorites</string>
+    <string name="calium_favorite_remove">Remove from favorites</string>
+    <string name="calium_download_parallel_limit">Parallel downloads</string>
+    <string name="calium_download_pick_episodes">Select episodes</string>
+    <string name="calium_download_season_limit">Up to 50 episodes per season download.</string>
+    <string name="calium_download_estimated_storage">Estimated storage: %1$s</string>
+    <string name="calium_download_estimated_data">Estimated data: %1$s</string>
+    <string name="calium_download_available_storage">Available for new downloads: %1$s</string>
+    <string name="calium_download_insufficient_storage">There is not enough storage for these downloads.</string>
+    <string name="calium_download_unknown_size">The source did not provide enough information to estimate the download size.</string>
+    <string name="calium_download_confirm_count">Start downloads (%1$d)</string>
+    <string name="calium_download_review">Review download</string>
+    <string name="calium_download_notification_progress">%1$d downloading • %2$d waiting</string>
+    <string name="calium_download_notification_inactive">%1$d paused • %2$d failed</string>
+    <string name="calium_download_skipped_preflight">%1$d already in downloads • %2$d unavailable • %3$d failed</string>
 </resources>

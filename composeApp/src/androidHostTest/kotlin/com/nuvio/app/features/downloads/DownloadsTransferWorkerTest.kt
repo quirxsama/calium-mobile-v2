@@ -54,7 +54,7 @@ class DownloadsTransferWorkerTest {
             assertEquals("Bearer test", server.takeRequest().getHeader("Authorization"))
             assertEquals(if (AppFeaturePolicy.downloadForegroundServiceEnabled) 1 else 0, promotions.size)
             promotions.singleOrNull()?.let { info ->
-                assertEquals(DownloadsLiveStatusPlatform.notificationId(item.id), info.notificationId)
+                assertEquals(DownloadsLiveStatusPlatform.summaryId, info.notificationId)
                 assertEquals(
                     if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
                     info.foregroundServiceType,

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="calium_library_tab_saved">Saved</string>
+    <string name="calium_library_tab_saved">Favorites</string>
     <string name="calium_library_tab_lists">Lists</string>
     <string name="calium_library_tab_history">History</string>
     <string name="calium_library_tab_tracking">Tracking</string>

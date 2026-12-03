@@ -13,7 +13,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,6 +52,7 @@ import nuvio.composeapp.generated.resources.action_delete
 import nuvio.composeapp.generated.resources.action_delete_confirm_message
 import nuvio.composeapp.generated.resources.compose_settings_root_downloads_title
 import nuvio.composeapp.generated.resources.downloads_delete_message
+import nuvio.composeapp.generated.resources.calium_download_parallel_limit
 import nuvio.composeapp.generated.resources.downloads_delete_title
 import nuvio.composeapp.generated.resources.downloads_empty_message
 import nuvio.composeapp.generated.resources.downloads_empty_title
@@ -90,6 +96,9 @@ fun DownloadsScreen(
         DownloadsRepository.markCompletedSeen()
     }
 
+    LaunchedEffect(Unit) { DownloadParallelism.initialize() }
+    val parallelLimit by DownloadParallelism.limit.collectAsStateWithLifecycle()
+    var showParallelLimit by rememberSaveable { mutableStateOf(false) }
     var selectedShowId by rememberSaveable(initialShowId) { mutableStateOf(initialShowId) }
     var actionsItemId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteItemId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -109,6 +118,32 @@ fun DownloadsScreen(
         selectedShowId = null
     }
 
+    if (showParallelLimit) {
+        AlertDialog(
+            onDismissRequest = { showParallelLimit = false },
+            title = { Text(stringResource(Res.string.calium_download_parallel_limit)) },
+            text = {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DownloadParallelism.range.forEach { limit ->
+                        FilterChip(
+                            selected = parallelLimit == limit,
+                            onClick = {
+                                DownloadParallelism.set(limit)
+                                showParallelLimit = false
+                            },
+                            label = { Text(limit.toString()) },
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showParallelLimit = false }) {
+                    Text(stringResource(Res.string.action_cancel))
+                }
+            },
+        )
+    }
+
     NuvioScreen {
         stickyHeader {
             NuvioScreenHeader(
@@ -125,6 +160,12 @@ fun DownloadsScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showParallelLimit = true }) {
+                        Icon(
+                            Icons.Rounded.Settings,
+                            contentDescription = stringResource(Res.string.calium_download_parallel_limit),
+                        )
+                    }
                     IconButton(
                         onClick = {
                             if (!DownloadsPlatformDownloader.openDownloadsDirectory()) {

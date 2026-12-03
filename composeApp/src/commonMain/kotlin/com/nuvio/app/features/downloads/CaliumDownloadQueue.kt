@@ -121,12 +121,14 @@ internal suspend fun queueCaliumDownloads(
     hlsSupported: Boolean,
     sink: CaliumDownloadQueueSink,
     onProgress: (CaliumDownloadQueueSummary) -> Unit = {},
+    resolvedStream: Pair<CaliumDownloadTarget, StreamItem>? = null,
 ): CaliumDownloadQueueSummary {
     val uniqueTargets = dedupeCaliumTargets(targets)
+        .sortedWith(compareBy(CaliumDownloadTarget::season, CaliumDownloadTarget::episode))
     var summary = CaliumDownloadQueueSummary(requested = uniqueTargets.size)
     if (uniqueTargets.isEmpty()) return summary
 
-    if (source == null) {
+    if (source == null && resolvedStream == null) {
         summary = summary.copy(failed = uniqueTargets.size)
         onProgress(summary)
         return summary
@@ -152,12 +154,12 @@ internal suspend fun queueCaliumDownloads(
             continue
         }
 
-        val streams = try {
-            source.episodeSources(
+        val streams = if (resolvedStream?.first == target) listOf(resolvedStream.second) else try {
+            source?.episodeSources(
                 contentId = meta.contentId,
                 season = target.season,
                 episode = target.episode,
-            ).toStreamItems()
+            )?.toStreamItems().orEmpty()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Throwable) {
@@ -214,6 +216,7 @@ internal suspend fun queueCaliumDownloads(
             DownloadEnqueueResult.Replaced -> summary.copy(replaced = summary.replaced + 1)
             DownloadEnqueueResult.MissingUrl,
             DownloadEnqueueResult.UnsupportedFormat,
+            DownloadEnqueueResult.InsufficientStorage,
             -> summary.copy(failed = summary.failed + 1)
         }
         onProgress(summary)
