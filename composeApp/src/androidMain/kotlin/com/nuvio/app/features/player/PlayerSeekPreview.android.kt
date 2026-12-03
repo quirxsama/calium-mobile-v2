@@ -9,7 +9,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
 import androidx.media3.exoplayer.SeekParameters
@@ -71,7 +70,12 @@ private class AndroidPlayerPreviewFrames(
                 .build(),
         ).also {
             extractor = it
-            it.setMediaItem(MediaItem.fromUri(source.url), listOf(Presentation.createForHeight(144)))
+            val media = playbackMediaItemFromUrl(
+                url = source.url,
+                responseHeaders = source.responseHeaders,
+                streamType = source.streamType,
+            )
+            it.setMediaItem(media, listOf(Presentation.createForHeight(144)))
         }
         return suspendCancellableCoroutine { continuation ->
             val pending = decoder.getFrame(positionMs, if (precise) SeekParameters.EXACT else SeekParameters.CLOSEST_SYNC)

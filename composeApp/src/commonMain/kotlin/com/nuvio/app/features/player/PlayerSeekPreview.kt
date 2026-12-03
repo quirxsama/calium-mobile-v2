@@ -47,7 +47,12 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
-internal data class PlayerSeekPreviewSource(val url: String, val headers: Map<String, String>)
+internal data class PlayerSeekPreviewSource(
+    val url: String,
+    val headers: Map<String, String>,
+    val responseHeaders: Map<String, String>,
+    val streamType: String?,
+)
 internal val LocalPlayerSeekPreview = staticCompositionLocalOf<PlayerSeekPreviewSource?> { null }
 
 internal interface PlayerPreviewFrames {
@@ -107,8 +112,12 @@ internal fun SeekPreviewTimeline(
                     }
                     if (scrub.precise) {
                         pointer.consume()
-                        // One full swipe traverses one minute. Lifting farther slows to 15 seconds.
-                        val window = if (rise >= 72.dp.toPx()) 15_000.0 else 60_000.0
+                        // Limit a full-width gesture to a fraction of short videos too.
+                        val window = if (rise >= 72.dp.toPx()) {
+                            minOf(15_000.0, duration / 16.0)
+                        } else {
+                            minOf(60_000.0, duration / 4.0)
+                        }
                         position = (position + (pointer.position.x - previousX) * window / size.width.coerceAtLeast(1))
                             .coerceIn(0.0, duration.toDouble())
                         val target = position.roundToLong()

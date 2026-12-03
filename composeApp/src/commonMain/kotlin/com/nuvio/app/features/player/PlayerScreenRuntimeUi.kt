@@ -412,8 +412,13 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             clipRange = PlayerClipRange(duration, maxOf(0L, end - 15_000L), end)
         }
     } else null
-    val seekSource = remember(activeSourceUrl, activeSourceHeaders, p2pResolvedSourceUrl) {
-        PlayerSeekPreviewSource(p2pResolvedSourceUrl ?: activeSourceUrl, activeSourceHeaders)
+    val seekSource = remember(activeSourceUrl, activeSourceHeaders, activeSourceResponseHeaders, activeStreamType, p2pResolvedSourceUrl) {
+        PlayerSeekPreviewSource(
+            url = p2pResolvedSourceUrl ?: activeSourceUrl,
+            headers = activeSourceHeaders,
+            responseHeaders = activeSourceResponseHeaders,
+            streamType = activeStreamType,
+        )
     }
     LaunchedEffect(savedClipId) {
         if (savedClipId != null) {
