@@ -545,7 +545,10 @@ fun MetaDetailsScreen(
                     meta.id,
                     meta.type,
                 ) {
-                    LibraryRepository.isSaved(meta.id, meta.type)
+                    LibraryRepository.isSaved(
+                        meta.id,
+                        meta.type.takeUnless { CaliumContentIds.isCaliumId(meta.id) },
+                    )
                 }
                 val caliumAnimeId = remember(meta.id) {
                     CaliumContentIds.rawAnimeId(meta.id)
@@ -598,7 +601,11 @@ fun MetaDetailsScreen(
                 }
                 val toggleSaved = remember(meta, trackingListsUpdateFailedMessage) {
                     {
-                        val item = meta.toLibraryItem(savedAtEpochMs = 0L)
+                        val item = if (CaliumContentIds.isCaliumId(meta.id)) {
+                            LibraryRepository.savedItem(meta.id) ?: meta.toLibraryItem(savedAtEpochMs = 0L)
+                        } else {
+                            meta.toLibraryItem(savedAtEpochMs = 0L)
+                        }
                         detailsScope.launch {
                             val toggleMembership: suspend (Set<TrackingProviderId>) ->
                                 TrackingMembershipApplyResult = { confirmedProviders ->

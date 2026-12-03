@@ -1,5 +1,9 @@
 package com.nuvio.app.features.downloads
 
+import kotlinx.coroutines.runBlocking
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.compose_settings_root_downloads_title
+import org.jetbrains.compose.resources.getString
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -17,34 +21,21 @@ internal actual object DownloadsLiveStatusPlatform {
     private var lastPayload: String? = null
 
     actual fun onItemsChanged(items: List<DownloadItem>) {
-        val primary = items
-            .filter { item ->
-                item.status == DownloadStatus.Downloading ||
-                    item.status == DownloadStatus.Paused ||
-                    item.status == DownloadStatus.Failed
-            }
-            .sortedWith(
-                compareBy<DownloadItem> { statusPriority(it.status) }
-                    .thenByDescending { it.updatedAtEpochMs },
-            )
-            .firstOrNull()
-
-        val payload = primary?.let { item ->
+        val active = items.filter { it.status == DownloadStatus.Downloading }
+            .ifEmpty { items.filter { it.status == DownloadStatus.Paused || it.status == DownloadStatus.Failed } }
+        val payload = if (active.isEmpty()) null else {
+            val downloaded = active.sumOf(DownloadItem::downloadedBytes)
+            val sizes = active.mapNotNull { it.totalBytes ?: it.estimatedBytes }
+            val total = sizes.sum().takeIf { sizes.size == active.size && it > 0L }
             json.encodeToString(
                 DownloadsLiveStatusPayload(
-                    id = item.id,
-                    title = item.title,
-                    subtitle = item.displaySubtitle,
-                    status = item.status.name,
-                    downloadedBytes = item.downloadedBytes,
-                    totalBytes = item.totalBytes,
-                    progressPercent = if (item.totalBytes != null && item.totalBytes > 0L) {
-                        ((item.downloadedBytes.toDouble() / item.totalBytes.toDouble()) * 100.0)
-                            .toInt()
-                            .coerceIn(0, 100)
-                    } else {
-                        -1
-                    },
+                    id = "download-queue",
+                    title = runBlocking { getString(Res.string.compose_settings_root_downloads_title) },
+                    subtitle = "",
+                    status = active.minBy { statusPriority(it.status) }.status.name,
+                    downloadedBytes = downloaded,
+                    totalBytes = total,
+                    progressPercent = total?.let { (100.0 * downloaded / it).toInt().coerceIn(0, 100) } ?: -1,
                 ),
             )
         }
