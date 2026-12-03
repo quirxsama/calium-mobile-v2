@@ -78,6 +78,8 @@ jobs:
             | grep -Fx -- '-Dorg.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8'
 
       - name: Run Android host tests
+        env:
+          JAVA_TOOL_OPTIONS: "${{ env.JAVA_TOOL_OPTIONS }} -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2"
         run: >
           ./gradlew --no-daemon --console=plain --stacktrace
           -Pkotlin.daemon.jvmargs=-Xmx3g
@@ -97,6 +99,9 @@ jobs:
               root = ET.parse(path).getroot()
               for key in totals:
                   totals[key] += int(root.get(key, 0))
+          for path in files:
+              for result in ET.parse(path).getroot().iter("failure"):
+                  print(result.text or result.attrib.get("message", ""))
           print(
               f"Host tests: {totals['tests']} tests, {totals['failures']} failures, "
               f"{totals['errors']} errors, {totals['skipped']} skipped, {len(files)} suites"
