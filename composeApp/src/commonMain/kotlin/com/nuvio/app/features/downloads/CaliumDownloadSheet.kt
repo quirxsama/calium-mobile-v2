@@ -165,7 +165,7 @@ fun CaliumDownloadSheet(
     var review by remember(meta.id, singleTarget.videoId) { mutableStateOf<CaliumDownloadReview?>(null) }
     var storageChanged by remember(meta.id, singleTarget.videoId) { mutableStateOf(false) }
 
-    LaunchedEffect(meta.id, singleTarget.videoId, reloadKey) {
+    LaunchedEffect(meta.id, singleTarget.videoId, selectedTargets, reloadKey) {
         optionsState = CaliumDownloadOptionsState.Loading
         selection = null
         queueFailure = false
@@ -177,20 +177,23 @@ fun CaliumDownloadSheet(
         }
 
         try {
-            val streams = source.episodeSources(
-                contentId = downloadMeta.contentId,
-                season = singleTarget.season,
-                episode = singleTarget.episode,
-            ).toStreamItems()
             val hlsSupported = DownloadsPlatformDownloader.supportsHlsDownloads
-            val catalog = buildCaliumDownloadCatalog(streams, hlsSupported)
-            if (catalog.isEmpty) {
-                val onlyUnsupportedHls = streams.any { stream ->
+            var catalog = CaliumDownloadCatalog(emptyList())
+            var onlyUnsupportedHls = false
+            for (target in selectedTargets.ifEmpty { listOf(singleTarget) }) {
+                val streams = source.episodeSources(
+                    contentId = downloadMeta.contentId,
+                    season = target.season,
+                    episode = target.episode,
+                ).toStreamItems()
+                catalog = buildCaliumDownloadCatalog(streams, hlsSupported)
+                if (!catalog.isEmpty) break
+                onlyUnsupportedHls = onlyUnsupportedHls || streams.any { stream ->
                     val url = stream.playableDirectUrl?.trim().orEmpty()
-                    url.isNotEmpty() &&
-                        DownloadSources.isHlsSource(url, stream.streamType) &&
-                        !hlsSupported
+                    url.isNotEmpty() && !hlsSupported && DownloadSources.isHlsSource(url, stream.streamType)
                 }
+            }
+            if (catalog.isEmpty) {
                 optionsState = if (onlyUnsupportedHls) {
                     CaliumDownloadOptionsState.Unsupported
                 } else {
@@ -342,6 +345,16 @@ fun CaliumDownloadSheet(
                 },
             )
             NuvioBottomSheetDivider()
+
+            if (onSelectEpisodes != null && selectedTargets.isEmpty() && review == null) {
+                OutlinedButton(
+                    onClick = onSelectEpisodes,
+                    enabled = !isQueueing,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(Res.string.calium_download_pick_episodes))
+                }
+            }
 
             when (val state = optionsState) {
                 CaliumDownloadOptionsState.Loading -> {
@@ -532,15 +545,6 @@ fun CaliumDownloadSheet(
                             enabled = resolved != null && !isQueueing,
                             onClick = { prepareDownload(listOf(singleTarget), catalog, single = true) },
                         )
-                        if (onSelectEpisodes != null) {
-                            OutlinedButton(
-                                onClick = onSelectEpisodes,
-                                enabled = !isQueueing,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(stringResource(Res.string.calium_download_pick_episodes))
-                            }
-                        }
                         if (seasonTargets.size > 1 && resolved != null) {
                             val existing = repositoryCaliumDownloads()
                             val remaining = seasonTargets.filterNot { target ->
