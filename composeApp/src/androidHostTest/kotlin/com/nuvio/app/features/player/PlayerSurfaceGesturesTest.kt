@@ -31,6 +31,10 @@ class PlayerSurfaceGesturesTest {
     val compose = createComposeRule()
 
     private val playbackReady = mutableStateOf(false)
+    private val sideSwipesEnabled = mutableStateOf(true)
+    private val adjustableSpeedEnabled = mutableStateOf(true)
+    private val holdingSpeed = mutableStateOf(false)
+    private val speedDragFractions = mutableListOf<Float>()
     private var backGestureEdgePx = 0f
     private val controlsLocked = mutableStateOf(false)
     private var taps = 0
@@ -65,8 +69,11 @@ class PlayerSurfaceGesturesTest {
                         playerControlsLockedState = locked,
                         onSurfaceTap = rememberUpdatedState { _: Offset -> taps++ },
                         onSurfaceDoubleTap = rememberUpdatedState { _: Offset -> doubleTaps++ },
-                        activateHoldToSpeedState = rememberUpdatedState { speedBoosts++ },
-                        deactivateHoldToSpeedState = noop,
+                        activateHoldToSpeedState = rememberUpdatedState {
+                            speedBoosts++
+                            holdingSpeed.value = true
+                        },
+                        deactivateHoldToSpeedState = rememberUpdatedState { holdingSpeed.value = false },
                         revealLockedOverlayState = noop,
                     )
                     .playerSurfaceDragGestures(
@@ -77,7 +84,11 @@ class PlayerSurfaceGesturesTest {
                         horizontalSeekSystemEdgeExclusionPx = backGestureEdgePx,
                         playerControlsLockedState = locked,
                         touchGesturesEnabledState = rememberUpdatedState(true),
-                        isHoldToSpeedGestureActiveState = rememberUpdatedState(false),
+                        brightnessSwipeEnabledState = sideSwipesEnabled,
+                        volumeSwipeEnabledState = sideSwipesEnabled,
+                        holdSpeedSwipeEnabledState = adjustableSpeedEnabled,
+                        updateHoldSpeedByDragState = rememberUpdatedState { fraction: Float -> speedDragFractions += fraction },
+                        isHoldToSpeedGestureActiveState = holdingSpeed,
                         currentPositionMsState = rememberUpdatedState(30_000L),
                         currentDurationMsState = rememberUpdatedState(120_000L),
                         deactivateHoldToSpeedState = noop,
@@ -127,6 +138,41 @@ class PlayerSurfaceGesturesTest {
             assertTrue(seekPreviews > 0)
             assertEquals(1, seekCommits)
             assertTrue(sideAdjustments > 0)
+        }
+    }
+
+    @Test
+    fun disabledSideSwipesLeaveDoubleTapAvailable() {
+        playbackReady.value = true
+        sideSwipesEnabled.value = false
+        setContent()
+        val surface = compose.onNodeWithTag("surface")
+        surface.performTouchInput { doubleClick(Offset(width * 0.85f, centerY)) }
+        surface.performTouchInput { swipe(Offset(width * 0.1f, centerY), Offset(width * 0.1f, height * 0.1f)) }
+        surface.performTouchInput { swipe(Offset(width * 0.9f, centerY), Offset(width * 0.9f, height * 0.1f)) }
+        compose.runOnIdle {
+            assertEquals(1, doubleTaps)
+            assertEquals(0, sideAdjustments)
+        }
+    }
+
+    @Test
+    fun verticalDragAfterLongPressAdjustsOnlyTemporarySpeed() {
+        playbackReady.value = true
+        setContent()
+        val surface = compose.onNodeWithTag("surface")
+        surface.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(800)
+        surface.performTouchInput {
+            moveTo(center + Offset(0f, -height * 0.25f))
+            up()
+        }
+        compose.runOnIdle {
+            assertEquals(1, speedBoosts)
+            assertTrue(speedDragFractions.any { it > 0f })
+            assertEquals(false, holdingSpeed.value)
+            assertEquals(0, sideAdjustments)
+            assertEquals(0, seekCommits)
         }
     }
 
