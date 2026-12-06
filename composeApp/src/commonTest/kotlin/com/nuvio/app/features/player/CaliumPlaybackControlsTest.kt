@@ -19,6 +19,7 @@ class CaliumPlaybackControlsTest {
     fun qualityOptionsOnlyComeFromTheCurrentDub() {
         fun stream(group: String, quality: String) = StreamItem(
             addonId = CALIUM_PLAYER_PROVIDER_ID,
+            addonName = "Calium",
             sourceName = group,
             name = quality,
             url = "https://media.example.test/$group/$quality.mp4",
