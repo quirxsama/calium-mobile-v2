@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.material.icons.rounded.HighQuality
+import nuvio.composeapp.generated.resources.calium_video_quality
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -852,8 +854,9 @@ private fun ProgressControls(
                     }
                     if (onSourcesClick != null) {
                         PlayerActionPillButton(
-                            label = stringResource(Res.string.compose_player_sources),
-                            painter = sourcePainter,
+                            label = stringResource(if (LocalCaliumQualityMenu.current) Res.string.calium_video_quality else Res.string.compose_player_sources),
+                            icon = if (LocalCaliumQualityMenu.current) Icons.Rounded.HighQuality else null,
+                            painter = if (LocalCaliumQualityMenu.current) null else sourcePainter,
                             onClick = onSourcesClick,
                         )
                     }

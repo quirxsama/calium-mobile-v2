@@ -386,6 +386,42 @@ actual object PlayerSettingsStorage {
             ?.apply()
     }
 
+    actual fun loadBrightnessSwipeEnabled(): Boolean? = preferences?.let { prefs ->
+        val key = ProfileScopedKey.of("brightnessSwipeEnabled")
+        if (prefs.contains(key)) prefs.getBoolean(key, true) else null
+    }
+
+    actual fun saveBrightnessSwipeEnabled(value: Boolean) {
+        preferences?.edit()?.putBoolean(ProfileScopedKey.of("brightnessSwipeEnabled"), value)?.apply()
+    }
+
+    actual fun loadVolumeSwipeEnabled(): Boolean? = preferences?.let { prefs ->
+        val key = ProfileScopedKey.of("volumeSwipeEnabled")
+        if (prefs.contains(key)) prefs.getBoolean(key, true) else null
+    }
+
+    actual fun saveVolumeSwipeEnabled(value: Boolean) {
+        preferences?.edit()?.putBoolean(ProfileScopedKey.of("volumeSwipeEnabled"), value)?.apply()
+    }
+
+    actual fun loadHoldSpeedSwipeEnabled(): Boolean? = preferences?.let { prefs ->
+        val key = ProfileScopedKey.of("holdSpeedSwipeEnabled")
+        if (prefs.contains(key)) prefs.getBoolean(key, true) else null
+    }
+
+    actual fun saveHoldSpeedSwipeEnabled(value: Boolean) {
+        preferences?.edit()?.putBoolean(ProfileScopedKey.of("holdSpeedSwipeEnabled"), value)?.apply()
+    }
+
+    actual fun loadDoubleTapSeekSeconds(): Int? = preferences?.let { prefs ->
+        val key = ProfileScopedKey.of("doubleTapSeekSeconds")
+        if (prefs.contains(key)) prefs.getInt(key, 10) else null
+    }
+
+    actual fun saveDoubleTapSeekSeconds(value: Int) {
+        preferences?.edit()?.putInt(ProfileScopedKey.of("doubleTapSeekSeconds"), value)?.apply()
+    }
+
     actual fun loadExternalPlayerEnabled(): Boolean? =
         preferences?.let { sharedPreferences ->
             val key = ProfileScopedKey.of(externalPlayerEnabledKey)
@@ -1675,6 +1711,10 @@ actual object PlayerSettingsStorage {
         loadHoldToSpeedEnabled()?.let { put(holdToSpeedEnabledKey, encodeSyncBoolean(it)) }
         loadHoldToSpeedValue()?.let { put(holdToSpeedValueKey, encodeSyncFloat(it)) }
         loadTouchGesturesEnabled()?.let { put(touchGesturesEnabledKey, encodeSyncBoolean(it)) }
+        loadDoubleTapSeekSeconds()?.let { put("doubleTapSeekSeconds", encodeSyncInt(it)) }
+        loadHoldSpeedSwipeEnabled()?.let { put("holdSpeedSwipeEnabled", encodeSyncBoolean(it)) }
+        loadVolumeSwipeEnabled()?.let { put("volumeSwipeEnabled", encodeSyncBoolean(it)) }
+        loadBrightnessSwipeEnabled()?.let { put("brightnessSwipeEnabled", encodeSyncBoolean(it)) }
         loadExternalPlayerEnabled()?.let { put(externalPlayerEnabledKey, encodeSyncBoolean(it)) }
         loadExternalPlayerForwardSubtitles()?.let { put(externalPlayerForwardSubtitlesKey, encodeSyncBoolean(it)) }
         loadExternalPlayerSendSkipSegments()?.let { put(externalPlayerSendSkipSegmentsKey, encodeSyncBoolean(it)) }
@@ -1780,6 +1820,10 @@ actual object PlayerSettingsStorage {
         payload.decodeSyncBoolean(holdToSpeedEnabledKey)?.let(::saveHoldToSpeedEnabled)
         payload.decodeSyncFloat(holdToSpeedValueKey)?.let(::saveHoldToSpeedValue)
         payload.decodeSyncBoolean(touchGesturesEnabledKey)?.let(::saveTouchGesturesEnabled)
+        payload.decodeSyncInt("doubleTapSeekSeconds")?.let(::saveDoubleTapSeekSeconds)
+        payload.decodeSyncBoolean("holdSpeedSwipeEnabled")?.let(::saveHoldSpeedSwipeEnabled)
+        payload.decodeSyncBoolean("volumeSwipeEnabled")?.let(::saveVolumeSwipeEnabled)
+        payload.decodeSyncBoolean("brightnessSwipeEnabled")?.let(::saveBrightnessSwipeEnabled)
         payload.decodeSyncBoolean(externalPlayerEnabledKey)?.let(::saveExternalPlayerEnabled)
         payload.decodeSyncBoolean(externalPlayerForwardSubtitlesKey)?.let(::saveExternalPlayerForwardSubtitles)
         payload.decodeSyncBoolean(externalPlayerSendSkipSegmentsKey)?.let(::saveExternalPlayerSendSkipSegments)

@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.formatPlaybackSpeedLabel
+import com.nuvio.app.features.player.DoubleTapSeekOptions
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import com.nuvio.app.features.player.PlayerSettingsUiState
@@ -26,6 +27,7 @@ internal fun PlaybackInterfaceSettings(
     isTablet: Boolean,
     settings: PlayerSettingsUiState,
 ) {
+    var showDoubleTapSeekDialog by remember { mutableStateOf(false) }
     var showHoldToSpeedValueDialog by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp)) {
         SettingsSection(
@@ -81,6 +83,33 @@ internal fun PlaybackInterfaceSettings(
                     isTablet = isTablet,
                     onCheckedChange = PlayerSettingsRepository::setTouchGesturesEnabled,
                 )
+                if (settings.touchGesturesEnabled && !settings.externalPlayerEnabled) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsNavigationRow(
+                        title = stringResource(Res.string.calium_double_tap_duration),
+                        description = stringResource(Res.string.calium_gesture_seconds, settings.doubleTapSeekSeconds),
+                        isTablet = isTablet,
+                        onClick = { showDoubleTapSeekDialog = true },
+                    )
+                }
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.calium_brightness_swipe),
+                    description = stringResource(Res.string.calium_brightness_swipe_description),
+                    checked = settings.brightnessSwipeEnabled,
+                    enabled = !settings.externalPlayerEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = PlayerSettingsRepository::setBrightnessSwipeEnabled,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.calium_volume_swipe),
+                    description = stringResource(Res.string.calium_volume_swipe_description),
+                    checked = settings.volumeSwipeEnabled,
+                    enabled = !settings.externalPlayerEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = PlayerSettingsRepository::setVolumeSwipeEnabled,
+                )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_playback_hold_to_speed),
@@ -91,6 +120,14 @@ internal fun PlaybackInterfaceSettings(
                     onCheckedChange = PlayerSettingsRepository::setHoldToSpeedEnabled,
                 )
                 if (settings.holdToSpeedEnabled && !settings.externalPlayerEnabled) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.calium_hold_speed_swipe),
+                        description = stringResource(Res.string.calium_hold_speed_swipe_description),
+                        checked = settings.holdSpeedSwipeEnabled,
+                        isTablet = isTablet,
+                        onCheckedChange = PlayerSettingsRepository::setHoldSpeedSwipeEnabled,
+                    )
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
                         title = stringResource(Res.string.settings_playback_hold_speed),
@@ -117,6 +154,24 @@ internal fun PlaybackInterfaceSettings(
                     enabled = !settings.externalPlayerEnabled && settings.androidExoChaptersEnabled,
                     isTablet = isTablet,
                     onCheckedChange = PlayerSettingsRepository::setChapterTitleEnabled,
+                )
+            }
+        }
+    }
+
+    if (showDoubleTapSeekDialog) {
+        DialogSurface(
+            onDismissRequest = { showDoubleTapSeekDialog = false },
+            title = stringResource(Res.string.calium_double_tap_duration),
+        ) {
+            DoubleTapSeekOptions.forEach { seconds ->
+                DialogOption(
+                    text = stringResource(Res.string.calium_gesture_seconds, seconds),
+                    selected = seconds == settings.doubleTapSeekSeconds,
+                    onClick = {
+                        PlayerSettingsRepository.setDoubleTapSeekSeconds(seconds)
+                        showDoubleTapSeekDialog = false
+                    },
                 )
             }
         }

@@ -43,6 +43,10 @@ data class PlayerSettingsUiState(
     val holdToSpeedEnabled: Boolean = true,
     val holdToSpeedValue: Float = 2f,
     val touchGesturesEnabled: Boolean = true,
+    val doubleTapSeekSeconds: Int = 10,
+    val holdSpeedSwipeEnabled: Boolean = true,
+    val volumeSwipeEnabled: Boolean = true,
+    val brightnessSwipeEnabled: Boolean = true,
     val externalPlayerEnabled: Boolean = false,
     val externalPlayerForwardSubtitles: Boolean = false,
     val externalPlayerSendSkipSegments: Boolean = false,
@@ -170,6 +174,10 @@ object PlayerSettingsRepository {
     private var holdToSpeedEnabled = true
     private var holdToSpeedValue = 2f
     private var touchGesturesEnabled = true
+    private var doubleTapSeekSeconds = 10
+    private var holdSpeedSwipeEnabled = true
+    private var volumeSwipeEnabled = true
+    private var brightnessSwipeEnabled = true
     private var externalPlayerEnabled = false
     private var externalPlayerForwardSubtitles = false
     private var externalPlayerSendSkipSegments = false
@@ -280,6 +288,10 @@ object PlayerSettingsRepository {
         holdToSpeedEnabled = true
         holdToSpeedValue = 2f
         touchGesturesEnabled = true
+        doubleTapSeekSeconds = 10
+        holdSpeedSwipeEnabled = true
+        volumeSwipeEnabled = true
+        brightnessSwipeEnabled = true
         externalPlayerEnabled = false
         externalPlayerForwardSubtitles = false
         externalPlayerSendSkipSegments = false
@@ -385,6 +397,10 @@ object PlayerSettingsRepository {
         holdToSpeedEnabled = PlayerSettingsStorage.loadHoldToSpeedEnabled() ?: true
         holdToSpeedValue = PlayerSettingsStorage.loadHoldToSpeedValue() ?: 2f
         touchGesturesEnabled = PlayerSettingsStorage.loadTouchGesturesEnabled() ?: true
+        doubleTapSeekSeconds = PlayerSettingsStorage.loadDoubleTapSeekSeconds()?.takeIf { it in DoubleTapSeekOptions } ?: 10
+        holdSpeedSwipeEnabled = PlayerSettingsStorage.loadHoldSpeedSwipeEnabled() ?: true
+        volumeSwipeEnabled = PlayerSettingsStorage.loadVolumeSwipeEnabled() ?: touchGesturesEnabled
+        brightnessSwipeEnabled = PlayerSettingsStorage.loadBrightnessSwipeEnabled() ?: touchGesturesEnabled
         externalPlayerEnabled = PlayerSettingsStorage.loadExternalPlayerEnabled() ?: false
         externalPlayerForwardSubtitles = PlayerSettingsStorage.loadExternalPlayerForwardSubtitles() ?: false
         externalPlayerSendSkipSegments = PlayerSettingsStorage.loadExternalPlayerSendSkipSegments() ?: false
@@ -697,9 +713,44 @@ object PlayerSettingsRepository {
         PlayerSettingsStorage.saveHoldToSpeedValue(normalized)
     }
 
+    fun setBrightnessSwipeEnabled(value: Boolean) {
+        ensureLoaded()
+        if (brightnessSwipeEnabled == value) return
+        brightnessSwipeEnabled = value
+        publish()
+        PlayerSettingsStorage.saveBrightnessSwipeEnabled(value)
+    }
+
+    fun setVolumeSwipeEnabled(value: Boolean) {
+        ensureLoaded()
+        if (volumeSwipeEnabled == value) return
+        volumeSwipeEnabled = value
+        publish()
+        PlayerSettingsStorage.saveVolumeSwipeEnabled(value)
+    }
+
+    fun setHoldSpeedSwipeEnabled(value: Boolean) {
+        ensureLoaded()
+        if (holdSpeedSwipeEnabled == value) return
+        holdSpeedSwipeEnabled = value
+        publish()
+        PlayerSettingsStorage.saveHoldSpeedSwipeEnabled(value)
+    }
+
+    fun setDoubleTapSeekSeconds(value: Int) {
+        ensureLoaded()
+        if (doubleTapSeekSeconds == value || value !in DoubleTapSeekOptions) return
+        doubleTapSeekSeconds = value
+        publish()
+        PlayerSettingsStorage.saveDoubleTapSeekSeconds(value)
+    }
+
     fun setTouchGesturesEnabled(enabled: Boolean) {
         ensureLoaded()
         if (touchGesturesEnabled == enabled) return
+        // Materialize migrated settings before changing the old shared switch.
+        if (PlayerSettingsStorage.loadBrightnessSwipeEnabled() == null) PlayerSettingsStorage.saveBrightnessSwipeEnabled(brightnessSwipeEnabled)
+        if (PlayerSettingsStorage.loadVolumeSwipeEnabled() == null) PlayerSettingsStorage.saveVolumeSwipeEnabled(volumeSwipeEnabled)
         touchGesturesEnabled = enabled
         publish()
         PlayerSettingsStorage.saveTouchGesturesEnabled(enabled)
@@ -1591,6 +1642,10 @@ object PlayerSettingsRepository {
             holdToSpeedEnabled = holdToSpeedEnabled,
             holdToSpeedValue = holdToSpeedValue,
             touchGesturesEnabled = touchGesturesEnabled,
+            doubleTapSeekSeconds = doubleTapSeekSeconds,
+            holdSpeedSwipeEnabled = holdSpeedSwipeEnabled,
+            volumeSwipeEnabled = volumeSwipeEnabled,
+            brightnessSwipeEnabled = brightnessSwipeEnabled,
             externalPlayerEnabled = externalPlayerEnabled,
             externalPlayerForwardSubtitles = externalPlayerForwardSubtitles,
             externalPlayerSendSkipSegments = externalPlayerSendSkipSegments,

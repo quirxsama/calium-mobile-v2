@@ -215,6 +215,10 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     horizontalSeekSystemEdgeExclusionPx = horizontalSeekSystemEdgeExclusionPx,
                     playerControlsLockedState = gestureCallbacks.playerControlsLocked,
                     touchGesturesEnabledState = gestureCallbacks.touchGesturesEnabled,
+                    brightnessSwipeEnabledState = gestureCallbacks.brightnessSwipeEnabled,
+                    volumeSwipeEnabledState = gestureCallbacks.volumeSwipeEnabled,
+                    holdSpeedSwipeEnabledState = gestureCallbacks.holdSpeedSwipeEnabled,
+                    updateHoldSpeedByDragState = gestureCallbacks.updateHoldSpeedByDrag,
                     isHoldToSpeedGestureActiveState = gestureCallbacks.isHoldToSpeedGestureActive,
                     currentPositionMsState = gestureCallbacks.currentPositionMs,
                     currentDurationMsState = gestureCallbacks.currentDurationMs,
@@ -401,6 +405,10 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
         // replaying it when the player comes back to the foreground.
         if (isInPip) showFillerBanner = false
     }
+    val caliumPlayback = isCaliumPlayback()
+    val qualityStreams = if (caliumPlayback) caliumStreams() else emptyList()
+    val qualityOptions = qualityStreams.qualityOptionsFor(activeSourceUrl, activeStream?.caliumAudioGroupKey())
+    var showQualityMenu by remember(activeVideoId, activeSourceUrl) { mutableStateOf(false) }
     val clipTarget = CaliumContentIds.resolvePlayback(activeVideoId, parentMetaId, activeSeasonNumber, activeEpisodeNumber)
         ?.takeIf { CaliumAccountRuntime.components?.auth?.currentUser() != null }
     var clipRange by remember(activeVideoId) { mutableStateOf<PlayerClipRange?>(null) }
@@ -437,6 +445,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
     ) {
         CompositionLocalProvider(
             LocalCreatePlayerClip provides openClip,
+            LocalCaliumQualityMenu provides caliumPlayback,
             LocalPlayerSeekPreview provides seekSource,
         ) {
             PlayerControlsShell(
@@ -506,7 +515,11 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                 } else {
                     null
                 },
-                onSourcesClick = if (activeVideoId != null) { { openSourcesPanel() } } else null,
+                onSourcesClick = when {
+                    caliumPlayback && qualityOptions.isNotEmpty() -> ({ showQualityMenu = true })
+                    !caliumPlayback && activeVideoId != null -> ({ openSourcesPanel() })
+                    else -> null
+                },
                 onEpisodesClick = if (isSeries) { { openEpisodesPanel() } } else null,
                 chapters = chapters,
                 onChaptersClick = if (chapters.isNotEmpty()) { { openChaptersPanel() } } else null,
@@ -609,6 +622,16 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             onUnlock = { unlockPlayerControls() },
             modifier = modifier,
         )
+    }
+    if (showQualityMenu && !isInPip && qualityOptions.isNotEmpty()) {
+        CaliumQualityMenu(qualityOptions, activeSourceUrl, onClose = { showQualityMenu = false }) { variant ->
+            showQualityMenu = false
+            val stream = qualityStreams.firstOrNull { it.playableDirectUrl == variant.url }
+            if (stream != null && variant.url != activeSourceUrl && !roomBlocksControl() && !partyBlocksControl()) {
+                markCaliumSelectionAsUserChosen()
+                switchToSource(stream)
+            }
+        }
     }
     val range = clipRange
     if (range != null && clipTarget != null && !isInPip) {

@@ -344,11 +344,9 @@ object MetaDetailsRepository {
                         bestEffortCaliumCast(source, tmdbId)
                     }.orEmpty()
                 }
-                // Calium publishes tmdb_id but no IMDb id. The existing Nuvio TMDB client can
-                // resolve the exact IMDb id; this is what lets IntroDB recap/outro lookup work
-                // for Calium items without guessing a title match.
+                // Older Calium servers may only return tmdb_id.
                 val imdbDeferred = async {
-                    bestEffortCaliumImdbId(resolvedDetail.tmdbId, resolvedDetail.type)
+                    validImdbId(resolvedDetail.imdbId) ?: bestEffortCaliumImdbId(resolvedDetail.tmdbId, resolvedDetail.type)
                 }
                 val meta = resolvedDetail.toMetaDetails(
                     similar = similar?.await().orEmpty(),

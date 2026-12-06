@@ -363,6 +363,18 @@ actual object PlayerSettingsStorage {
         saveBoolean(touchGesturesEnabledKey, enabled)
     }
 
+    actual fun loadBrightnessSwipeEnabled(): Boolean? = loadBoolean("brightnessSwipeEnabled")
+    actual fun saveBrightnessSwipeEnabled(value: Boolean) = saveBoolean("brightnessSwipeEnabled", value)
+
+    actual fun loadVolumeSwipeEnabled(): Boolean? = loadBoolean("volumeSwipeEnabled")
+    actual fun saveVolumeSwipeEnabled(value: Boolean) = saveBoolean("volumeSwipeEnabled", value)
+
+    actual fun loadHoldSpeedSwipeEnabled(): Boolean? = loadBoolean("holdSpeedSwipeEnabled")
+    actual fun saveHoldSpeedSwipeEnabled(value: Boolean) = saveBoolean("holdSpeedSwipeEnabled", value)
+
+    actual fun loadDoubleTapSeekSeconds(): Int? = loadInt("doubleTapSeekSeconds")
+    actual fun saveDoubleTapSeekSeconds(value: Int) = saveInt("doubleTapSeekSeconds", value)
+
     actual fun loadExternalPlayerEnabled(): Boolean? {
         val defaults = NSUserDefaults.standardUserDefaults
         val key = ProfileScopedKey.of(externalPlayerEnabledKey)
@@ -1349,6 +1361,10 @@ actual object PlayerSettingsStorage {
         loadHoldToSpeedEnabled()?.let { put(holdToSpeedEnabledKey, encodeSyncBoolean(it)) }
         loadHoldToSpeedValue()?.let { put(holdToSpeedValueKey, encodeSyncFloat(it)) }
         loadTouchGesturesEnabled()?.let { put(touchGesturesEnabledKey, encodeSyncBoolean(it)) }
+        loadDoubleTapSeekSeconds()?.let { put("doubleTapSeekSeconds", encodeSyncInt(it)) }
+        loadHoldSpeedSwipeEnabled()?.let { put("holdSpeedSwipeEnabled", encodeSyncBoolean(it)) }
+        loadVolumeSwipeEnabled()?.let { put("volumeSwipeEnabled", encodeSyncBoolean(it)) }
+        loadBrightnessSwipeEnabled()?.let { put("brightnessSwipeEnabled", encodeSyncBoolean(it)) }
         loadExternalPlayerEnabled()?.let { put(externalPlayerEnabledKey, encodeSyncBoolean(it)) }
         loadExternalPlayerForwardSubtitles()?.let { put(externalPlayerForwardSubtitlesKey, encodeSyncBoolean(it)) }
         loadExternalPlayerId()?.let { put(externalPlayerIdKey, encodeSyncString(it)) }
@@ -1453,6 +1469,10 @@ actual object PlayerSettingsStorage {
         payload.decodeSyncBoolean(holdToSpeedEnabledKey)?.let(::saveHoldToSpeedEnabled)
         payload.decodeSyncFloat(holdToSpeedValueKey)?.let(::saveHoldToSpeedValue)
         payload.decodeSyncBoolean(touchGesturesEnabledKey)?.let(::saveTouchGesturesEnabled)
+        payload.decodeSyncInt("doubleTapSeekSeconds")?.let(::saveDoubleTapSeekSeconds)
+        payload.decodeSyncBoolean("holdSpeedSwipeEnabled")?.let(::saveHoldSpeedSwipeEnabled)
+        payload.decodeSyncBoolean("volumeSwipeEnabled")?.let(::saveVolumeSwipeEnabled)
+        payload.decodeSyncBoolean("brightnessSwipeEnabled")?.let(::saveBrightnessSwipeEnabled)
         payload.decodeSyncBoolean(externalPlayerEnabledKey)?.let(::saveExternalPlayerEnabled)
         payload.decodeSyncBoolean(externalPlayerForwardSubtitlesKey)?.let(::saveExternalPlayerForwardSubtitles)
         payload.decodeSyncString(externalPlayerIdKey)?.let(::saveExternalPlayerId)

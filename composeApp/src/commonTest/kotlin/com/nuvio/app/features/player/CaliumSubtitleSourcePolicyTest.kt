@@ -34,54 +34,40 @@ class CaliumSubtitleSourcePolicyTest {
     }
 
     @Test
-    fun requestUsesTheExistingPublicAddonEndpointWithoutSecrets() {
-        val request = caliumOpenSubtitlesRequest(
-            type = "series",
-            videoId = "calium:123:1:2",
-            extras = null,
+    fun requestsUseTheImdbEpisodeAndKeepUnhashedFallback() {
+        val id = caliumOpenSubtitlesVideoId("series", "tt0388629", 1, 2)
+        assertEquals("tt0388629:1:2", id)
+        val requests = caliumOpenSubtitlesRequests(
+            "series", assertNotNull(id),
+            SubtitleRequestExtras(filename = "private-filename.mkv", videoSize = 123, videoHash = "0123456789abcdef"),
         )
-
-        assertNotNull(request)
+        assertEquals(2, requests.size)
         assertEquals(
-            "https://opensubtitles-v3.strem.io/subtitles/series/calium%3A123%3A1%3A2.json",
-            request.url,
+            "https://opensubtitles-v3.strem.io/subtitles/series/tt0388629%3A1%3A2.json",
+            requests.last().url,
         )
-        assertEquals(CALIUM_OPEN_SUBTITLES_ADDON_ID, request.addonId)
-        assertEquals(CALIUM_OPEN_SUBTITLES_ADDON_NAME, request.addonName)
-        assertFalse(request.url.contains("api_key", ignoreCase = true))
-        assertFalse(request.url.contains("apikey", ignoreCase = true))
-        assertFalse(request.url.contains("token", ignoreCase = true))
-        assertFalse(request.url.contains("calium_session", ignoreCase = true))
-        assertFalse(request.url.contains("authorization", ignoreCase = true))
-        assertFalse(request.url.contains("cookie", ignoreCase = true))
-        assertEquals(
-            "opensubtitles-v3.strem.io",
-            request.url.substringAfter("://").substringBefore('/'),
-        )
+        assertTrue("videoHash=0123456789abcdef" in requests.first().url)
+        assertTrue(requests.none { "private-filename" in it.url })
+        assertEquals("tt0245429", caliumOpenSubtitlesVideoId("movie", "tt0245429", null, null))
+        assertNull(caliumOpenSubtitlesVideoId("series", "tt0388629", 1, null))
+        assertNull(caliumOpenSubtitlesVideoId("movie", "calium:42", null, null))
     }
 
     @Test
-    fun requestCarriesTheHashExtrasThePlayerAlreadyComputes() {
-        val request = caliumOpenSubtitlesRequest(
-            type = "movie",
-            videoId = "calium:77",
-            extras = SubtitleRequestExtras(
-                videoHash = "a1b2c3",
-                videoSize = 734003200L,
-                filename = "movie.mkv",
-            ),
-        )
-
-        assertNotNull(request)
-        assertEquals(
-            "https://opensubtitles-v3.strem.io/subtitles/movie/calium%3A77/" +
-                "videoHash=a1b2c3&videoSize=734003200&filename=movie.mkv.json",
-            request.url,
-        )
+    fun missingImdbDoesNotSendAnUnmatchableOrSensitiveRequest() {
+        assertTrue(caliumOpenSubtitlesRequests("series", " ").isEmpty())
+        assertTrue(caliumOpenSubtitlesRequests("series", "calium:1:1:1",
+            SubtitleRequestExtras(filename = "secret.mkv", videoHash = "malformed")).isEmpty())
+        assertEquals(1, caliumOpenSubtitlesRequests("movie", "calium:1",
+            SubtitleRequestExtras(videoHash = "0123456789abcdef")).size)
     }
 
     @Test
-    fun blankVideoIdNeverBuildsASearchRequest() {
-        assertNull(caliumOpenSubtitlesRequest("series", "  ", null))
+    fun downloadUrlsStayOnTheSubtitleProvider() {
+        assertTrue(isOpenSubtitlesDownloadUrl("https://subs5.strem.io/path/123.srt"))
+        assertFalse(isOpenSubtitlesDownloadUrl("http://subs5.strem.io/path/123.srt"))
+        assertFalse(isOpenSubtitlesDownloadUrl("file:///tmp/subtitle.srt"))
+        assertFalse(isOpenSubtitlesDownloadUrl("https://subs5.strem.io.example.test/123.srt"))
+        assertFalse(isOpenSubtitlesDownloadUrl("https://user@subs5.strem.io/123.srt"))
     }
 }

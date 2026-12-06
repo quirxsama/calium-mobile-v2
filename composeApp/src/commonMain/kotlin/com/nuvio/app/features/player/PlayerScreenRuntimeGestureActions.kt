@@ -25,6 +25,10 @@ internal data class PlayerSurfaceGestureCallbacks(
     val clearLiveGestureFeedback: State<() -> Unit>,
     val revealLockedOverlay: State<() -> Unit>,
     val isHoldToSpeedGestureActive: State<Boolean>,
+    val brightnessSwipeEnabled: State<Boolean>,
+    val volumeSwipeEnabled: State<Boolean>,
+    val holdSpeedSwipeEnabled: State<Boolean>,
+    val updateHoldSpeedByDrag: State<(Float) -> Unit>,
     val touchGesturesEnabled: State<Boolean>,
     val playerControlsLocked: State<Boolean>,
     val currentPositionMs: State<Long>,
@@ -231,14 +235,15 @@ internal fun PlayerScreenRuntime.seekBy(offsetMs: Long) {
 internal fun PlayerScreenRuntime.handleDoubleTapSeek(direction: PlayerSeekDirection) {
     if (roomBlocksControl()) return
     val currentPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
+    val stepMs = playerSettingsUiState.doubleTapSeekSeconds * 1000L
     val currentSeekState = accumulatedSeekState
     val nextState = if (currentSeekState?.direction == direction) {
-        currentSeekState.copy(amountMs = currentSeekState.amountMs + PlayerDoubleTapSeekStepMs)
+        currentSeekState.copy(amountMs = currentSeekState.amountMs + stepMs)
     } else {
         PlayerAccumulatedSeekState(
             direction = direction,
             baselinePositionMs = currentPositionMs,
-            amountMs = PlayerDoubleTapSeekStepMs,
+            amountMs = stepMs,
         )
     }
     val maxDurationMs = playbackSnapshot.durationMs.takeIf { it > 0L }
@@ -309,7 +314,7 @@ internal fun PlayerScreenRuntime.activateHoldToSpeed() {
 
     val targetSpeed = playerSettingsUiState.holdToSpeedValue
     val currentSpeed = playbackSnapshot.playbackSpeed
-    if (abs(currentSpeed - targetSpeed) < 0.01f) return
+    if (abs(currentSpeed - targetSpeed) < 0.01f && !playerSettingsUiState.holdSpeedSwipeEnabled) return
 
     isHoldToSpeedGestureActive = true
     speedBoostRestoreSpeed = currentSpeed
@@ -319,6 +324,20 @@ internal fun PlayerScreenRuntime.activateHoldToSpeed() {
         icon = GestureFeedbackIcon.Speed,
     )
     hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+}
+
+internal val DoubleTapSeekOptions = listOf(3, 5, 10, 15, 20, 30)
+
+internal fun heldPlaybackSpeed(initial: Float, upwardFraction: Float): Float =
+    (((initial + 8f * upwardFraction) * 10f).roundToInt() / 10f).coerceIn(1f, 5f)
+
+private fun PlayerScreenRuntime.updateHoldSpeedByDrag(upwardFraction: Float) {
+    if (!isHoldToSpeedGestureActive || roomBlocksControl() || isPartySynced) return
+    val speed = heldPlaybackSpeed(playerSettingsUiState.holdToSpeedValue, upwardFraction)
+    val label = formatPlaybackSpeedLabel(speed)
+    if (liveGestureFeedback?.message == label) return
+    playerController?.setPlaybackSpeed(speed)
+    liveGestureFeedback = GestureFeedbackState(message = label, icon = GestureFeedbackIcon.Speed)
 }
 
 internal fun PlayerScreenRuntime.deactivateHoldToSpeed() {
@@ -378,6 +397,10 @@ internal fun PlayerScreenRuntime.rememberSurfaceGestureCallbacks(): PlayerSurfac
         clearLiveGestureFeedback = rememberUpdatedState(::clearLiveGestureFeedback),
         revealLockedOverlay = rememberUpdatedState(::revealLockedOverlay),
         isHoldToSpeedGestureActive = rememberUpdatedState(isHoldToSpeedGestureActive),
+        brightnessSwipeEnabled = rememberUpdatedState(playerSettingsUiState.brightnessSwipeEnabled),
+        volumeSwipeEnabled = rememberUpdatedState(playerSettingsUiState.volumeSwipeEnabled),
+        holdSpeedSwipeEnabled = rememberUpdatedState(playerSettingsUiState.holdSpeedSwipeEnabled),
+        updateHoldSpeedByDrag = rememberUpdatedState(::updateHoldSpeedByDrag),
         touchGesturesEnabled = rememberUpdatedState(playerSettingsUiState.touchGesturesEnabled),
         playerControlsLocked = rememberUpdatedState(playerControlsLocked),
         currentPositionMs = rememberUpdatedState(playbackSnapshot.positionMs.coerceAtLeast(0L)),

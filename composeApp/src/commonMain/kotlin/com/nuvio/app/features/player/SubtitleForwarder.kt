@@ -1,6 +1,8 @@
 package com.nuvio.app.features.player
 
-import kotlinx.coroutines.flow.first
+import com.nuvio.app.features.caliumcontent.CaliumContentIds
+import com.nuvio.app.features.details.MetaDetailsRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 
 object SubtitleForwarder {
@@ -37,23 +39,14 @@ object SubtitleForwarder {
                 return emptyList()
             }
             withTimeoutOrNull(timeoutMs) {
-                SubtitleRepository.fetchAddonSubtitles(
-                    type = type,
-                    videoId = videoId,
-                    extras = extras,
-                    openSubtitlesOnly = caliumPlayback,
-                )
-
-                // Give the internal coroutine a chance to start and set isLoading = true
-                kotlinx.coroutines.delay(50)
-
-                // Wait for loading to complete (isLoading goes from true back to false)
-                // If it's already false (fetch completed very quickly or never started), skip waiting
-                if (SubtitleRepository.isLoading.value) {
-                    SubtitleRepository.isLoading.first { !it }
-                }
-
-                val allSubtitles = SubtitleRepository.addonSubtitles.value
+                val requests = if (caliumPlayback) {
+                    val episode = CaliumContentIds.resolvePlayback(videoId, null, null, null)
+                    val imdbId = MetaDetailsRepository.uiState.value.meta
+                        ?.takeIf { it.id == episode?.contentId }?.imdbId
+                    val id = caliumOpenSubtitlesVideoId(type, imdbId, episode?.season, episode?.episode) ?: videoId
+                    caliumOpenSubtitlesRequests(type, id, extras)
+                } else addonSubtitleRequests(type, videoId, extras)
+                val allSubtitles = loadAddonSubtitles(requests).distinctBy { it.language to it.url }
 
                 val filtered = allSubtitles.filter { subtitle ->
                     languageMatchesPreference(subtitle.language, preferredLanguage) ||
@@ -69,6 +62,8 @@ object SubtitleForwarder {
                     )
                 }
             }
+        } catch (error: CancellationException) {
+            throw error
         } catch (_: Exception) {
             null
         }

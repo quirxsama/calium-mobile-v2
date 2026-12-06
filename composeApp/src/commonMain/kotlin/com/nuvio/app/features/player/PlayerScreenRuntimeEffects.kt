@@ -143,7 +143,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         accumulatedSeekResetJob?.cancel()
         accumulatedSeekResetJob = null
         accumulatedSeekState = null
-        speedBoostRestoreSpeed = null
+        deactivateHoldToSpeed()
         preferredAudioSelectionApplied = false
         appliedAudioPreferences = null
         preferredSubtitleSelectionApplied = false

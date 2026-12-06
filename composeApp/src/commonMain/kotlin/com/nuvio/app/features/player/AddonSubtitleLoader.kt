@@ -134,6 +134,7 @@ private suspend fun parseAddonSubtitles(response: String, request: SubtitleAddon
     return subtitles.mapIndexedNotNull { index, element ->
         val obj = element as? JsonObject ?: return@mapIndexedNotNull null
         val url = obj.stringValue("url") ?: return@mapIndexedNotNull null
+        if (request.addonId == CALIUM_OPEN_SUBTITLES_ADDON_ID && !isOpenSubtitlesDownloadUrl(url)) return@mapIndexedNotNull null
         val language = listOf("lang", "language", "languageCode", "locale", "label")
             .firstNotNullOfOrNull(obj::stringValue) ?: "unknown"
         val addonProvidedId = obj.stringValue("id")

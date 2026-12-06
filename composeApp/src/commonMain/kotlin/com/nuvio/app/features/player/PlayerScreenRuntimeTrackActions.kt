@@ -50,6 +50,17 @@ internal val PlayerScreenRuntime.subtitleStyleForControls: SubtitleStyleState
 internal val PlayerScreenRuntime.activeAddonSubtitleType: String
     get() = contentType ?: parentMetaType
 
+internal val PlayerScreenRuntime.caliumSubtitleVideoId: String?
+    get() {
+        val matchingMeta = (metaUiState.meta ?: playerMeta)?.takeIf { it.id == parentMetaId }
+        val location = com.nuvio.app.features.caliumcontent.CaliumContentIds.resolvePlayback(
+            activeVideoId, parentMetaId, activeSeasonNumber, activeEpisodeNumber,
+        )
+        return caliumOpenSubtitlesVideoId(
+            activeAddonSubtitleType, matchingMeta?.imdbId, location?.season, location?.episode,
+        )
+    }
+
 internal val PlayerScreenRuntime.addonSubtitleFetchKey: String?
     get() {
         val type = activeAddonSubtitleType.takeIf { it.isNotBlank() } ?: return null
@@ -57,7 +68,7 @@ internal val PlayerScreenRuntime.addonSubtitleFetchKey: String?
         // Calium always carries a key so switching the experiment off also clears the extra
         // list through the same effect. The addon list itself is never consulted for Calium.
         if (isCaliumPlayback()) {
-            return "calium-subtitles|$type|$videoId|" +
+            return "calium-subtitles|$type|$videoId|${caliumSubtitleVideoId.orEmpty()}|" +
                 playerSettingsUiState.caliumExperimentalSubtitles
         }
         return buildAddonSubtitleFetchKey(

@@ -958,8 +958,8 @@
     <string name="settings_playback_hold_speed">Basılı tutma hızı</string>
     <string name="settings_playback_hold_to_speed">Hızlandırmak için basılı tut</string>
     <string name="settings_playback_hold_to_speed_description">Oynatıcı yüzeyinde herhangi bir yere uzun basarak oynatma hızını geçici olarak artır.</string>
-    <string name="settings_playback_touch_gestures">Dokunma Hareketleri</string>
-    <string name="settings_playback_touch_gestures_description">Sarmak, parlaklığı veya sesi ayarlamak için oynatıcı yüzeyinde kaydırmalara ve çift dokunmalara izin verin.</string>
+    <string name="settings_playback_touch_gestures">Sarma hareketleri</string>
+    <string name="settings_playback_touch_gestures_description">Oynatıcı yüzeyinde çift dokunarak ve yatay kaydırarak sarmayı aç.</string>
     <string name="settings_playback_invalid_regex_pattern">Geçersiz regex deseni</string>
     <string name="settings_playback_last_link_cache_duration">Son bağlantı önbellek süresi</string>
     <string name="settings_playback_map_dv7_to_hevc">DV7'yi HEVC'ye eşle</string>
@@ -1002,8 +1002,8 @@
     <string name="settings_playback_calium_quality_best_description">Sağlayıcının sunduğu en yüksek kaliteyi kullanır.</string>
     <string name="settings_playback_calium_quality_high_description">Yalnızca sağlayıcı bu çözünürlüğü sunuyorsa kullanılır; yoksa en iyi kullanılabilir kalite oynatılır.</string>
     <string name="settings_playback_calium_quality_fallback_description">Bu kalite yoksa en iyi kullanılabilir kaliteye geçer.</string>
-    <string name="settings_playback_calium_experimental_subtitles">Deneysel altyazı araması</string>
-    <string name="settings_playback_calium_experimental_subtitles_description">Ek altyazılar için OpenSubtitles arar. Calium altyazıları varsayılan kalır; topluluk sonuçları eşleşmeyebilir.</string>
+    <string name="settings_playback_calium_experimental_subtitles">OpenSubtitles</string>
+    <string name="settings_playback_calium_experimental_subtitles_description">Film veya bölümün IMDb kimliğiyle topluluk altyazılarını ara. Calium altyazıları öncelikli kalır.</string>
     <string name="settings_playback_preferred_subtitle_language">Tercih edilen altyazı dili</string>
     <string name="settings_playback_presets">Hazır ayarlar</string>
     <string name="settings_playback_regex_matches_against">Yayın adı, etiketi, açıklaması, eklentisi ve URL'siyle eşleşir.</string>

@@ -131,6 +131,7 @@ fun CaliumAnimeDetail.toMetaDetails(
         lastAirDate = lastAirDate,
         status = status?.takeIf { it.isNotBlank() },
         imdbRating = imdbPoint.ratingText(),
+        imdbId = com.nuvio.app.features.details.validImdbId(imdbId),
         runtime = videos.firstOrNull()?.runtime?.takeIf { metaType == "movie" }?.toString(),
         genres = genres.map { it.name }.filter { it.isNotBlank() },
         cast = cast

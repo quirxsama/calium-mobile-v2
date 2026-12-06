@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.material.icons.rounded.HighQuality
+import nuvio.composeapp.generated.resources.calium_video_quality
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -271,8 +273,9 @@ internal fun playerControlActions(
         },
         onSourcesClick?.let {
             PlayerControlAction(
-                stringResource(Res.string.compose_player_sources), it,
-                painter = appIconPainter(AppIconResource.PlayerSource),
+                stringResource(if (LocalCaliumQualityMenu.current) Res.string.calium_video_quality else Res.string.compose_player_sources), it,
+                icon = if (LocalCaliumQualityMenu.current) Icons.Rounded.HighQuality else null,
+                painter = if (LocalCaliumQualityMenu.current) null else appIconPainter(AppIconResource.PlayerSource),
             )
         },
         onEpisodesClick?.let {

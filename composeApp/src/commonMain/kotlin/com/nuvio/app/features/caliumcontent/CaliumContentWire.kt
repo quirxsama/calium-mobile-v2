@@ -83,6 +83,7 @@ internal class CaliumWireApi(
         require(animeId.isNotBlank()) { "animeId is required" }
         val response = get(
             path = "/api/anizium/anime/${animeId.encodePathSegment()}",
+            parameters = mapOf("externalIds" to "1"),
             serializer = CaliumDetailWireResponse.serializer(),
         )
         val detail = response.data
@@ -295,6 +296,7 @@ internal data class CaliumDetailWire(
     /** TMDB id, sent by the backend as a number or numeric string. */
     @Serializable(with = CaliumFlexibleIntSerializer::class)
     @SerialName("tmdb_id") val tmdbId: Int? = null,
+    @SerialName("imdb_id") val imdbId: String? = null,
 )
 
 @Serializable
@@ -527,6 +529,7 @@ internal fun CaliumDetailWire.toDomain(): CaliumAnimeDetail =
         status = status,
         totalEpisodes = totalEpisodes,
         tmdbId = tmdbId?.takeIf { it > 0 },
+        imdbId = imdbId,
     )
 
 internal fun CaliumCastWire.toDomain(): CaliumCastMember? {

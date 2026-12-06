@@ -1,0 +1,13 @@
+<resources>
+    <string name="calium_double_tap_duration">Double-tap skip duration</string>
+    <string name="calium_gesture_seconds">%1$d seconds</string>
+    <string name="calium_brightness_swipe">Brightness swipe</string>
+    <string name="calium_brightness_swipe_description">Swipe vertically on the left side of the video.</string>
+    <string name="calium_volume_swipe">Volume swipe</string>
+    <string name="calium_volume_swipe_description">Swipe vertically on the right side of the video.</string>
+    <string name="calium_hold_speed_swipe">Adjust speed while holding</string>
+    <string name="calium_hold_speed_swipe_description">Swipe up or down while holding to adjust speed from 1× to 5×.</string>
+    <string name="calium_video_quality">Video quality</string>
+    <string name="calium_missing_dub">This episode has no %1$s dub.</string>
+    <string name="calium_missing_subtitles">This episode has no built-in %1$s subtitles.</string>
+</resources>

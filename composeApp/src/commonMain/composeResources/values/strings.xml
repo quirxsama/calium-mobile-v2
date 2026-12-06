@@ -1133,8 +1133,8 @@
     <string name="settings_playback_hold_speed">Hold Speed</string>
     <string name="settings_playback_hold_to_speed">Hold To Speed</string>
     <string name="settings_playback_hold_to_speed_description">Long-press anywhere on the player surface to temporarily boost playback speed.</string>
-    <string name="settings_playback_touch_gestures">Touch Gestures</string>
-    <string name="settings_playback_touch_gestures_description">Allow swipes and double-taps on the player surface to seek, adjust brightness, or adjust volume.</string>
+    <string name="settings_playback_touch_gestures">Seek gestures</string>
+    <string name="settings_playback_touch_gestures_description">Allow double-taps and horizontal swipes on the player surface to seek.</string>
     <string name="settings_playback_invalid_regex_pattern">Invalid regex pattern</string>
     <string name="settings_playback_last_link_cache_duration">Last Link Cache Duration</string>
     <string name="settings_playback_map_dv7_to_hevc">DV7 - HEVC Fallback</string>
@@ -1179,8 +1179,8 @@
     <string name="settings_playback_calium_quality_best_description">Uses the highest quality the provider offers.</string>
     <string name="settings_playback_calium_quality_high_description">Used only when the provider offers this resolution; otherwise the best available quality plays.</string>
     <string name="settings_playback_calium_quality_fallback_description">Falls back to the best available quality when this one is missing.</string>
-    <string name="settings_playback_calium_experimental_subtitles">Experimental subtitle search</string>
-    <string name="settings_playback_calium_experimental_subtitles_description">Searches OpenSubtitles for extra subtitles. Calium subtitles stay the default; community results may not match.</string>
+    <string name="settings_playback_calium_experimental_subtitles">OpenSubtitles</string>
+    <string name="settings_playback_calium_experimental_subtitles_description">Look up community subtitles using the movie or episode IMDb ID. Calium subtitles keep priority.</string>
     <string name="settings_playback_preferred_subtitle_language">Preferred Language</string>
     <string name="settings_playback_presets">Presets</string>
     <string name="settings_playback_regex_matches_against">Matches against stream name/title/description/addon/url. Example: 4K|2160p|Remux</string>

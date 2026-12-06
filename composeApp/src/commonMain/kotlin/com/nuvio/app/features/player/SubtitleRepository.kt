@@ -112,7 +112,7 @@ object SubtitleRepository {
         openSubtitlesOnly: Boolean,
     ) {
         val requests = if (openSubtitlesOnly) {
-            listOfNotNull(caliumOpenSubtitlesRequest(type, videoId, extras))
+            caliumOpenSubtitlesRequests(type, videoId, extras)
         } else {
             addonSubtitleRequests(type, videoId, extras)
         }
@@ -123,7 +123,7 @@ object SubtitleRepository {
 
         _loadingProgress.value = SubtitleLoadingProgress(total = requests.size)
         loadAddonSubtitles(requests) { request, subtitles ->
-            _addonSubtitles.update { it + subtitles }
+            _addonSubtitles.update { current -> (current + subtitles).distinctBy { it.url to it.language } }
             _loadingProgress.update { progress ->
                 progress?.copy(completed = progress.completed + 1, addonName = request.addonName)
             }

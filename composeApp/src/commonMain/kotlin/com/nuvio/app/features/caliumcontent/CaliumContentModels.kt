@@ -100,6 +100,7 @@ data class CaliumAnimeDetail(
     val totalEpisodes: Int? = null,
     /** Numeric TMDB id from the detail payload, when the backend has one. */
     val tmdbId: Int? = null,
+    val imdbId: String? = null,
 )
 
 /**

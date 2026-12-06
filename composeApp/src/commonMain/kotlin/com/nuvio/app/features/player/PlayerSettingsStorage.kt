@@ -33,6 +33,14 @@ internal expect object PlayerSettingsStorage {
     fun saveHoldToSpeedValue(speed: Float)
     fun loadTouchGesturesEnabled(): Boolean?
     fun saveTouchGesturesEnabled(enabled: Boolean)
+    fun loadBrightnessSwipeEnabled(): Boolean?
+    fun saveBrightnessSwipeEnabled(value: Boolean)
+    fun loadVolumeSwipeEnabled(): Boolean?
+    fun saveVolumeSwipeEnabled(value: Boolean)
+    fun loadHoldSpeedSwipeEnabled(): Boolean?
+    fun saveHoldSpeedSwipeEnabled(value: Boolean)
+    fun loadDoubleTapSeekSeconds(): Int?
+    fun saveDoubleTapSeekSeconds(value: Int)
     fun loadExternalPlayerEnabled(): Boolean?
     fun saveExternalPlayerEnabled(enabled: Boolean)
     fun loadExternalPlayerForwardSubtitles(): Boolean?

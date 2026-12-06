@@ -1411,6 +1411,17 @@ fun MetaDetailsScreen(
                                         }
                                     }
 
+                                    if (caliumAnimeId != null) {
+                                        item(key = "calium-episode-language-notice") {
+                                            CaliumEpisodeLanguageNotice(
+                                                meta = meta,
+                                                video = seriesActionVideo ?: meta.videos.firstOrNull(),
+                                                settings = playerSettingsUiState,
+                                                modifier = Modifier.padding(horizontal = contentHorizontalPadding, vertical = 6.dp),
+                                            )
+                                        }
+                                    }
+
                                     configuredMetaSectionItems(
                                         settings = if (useTabletLayout) {
                                             metaScreenSettingsUiState.copy(

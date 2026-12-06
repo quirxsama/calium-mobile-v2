@@ -1998,7 +1998,7 @@ private class NuvioLibmpvView(
 
             override fun setPlaybackSpeed(speed: Float) {
                 executeMpv {
-                    mpv.setPropertyDouble("speed", speed.coerceIn(0.25f, 4f).toDouble())
+                    mpv.setPropertyDouble("speed", speed.coerceIn(0.25f, 5f).toDouble())
                 }
             }
 

@@ -1,10 +1,12 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.calium.CaliumOriginPolicy
 import com.nuvio.app.core.i18n.localizedNoSubtitleLinesFound
 import com.nuvio.app.core.i18n.localizedSubtitleLinesLoadError
 import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import com.nuvio.app.features.autosync.AutoSyncPlayerController
 import com.nuvio.app.features.streams.StreamLinkCacheRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 internal fun PlayerScreenRuntime.fetchAddonSubtitlesForActiveItem() {
@@ -37,31 +39,35 @@ internal fun PlayerScreenRuntime.fetchAddonSubtitlesForActiveItem() {
         SubtitleRepository.clear()
         return
     }
+    val lookupId = if (openSubtitlesOnly) caliumSubtitleVideoId ?: videoId else videoId
+    val sourceAtRequest = activeSourceUrl
     val extras = activeSubtitleExtras
     // For P2P streams activeSourceUrl is a torrent:// sentinel — the real HTTP URL
     // comes from the local engine once the stream is resolved, mirroring NuvioTV where
     // currentStreamUrl is set to the local engine URL for torrents.
     val hashableUrl = p2pResolvedSourceUrl ?: activeSourceUrl
-    if (extras?.videoHash == null && hashableUrl.isNotBlank() &&
+    if ((!openSubtitlesOnly || caliumSubtitleVideoId == null) && extras?.videoHash == null && hashableUrl.isNotBlank() &&
         (hashableUrl.startsWith("http://", true) || hashableUrl.startsWith("https://", true))
     ) {
         // Compute hash lazily — same pattern as NuvioTV.
         SubtitleRepository.fetchAddonSubtitlesWithHashComputation(
             type = type,
-            videoId = videoId,
+            videoId = lookupId,
             extras = extras,
             sourceUrl = hashableUrl,
             sourceHeaders = if (p2pResolvedSourceUrl != null) emptyMap() else activeSourceHeaders,
             onExtrasUpdated = { enriched ->
-                activeSubtitleExtras = enriched
-                persistComputedVideoHash(enriched)
+                if (activeVideoId == videoId && activeSourceUrl == sourceAtRequest) {
+                    activeSubtitleExtras = enriched
+                    persistComputedVideoHash(enriched)
+                }
             },
             openSubtitlesOnly = openSubtitlesOnly,
         )
     } else {
         SubtitleRepository.fetchAddonSubtitles(
             type = type,
-            videoId = videoId,
+            videoId = lookupId,
             extras = extras,
             openSubtitlesOnly = openSubtitlesOnly,
         )
@@ -105,7 +111,9 @@ internal fun PlayerScreenRuntime.loadSubtitleAutoSyncCues(force: Boolean = false
         val result = runCatching {
             val body = httpGetTextWithHeaders(
                 url = subtitle.url,
-                headers = sanitizePlaybackHeaders(activeSourceHeaders),
+                headers = if (CaliumOriginPolicy.sameOrigin(activeSourceUrl, subtitle.url)) {
+                    sanitizePlaybackHeaders(activeSourceHeaders)
+                } else emptyMap(),
             )
             PlayerSubtitleCueParser.parse(body, subtitle.url)
         }
@@ -118,6 +126,7 @@ internal fun PlayerScreenRuntime.loadSubtitleAutoSyncCues(force: Boolean = false
                 )
             },
             onFailure = { error ->
+                if (error is CancellationException) throw error
                 subtitleAutoSyncState = subtitleAutoSyncState.copy(
                     isLoading = false,
                     errorMessage = error.message ?: localizedSubtitleLinesLoadError(),

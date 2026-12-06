@@ -24,8 +24,11 @@ internal fun Modifier.playerSurfaceTapGestures(
     pointerInput(layoutSize, playbackGesturesEnabled) {
         detectTapGestures(
             onPress = {
-                tryAwaitRelease()
-                deactivateHoldToSpeedState.value()
+                try {
+                    tryAwaitRelease()
+                } finally {
+                    deactivateHoldToSpeedState.value()
+                }
             },
             onTap = { offset -> onSurfaceTap.value(offset) },
             onDoubleTap = if (playbackGesturesEnabled) {
@@ -51,6 +54,10 @@ internal fun Modifier.playerSurfaceDragGestures(
     horizontalSeekSystemEdgeExclusionPx: Float = 0f,
     playerControlsLockedState: State<Boolean>,
     touchGesturesEnabledState: State<Boolean>,
+    brightnessSwipeEnabledState: State<Boolean>,
+    volumeSwipeEnabledState: State<Boolean>,
+    holdSpeedSwipeEnabledState: State<Boolean>,
+    updateHoldSpeedByDragState: State<(Float) -> Unit>,
     isHoldToSpeedGestureActiveState: State<Boolean>,
     currentPositionMsState: State<Long>,
     currentDurationMsState: State<Long>,
@@ -75,9 +82,6 @@ internal fun Modifier.playerSurfaceDragGestures(
             if (playerControlsLockedState.value) {
                 return@awaitEachGesture
             }
-            if (!touchGesturesEnabledState.value) {
-                return@awaitEachGesture
-            }
             val controller = gestureController
             val width = size.width.toFloat().takeIf { it > 0f } ?: return@awaitEachGesture
             val height = size.height.toFloat().takeIf { it > 0f } ?: return@awaitEachGesture
@@ -99,12 +103,12 @@ internal fun Modifier.playerSurfaceDragGestures(
                 else -> null
             }
 
-            val initialBrightness = if (region == PlayerSideGesture.Brightness) {
+            val initialBrightness = if (region == PlayerSideGesture.Brightness && brightnessSwipeEnabledState.value) {
                 controller?.currentBrightness()
             } else {
                 null
             }
-            val initialVolume = if (region == PlayerSideGesture.Volume) {
+            val initialVolume = if (region == PlayerSideGesture.Volume && volumeSwipeEnabledState.value) {
                 controller?.currentVolume()
             } else {
                 null
@@ -112,6 +116,7 @@ internal fun Modifier.playerSurfaceDragGestures(
 
             var totalDx = 0f
             var totalDy = 0f
+            var holdDragOrigin: Float? = null
             var gestureMode: PlayerGestureMode? = null
             var verticalGestureActivationDy = 0f
             val horizontalSeekBaselineMs = currentPositionMsState.value
@@ -126,20 +131,27 @@ internal fun Modifier.playerSurfaceDragGestures(
                 totalDx += delta.x
                 totalDy += delta.y
 
+                val holdToSpeedActive = isHoldToSpeedGestureActiveState.value
+                if (holdToSpeedActive) {
+                    if (holdSpeedSwipeEnabledState.value) {
+                        val origin = holdDragOrigin ?: (totalDy - delta.y).also { holdDragOrigin = it }
+                        updateHoldSpeedByDragState.value((origin - totalDy) / height)
+                    }
+                    continue
+                }
+
                 if (gestureMode == null) {
-                    val holdToSpeedActive = isHoldToSpeedGestureActiveState.value
                     val verticalGestureActivationSlop = maxOf(
                         viewConfiguration.touchSlop * PlayerVerticalGestureTouchSlopMultiplier,
                         height * PlayerVerticalGestureMinHeightFraction,
                     )
                     val horizontalDominant =
-                        !holdToSpeedActive &&
+                        touchGesturesEnabledState.value &&
                             !isInBackGestureEdge &&
                             abs(totalDx) > viewConfiguration.touchSlop &&
                             abs(totalDx) > abs(totalDy)
                     val verticalDominant =
-                        !holdToSpeedActive &&
-                            abs(totalDy) > verticalGestureActivationSlop &&
+                        abs(totalDy) > verticalGestureActivationSlop &&
                             abs(totalDy) > abs(totalDx) * PlayerVerticalGestureDominanceRatio
 
                     gestureMode = when {

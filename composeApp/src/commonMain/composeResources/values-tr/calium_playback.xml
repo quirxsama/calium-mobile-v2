@@ -1,0 +1,13 @@
+<resources>
+    <string name="calium_double_tap_duration">Çift dokunma atlama süresi</string>
+    <string name="calium_gesture_seconds">%1$d saniye</string>
+    <string name="calium_brightness_swipe">Parlaklık kaydırması</string>
+    <string name="calium_brightness_swipe_description">Videonun sol tarafında yukarı veya aşağı kaydır.</string>
+    <string name="calium_volume_swipe">Ses kaydırması</string>
+    <string name="calium_volume_swipe_description">Videonun sağ tarafında yukarı veya aşağı kaydır.</string>
+    <string name="calium_hold_speed_swipe">Basılı tutarken hızı ayarla</string>
+    <string name="calium_hold_speed_swipe_description">Basılı tutarken yukarı veya aşağı kaydırarak hızı 1× ile 5× arasında değiştir.</string>
+    <string name="calium_video_quality">Video kalitesi</string>
+    <string name="calium_missing_dub">Bu bölümde %1$s dublaj bulunmuyor.</string>
+    <string name="calium_missing_subtitles">Bu bölümde yerleşik %1$s altyazı bulunmuyor.</string>
+</resources>
