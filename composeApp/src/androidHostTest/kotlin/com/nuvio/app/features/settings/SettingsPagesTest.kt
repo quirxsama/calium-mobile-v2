@@ -176,7 +176,7 @@ class SettingsPagesTest {
         compose.onNodeWithText("Stream selection").assertDoesNotExist()
         compose.onNodeWithText("P2P streaming").assertDoesNotExist()
         compose.onNodeWithText("Player interface").performScrollTo().performClick()
-        compose.onNodeWithText("Touch Gestures").performScrollTo().performClick()
+        compose.onNodeWithText("Seek gestures").performScrollTo().performClick()
         assertFalse(PlayerSettingsRepository.uiState.value.touchGesturesEnabled)
         assertEquals(false, PlayerSettingsStorage.loadTouchGesturesEnabled())
         compose.onNodeWithText("Back").performScrollTo().performClick()
@@ -225,7 +225,7 @@ class SettingsPagesTest {
                 }
             }
         }
-        compose.onNodeWithText("Touch Gestures").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Seek gestures").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Hold To Speed").performScrollTo().assertIsNotEnabled()
     }
 
