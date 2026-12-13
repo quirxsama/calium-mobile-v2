@@ -14,6 +14,18 @@ class EpisodeControlsTest {
         )
 
     @Test
+    fun seasonLimitKeepsManualChoicesAndDoesNotCountOtherSeasons() {
+        val other = episode(2, 1).id
+        for (count in 49..51) {
+            val ids = selectableEpisodeIds((1..count).map { episode(1, it) }, 1)
+            val selected = toggleEpisodeSelection(setOf(other, ids.last()), ids, selectAll = true)
+            assertEquals(minOf(50, count), selected.count { it in ids })
+            assertEquals(true, ids.last() in selected)
+            assertEquals(setOf(other), toggleEpisodeSelection(selected, ids, selectAll = false))
+        }
+    }
+
+    @Test
     fun selectAllIsScopedToTheRequestedSeasonAndDeduplicates() {
         val videos = listOf(
             episode(1, 1),

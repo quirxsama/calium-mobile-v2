@@ -53,6 +53,7 @@ import com.nuvio.app.features.caliumcontent.CaliumContentProvider
 import com.nuvio.app.features.caliumcontent.toStreamItems
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.details.SeasonDownloadLimit
 import com.nuvio.app.features.details.components.isCaliumDownloadEligible
 import com.nuvio.app.features.streams.StreamItem
 import kotlinx.coroutines.async
@@ -103,8 +104,6 @@ import org.jetbrains.compose.resources.stringResource
  */
 fun isCaliumDownloadAvailable(metaId: String?): Boolean =
     CaliumContentProvider.isActive && CaliumContentIds.isCaliumId(metaId)
-
-private const val SeasonDownloadLimit = 50
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

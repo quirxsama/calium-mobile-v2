@@ -45,4 +45,5 @@
     <string name="calium_smart_download_budget">Smart download storage budget</string>
     <string name="calium_smart_download_budget_amount">%1$d GB</string>
     <string name="calium_smart_download_waiting_network">Waiting for unmetered Wi-Fi</string>
+    <string name="calium_download_select_limit">Select %1$d episodes</string>
 </resources>

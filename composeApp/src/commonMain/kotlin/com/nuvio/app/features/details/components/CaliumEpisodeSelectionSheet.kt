@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -43,6 +44,7 @@ import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.features.caliumcontent.CaliumContentIds
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.details.SeasonDownloadLimit
 import com.nuvio.app.features.details.inEpisodeOrder
 import com.nuvio.app.features.details.selectableEpisodeIds
 import com.nuvio.app.features.details.selectedEpisodesForConfirm
@@ -50,6 +52,8 @@ import com.nuvio.app.features.details.toggleEpisodeSelection
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
+import nuvio.composeapp.generated.resources.calium_download_season_limit
+import nuvio.composeapp.generated.resources.calium_download_select_limit
 import nuvio.composeapp.generated.resources.calium_download_selected_button
 import nuvio.composeapp.generated.resources.calium_episode_controls_deselect_all
 import nuvio.composeapp.generated.resources.calium_episode_controls_select_all
@@ -119,8 +123,9 @@ internal fun CaliumEpisodeSelectionSheet(
             .sortedBy { it.episode ?: Int.MAX_VALUE }
             .inEpisodeOrder(reversed)
     }
-    val allSeasonSelected = seasonEpisodeIds.isNotEmpty() &&
-        draftIds.containsAll(seasonEpisodeIds)
+    val seasonCount = draftIds.count { it in seasonEpisodeIds }
+    val seasonFull = seasonCount >= minOf(SeasonDownloadLimit, seasonEpisodeIds.size)
+    val longSeason = seasonEpisodeIds.size > SeasonDownloadLimit
 
     val dismiss: () -> Unit = {
         scope.launch {
@@ -198,7 +203,7 @@ internal fun CaliumEpisodeSelectionSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "${draftIds.count { it in seasonEpisodeIds }}/${seasonEpisodeIds.size}",
+                    text = "${seasonCount}/${seasonEpisodeIds.size}",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -208,18 +213,16 @@ internal fun CaliumEpisodeSelectionSheet(
                         draftIds = toggleEpisodeSelection(
                             selectedIds = draftIds,
                             scopedIds = seasonEpisodeIds,
-                            selectAll = !allSeasonSelected,
+                            selectAll = !seasonFull,
                         )
                     },
                 ) {
                     Text(
-                        stringResource(
-                            if (allSeasonSelected) {
-                                Res.string.calium_episode_controls_deselect_all
-                            } else {
-                                Res.string.calium_episode_controls_select_all
-                            },
-                        ),
+                        when {
+                            seasonFull -> stringResource(Res.string.calium_episode_controls_deselect_all)
+                            longSeason -> stringResource(Res.string.calium_download_select_limit, SeasonDownloadLimit)
+                            else -> stringResource(Res.string.calium_episode_controls_select_all)
+                        },
                     )
                 }
                 if (onToggleReversed != null) {
@@ -230,6 +233,14 @@ internal fun CaliumEpisodeSelectionSheet(
                 }
             }
 
+            if (longSeason) {
+                Text(
+                    text = stringResource(Res.string.calium_download_season_limit),
+                    color = if (seasonFull) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -241,12 +252,13 @@ internal fun CaliumEpisodeSelectionSheet(
                         val checked = video.id in draftIds
                         NuvioBottomSheetActionRow(
                             title = video.selectionLabel(),
+                            modifier = Modifier.alpha(if (seasonFull && !checked) 0.45f else 1f),
                             selected = checked,
                             onClick = {
-                                draftIds = if (checked) {
-                                    draftIds - video.id
-                                } else {
-                                    draftIds + video.id
+                                draftIds = when {
+                                    checked -> draftIds - video.id
+                                    seasonFull -> draftIds
+                                    else -> draftIds + video.id
                                 }
                             },
                             trailingContent = {

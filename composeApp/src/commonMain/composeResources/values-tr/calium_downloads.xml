@@ -45,4 +45,5 @@
     <string name="calium_smart_download_budget">Akıllı indirmeler için alan sınırı</string>
     <string name="calium_smart_download_budget_amount">%1$d GB</string>
     <string name="calium_smart_download_waiting_network">Kotasız Wi-Fi bekleniyor</string>
+    <string name="calium_download_select_limit">%1$d bölüm seç</string>
 </resources>

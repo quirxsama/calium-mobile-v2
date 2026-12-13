@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details
 
+internal const val SeasonDownloadLimit = 50
+
 /**
  * Pure helpers for the episode ordering and batch-selection controls.
  *
@@ -21,15 +23,18 @@ internal fun selectableEpisodeIds(episodes: List<MetaVideo>, season: Int?): Set<
         .mapTo(linkedSetOf(), MetaVideo::id)
 
 /**
- * Toggles exactly the supplied scope in or out of the draft without touching
- * other seasons. Returns the same set type used by the selection sheet.
+ * Fills the current season up to the download limit, keeping manual choices
+ * and selections from other seasons. Deselecting clears this season only.
  */
 internal fun toggleEpisodeSelection(
     selectedIds: Set<String>,
     scopedIds: Set<String>,
     selectAll: Boolean,
-): Set<String> =
-    if (selectAll) selectedIds + scopedIds else selectedIds - scopedIds
+): Set<String> {
+    if (!selectAll) return selectedIds - scopedIds
+    val remaining = (SeasonDownloadLimit - selectedIds.count { it in scopedIds }).coerceAtLeast(0)
+    return selectedIds + scopedIds.asSequence().filterNot { it in selectedIds }.take(remaining)
+}
 
 /**
  * Materialises the confirmed batch in the provider's episode order, keeping the
