@@ -33,12 +33,16 @@ internal fun findInitialCalendarDayIndex(
     }
     if (releasedToday >= 0) return releasedToday
 
-    val todayWeekday = turkishWeekdayName(today)
-    val labeledToday = days.indexOfFirst { day ->
-        val label = (day.dayName?.takeIf { it.isNotBlank() } ?: day.title).lowercase()
-        label.contains("bugün") || (todayWeekday != null && label.contains(todayWeekday))
+    // Compare whole words: Pazar starts Pazartesi and Cuma starts Cumartesi.
+    val labels = days.map { day ->
+        listOfNotNull(day.dayName, day.title).flatMap { label ->
+            label.replace('İ', 'i').replace('I', 'ı').lowercase().split(labelSeparators)
+        }
     }
-    return labeledToday.coerceAtLeast(0)
+    val todayLabel = labels.indexOfFirst { "bugün" in it }
+    if (todayLabel >= 0) return todayLabel
+    val weekday = turkishWeekdayName(today) ?: return 0
+    return labels.indexOfFirst { weekday in it }.coerceAtLeast(0)
 }
 
 /** Local release date of the first dated item in a day, like the mobile tab title. */
@@ -93,6 +97,8 @@ internal fun calendarDaySelectorTargetOffset(
     }
     return rawOffset.roundToInt().coerceIn(0, maxScrollPx)
 }
+
+private val labelSeparators = Regex("[^a-zçğıöşü]+")
 
 private val TurkishWeekdays = listOf(
     "pazartesi",

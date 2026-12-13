@@ -38,6 +38,17 @@ class CaliumCalendarDaySelectionTest {
     )
 
     @Test
+    fun weekdayMustMatchAWholeWordAndTodayTakesPrecedence() {
+        val monday = day("mon", "Pazartesi")
+        val sunday = day("sun", "13 Aralık (Pazar)")
+        assertEquals(1, findInitialCalendarDayIndex(listOf(monday, sunday), "2026-12-13"))
+        val days = listOf(day("sat", "Cumartesi"), day("fri", "CUMA"))
+        assertEquals(1, findInitialCalendarDayIndex(days, "2026-12-11"))
+        assertEquals(2, findInitialCalendarDayIndex(days + day("now", "Bugün", "Cuma"), "2026-12-11"))
+        assertEquals(1, findInitialCalendarDayIndex(listOf(monday, day("tue", "SALI")), "2026-12-15"))
+    }
+
+    @Test
     fun `row with an item released today wins over a matching label`() {
         val days = listOf(
             day("saturday", "5 Aralık", "Cumartesi", listOf("2026-12-05")),
