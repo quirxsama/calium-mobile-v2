@@ -151,12 +151,7 @@ internal object SmartDownloads {
 
         val streams = source.episodeSources(id, season, episode).toStreamItems()
         val catalog = buildCaliumDownloadCatalog(streams, DownloadsPlatformDownloader.supportsHlsDownloads)
-        val audio = catalog.audios.firstOrNull {
-            (rule.selection.audioKey != null && it.key.equals(rule.selection.audioKey, ignoreCase = true)) ||
-                it.label.equals(rule.selection.audioLabel, ignoreCase = true)
-        } ?: return
-        val stream = audio.qualities.firstOrNull { it.label.equals(rule.selection.qualityLabel, ignoreCase = true) }
-            ?.stream ?: return
+        val stream = catalog.smartStreamFor(rule.selection) ?: return
         if (!current() || !DownloadsPlatformDownloader.isOnDownloadWifi()) return
         val bytes = estimateDownloadBytes(stream) ?: return
         currentCoroutineContext().ensureActive()

@@ -39,12 +39,22 @@ internal data class CaliumDownloadCatalog(
 
     fun audioFor(selection: CaliumDownloadSelection?): CaliumDownloadAudioChoice? {
         if (selection == null) return audios.firstOrNull { it.qualities.isNotEmpty() }
+        return matchingAudio(selection) ?: audios.firstOrNull { it.qualities.isNotEmpty() }
+    }
+
+    // An automatic download must never fall back to an unrelated group or quality.
+    fun smartStreamFor(selection: CaliumDownloadSelection): StreamItem? =
+        matchingAudio(selection)?.qualities?.firstOrNull {
+            it.label.trim().equals(selection.qualityLabel.trim(), ignoreCase = true)
+        }?.stream
+
+    private fun matchingAudio(selection: CaliumDownloadSelection): CaliumDownloadAudioChoice? {
         val key = selection.audioKey?.trim()?.takeIf { it.isNotEmpty() }
         return audios.firstOrNull { audio ->
             key != null && audio.key?.trim().equals(key, ignoreCase = true)
         } ?: audios.firstOrNull { audio ->
             audio.label.trim().equals(selection.audioLabel.trim(), ignoreCase = true)
-        } ?: audios.firstOrNull { it.qualities.isNotEmpty() }
+        }
     }
 
     fun qualityFor(selection: CaliumDownloadSelection?): CaliumDownloadQualityChoice? {

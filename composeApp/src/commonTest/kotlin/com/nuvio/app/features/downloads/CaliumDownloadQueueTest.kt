@@ -23,6 +23,21 @@ import kotlin.test.assertTrue
 
 class CaliumDownloadQueueTest {
     @Test
+    fun smartDownloadsPreferTheExactKeyAndRequireTheRequestedQuality() {
+        val streams = episode(
+            group("a", "Türkçe", "1080" to "https://cdn.example/a.mp4"),
+            group("b", "Türkçe", "720" to "https://cdn.example/b.mp4"),
+        ).toStreamItems()
+        val selection = CaliumDownloadSelection("calium:b", "Türkçe", "720p")
+        val catalog = buildCaliumDownloadCatalog(streams, true)
+        assertEquals("calium:b", catalog.smartStreamFor(selection)?.behaviorHints?.bingeGroup)
+        assertEquals(null, catalog.smartStreamFor(selection.copy(qualityLabel = "1080p")))
+        assertEquals(null, catalog.smartStreamFor(selection.copy(audioKey = null, audioLabel = "English")))
+        val renamed = selection.copy(audioKey = "calium:old", qualityLabel = "1080p")
+        assertEquals("calium:a", catalog.smartStreamFor(renamed)?.behaviorHints?.bingeGroup)
+    }
+
+    @Test
     fun catalogRanks4kAbove1080p() {
         val streams = episode(
             group("tr", "Türkçe", "1080" to "https://cdn.example/a.mp4", "4K" to "https://cdn.example/b.mp4"),
