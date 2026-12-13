@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.DialogOption
 import com.nuvio.app.core.ui.DialogSurface
+import com.nuvio.app.features.caliumcontent.caliumQualityRank
 import com.nuvio.app.features.streams.StreamItem
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.calium_video_quality
@@ -24,7 +25,7 @@ internal fun List<StreamItem>.qualityOptionsFor(activeUrl: String, activeGroupKe
     return currentGroup?.variants.orEmpty()
         .filter { !it.qualityLabel.isNullOrBlank() }
         .sortedWith(compareByDescending<CaliumAudioVariant> { it.url == activeUrl }
-            .thenByDescending { it.qualityLabel.orEmpty().filter(Char::isDigit).toIntOrNull() ?: 0 })
+            .thenByDescending { caliumQualityRank(it.qualityLabel) })
         .distinctBy { it.qualityLabel?.lowercase() }
 }
 

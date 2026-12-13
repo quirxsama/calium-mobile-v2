@@ -1,5 +1,7 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.features.caliumcontent.caliumQualityRank
+
 /**
  * A rendition the player/UI wants to prefer when several local files exist for
  * one logical episode.
@@ -124,11 +126,8 @@ internal fun caliumRenditionMatchesPreference(
     return true
 }
 
-internal fun downloadRenditionQualityRank(qualityLabel: String?): Int {
-    val normalized = normalizeDownloadRenditionLabel(qualityLabel) ?: return 0
-    val digits = normalized.filter(Char::isDigit).take(4).toIntOrNull() ?: return 0
-    return if (normalized.endsWith("k") && digits in 1..16) digits * 1000 else digits
-}
+internal fun downloadRenditionQualityRank(qualityLabel: String?): Int =
+    caliumQualityRank(qualityLabel)
 
 /**
  * Pure sort inputs for deterministic offline lookup.

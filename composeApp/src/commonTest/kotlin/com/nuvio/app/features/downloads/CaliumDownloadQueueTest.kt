@@ -1,5 +1,6 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.features.caliumcontent.toStreamItems
 import com.nuvio.app.features.caliumcontent.CaliumAnimeDetail
 import com.nuvio.app.features.caliumcontent.CaliumAnimeSummary
 import com.nuvio.app.features.caliumcontent.CaliumCatalogPage
@@ -21,6 +22,14 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class CaliumDownloadQueueTest {
+    @Test
+    fun catalogRanks4kAbove1080p() {
+        val streams = episode(
+            group("tr", "Türkçe", "1080" to "https://cdn.example/a.mp4", "4K" to "https://cdn.example/b.mp4"),
+        ).toStreamItems()
+        assertEquals("4K", buildCaliumDownloadCatalog(streams, true).defaultSelection()?.qualityLabel)
+    }
+
     @Test
     fun `queues one exact native episode id and the chosen rendition`() = runTest {
         val source = FakeCaliumSource { _, _ ->

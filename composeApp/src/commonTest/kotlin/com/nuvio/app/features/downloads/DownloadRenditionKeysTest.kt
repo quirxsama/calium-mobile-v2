@@ -165,6 +165,6 @@ class DownloadRenditionKeysTest {
         assertEquals(0, downloadRenditionQualityRank(""))
         assertEquals(1080, downloadRenditionQualityRank(" 1080P "))
         assertEquals(2160, downloadRenditionQualityRank("2160p"))
-        assertEquals(4000, downloadRenditionQualityRank("4K"))
+        assertEquals(2160, downloadRenditionQualityRank("4K"))
     }
 }

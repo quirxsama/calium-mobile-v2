@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.caliumcontent.caliumQualityRank
 import com.nuvio.app.features.streams.StreamItem
 
 /**
@@ -35,11 +36,11 @@ internal data class CaliumAudioGroup(
      * Matching ignores case and a trailing/leading "p" so `1080p`, `1080` and `1080P` agree.
      */
     fun variantMatching(qualityLabel: String?): CaliumAudioVariant {
-        val requested = qualityRank(qualityLabel)
+        val requested = caliumQualityRank(qualityLabel)
         if (requested > 0) {
-            variants.firstOrNull { qualityRank(it.qualityLabel) == requested }?.let { return it }
+            variants.firstOrNull { caliumQualityRank(it.qualityLabel) == requested }?.let { return it }
         }
-        return variants.maxByOrNull { qualityRank(it.qualityLabel) } ?: variants.first()
+        return variants.maxByOrNull { caliumQualityRank(it.qualityLabel) } ?: variants.first()
     }
 }
 
@@ -66,11 +67,6 @@ internal fun List<CaliumAudioVariant>.toCaliumAudioGroups(): List<CaliumAudioGro
             variants = variants.distinctBy { it.url },
         )
     }
-}
-
-private fun qualityRank(label: String?): Int {
-    val digits = label?.trim()?.filter(Char::isDigit)?.take(4)?.toString().orEmpty()
-    return digits.toIntOrNull() ?: 0
 }
 
 /**
@@ -135,9 +131,9 @@ internal fun List<CaliumAudioVariant>.selectProvidedEpisodeVariant(
     }
 
     val pool = if (key != null) playable.filter { it.groupKey == key }.ifEmpty { playable } else playable
-    val requested = qualityRank(qualityLabel)
+    val requested = caliumQualityRank(qualityLabel)
     if (requested > 0) {
-        pool.firstOrNull { qualityRank(it.qualityLabel) == requested }?.let { return it }
+        pool.firstOrNull { caliumQualityRank(it.qualityLabel) == requested }?.let { return it }
     }
-    return pool.maxByOrNull { qualityRank(it.qualityLabel) } ?: pool.first()
+    return pool.maxByOrNull { caliumQualityRank(it.qualityLabel) } ?: pool.first()
 }

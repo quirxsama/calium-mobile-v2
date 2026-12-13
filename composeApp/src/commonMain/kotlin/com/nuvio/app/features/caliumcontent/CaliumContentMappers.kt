@@ -215,7 +215,7 @@ private fun CaliumSourceGroup.toStreamItems(
         ?: CaliumContentIds.PROVIDER_NAME
 
     return items
-        .sortedByDescending { item -> item.qualityNumber() }
+        .sortedByDescending { item -> caliumQualityRank(item.quality) }
         .mapNotNull { item -> item.toStreamItem(groupKey, groupLabel, subtitles, resolveMedia) }
 }
 
@@ -242,13 +242,6 @@ private fun CaliumSourceItem.toStreamItem(
         externalSubtitles = subtitles,
     )
 }
-
-private fun CaliumSourceItem.qualityNumber(): Int =
-    quality
-        ?.filter(Char::isDigit)
-        ?.take(4)
-        ?.toIntOrNull()
-        ?: 0
 
 private fun qualityLabel(rawQuality: String?): String? {
     val value = rawQuality?.trim()?.takeIf { it.isNotEmpty() } ?: return null

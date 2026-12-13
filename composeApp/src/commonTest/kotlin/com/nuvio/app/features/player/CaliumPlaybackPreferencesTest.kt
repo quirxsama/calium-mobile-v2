@@ -36,6 +36,18 @@ class CaliumPlaybackPreferencesTest {
     )
 
     @Test
+    fun bestAnd2160pRecognize4kWithoutChangingExplicitLowerQuality() {
+        val streams = listOf("1080p", "4K", "720p").map {
+            stream("tr", "Türkçe", it, "https://cdn.example/$it.mp4")
+        }
+        fun selected(quality: CaliumQualityPreference) =
+            streams.selectCaliumDefaultStream(CaliumAudioPreference.TURKISH, quality)?.name
+        assertEquals("4K", selected(CaliumQualityPreference.BEST))
+        assertEquals("4K", selected(CaliumQualityPreference.P2160))
+        assertEquals("720p", selected(CaliumQualityPreference.P720))
+    }
+
+    @Test
     fun storedValuesAreStableAndUnknownValuesAreRejected() {
         assertEquals(CaliumAudioPreference.ORIGINAL, CaliumAudioPreference.fromStoredValue(" ORIGINAL "))
         assertEquals(CaliumAudioPreference.TURKISH, CaliumAudioPreference.fromStoredValue("tr"))
