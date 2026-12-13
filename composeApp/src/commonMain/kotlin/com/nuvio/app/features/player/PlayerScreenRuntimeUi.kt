@@ -724,6 +724,9 @@ private fun BoxScope.RenderPlaybackOverlays(
         onPlayNextEpisode = {
             if (!partyBlocksControl()) playNextEpisode()
         },
+        onPlayFillerOnce = {
+            if (!partyBlocksControl()) playNextEpisode(playFillerOnce = true)
+        },
         onDismissNextEpisode = {
             cancelNextEpisodeAutoPlay()
             nextEpisodeCardDismissed = true

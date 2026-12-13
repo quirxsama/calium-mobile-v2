@@ -21,6 +21,8 @@ data class NextEpisodeInfo(
     val hasAired: Boolean,
     val isWatched: Boolean,
     val unairedMessage: String?,
+    val skippedFillerCount: Int = 0,
+    val firstSkippedFiller: NextEpisodeInfo? = null,
 )
 
 enum class NextEpisodeThresholdMode {

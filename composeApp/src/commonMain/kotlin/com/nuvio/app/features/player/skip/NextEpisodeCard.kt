@@ -56,6 +56,8 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.PlatformBackHandler
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.calium_skipped_fillers
+import nuvio.composeapp.generated.resources.calium_play_filler_once
 import nuvio.composeapp.generated.resources.compose_player_episode_title_format
 import nuvio.composeapp.generated.resources.detail_btn_play
 import nuvio.composeapp.generated.resources.player_next_episode
@@ -76,6 +78,7 @@ fun NextEpisodeCard(
     onPlayNext: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    onPlayFillerOnce: (() -> Unit)? = null,
 ) {
     if (nextEpisode == null) return
 
@@ -201,6 +204,24 @@ fun NextEpisodeCard(
                     overflow = TextOverflow.Ellipsis,
                     fontWeight = FontWeight.SemiBold,
                 )
+                if (nextEpisode.skippedFillerCount > 0) {
+                    Text(
+                        text = stringResource(Res.string.calium_skipped_fillers, nextEpisode.skippedFillerCount),
+                        color = Color.White.copy(alpha = 0.8f),
+                        fontSize = 11.sp,
+                    )
+                    val filler = nextEpisode.firstSkippedFiller
+                    if (filler != null && filler.hasAired && onPlayFillerOnce != null) {
+                        Text(
+                            text = stringResource(Res.string.calium_play_filler_once, filler.season, filler.episode),
+                            modifier = Modifier.clickable(enabled = visible, onClick = onPlayFillerOnce)
+                                .padding(vertical = 6.dp),
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp,
+                        )
+                    }
+                }
                 val autoPlayStatus = when {
                     !isPlayable && !nextEpisode.unairedMessage.isNullOrBlank() -> nextEpisode.unairedMessage
                     isAutoPlaySearching -> stringResource(Res.string.player_next_episode_finding_source)

@@ -8,6 +8,7 @@ import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.components.isCaliumDownloadEligible
 import com.nuvio.app.features.details.isReleasedBy
+import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
@@ -118,7 +119,10 @@ internal object SmartDownloads {
 
     private suspend fun prepareNext(key: String, finished: WatchProgressEntry, rule: SmartDownloadRule) {
         val id = finished.parentMetaId
-        fun current() = key == currentKey() && _settings.value.series[id] == rule
+        PlayerSettingsRepository.ensureLoaded()
+        val mainStoryOnly = PlayerSettingsRepository.uiState.value.caliumMainStoryOnly
+        fun current() = key == currentKey() && _settings.value.series[id] == rule &&
+            mainStoryOnly == PlayerSettingsRepository.uiState.value.caliumMainStoryOnly
         if (!current() || !DownloadsPlatformDownloader.isOnDownloadWifi()) return
         val source = CaliumContentProvider.source ?: return
         val meta = MetaDetailsRepository.fetch(type = finished.parentMetaType, id = id) ?: return
@@ -129,7 +133,7 @@ internal object SmartDownloads {
                 WatchProgressRepository.progressForVideo(episode.id, id, episode.season, episode.episode)
                     ?.isEffectivelyCompleted == true
         }
-        val target = nextSmartDownloadEpisode(meta.videos, finished, today, watched) ?: return
+        val target = nextSmartDownloadEpisode(meta.videos, finished, today, mainStoryOnly, watched) ?: return
         val season = checkNotNull(target.season)
         val episode = checkNotNull(target.episode)
         val downloads = DownloadsRepository.uiState.value.items.filter { it.parentMetaId == id && it.isEpisode }
@@ -145,8 +149,10 @@ internal object SmartDownloads {
             markHandled()
             return
         }
-        if (downloads.any {
-            it.smartDownload && !WatchedRepository.isWatched(id, meta.type, it.seasonNumber, it.episodeNumber)
+        if (downloads.any { item ->
+            item.smartDownload &&
+                !(mainStoryOnly && meta.videos.any { it.id == item.videoId && it.filler }) &&
+                !WatchedRepository.isWatched(id, meta.type, item.seasonNumber, item.episodeNumber)
         }) return
 
         val streams = source.episodeSources(id, season, episode).toStreamItems()
@@ -189,14 +195,21 @@ internal fun nextSmartDownloadEpisode(
     videos: List<MetaVideo>,
     finished: WatchProgressEntry,
     today: String,
+    mainStoryOnly: Boolean = false,
     isWatched: (MetaVideo) -> Boolean,
 ): MetaVideo? {
     val season = finished.seasonNumber ?: return null
     val episode = finished.episodeNumber ?: return null
-    return videos.asSequence()
-        .filter { it.isCaliumDownloadEligible(finished.parentMetaId) && it.isReleasedBy(today) }
+    val candidates = videos.asSequence()
+        .filterNot { mainStoryOnly && it.filler }
+        .filter { it.isCaliumDownloadEligible(finished.parentMetaId) }
         .filter { it.season !in finished.excludedNextUpSeasons }
         .filter { it.season!! > season || (it.season == season && it.episode!! > episode) }
         .sortedWith(smartEpisodeOrder)
-        .firstOrNull { !isWatched(it) }
+    // In story mode, wait for the next story episode even if later episodes are already out.
+    return if (mainStoryOnly) {
+        candidates.firstOrNull { !isWatched(it) }?.takeIf { it.isReleasedBy(today) }
+    } else {
+        candidates.firstOrNull { it.isReleasedBy(today) && !isWatched(it) }
+    }
 }

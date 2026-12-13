@@ -494,9 +494,11 @@ internal fun PlayerScreenRuntime.switchToDownloadedEpisode(downloadItem: Downloa
     notifyRoomEpisodeChanged(resolvedVideoId, episode.title)
 }
 
-internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
+internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false, playFillerOnce: Boolean = false) {
     if (roomBlocksControl(showFeedback = !automatic)) return
-    val nextEpisode = nextEpisodeInfo?.takeIf { it.hasAired } ?: return
+    fun target() = if (playFillerOnce) nextEpisodeInfo?.firstSkippedFiller else nextEpisodeInfo
+    val nextEpisode = target()?.takeIf { it.hasAired } ?: return
+    if (playFillerOnce) cancelNextEpisodeAutoPlay()
     // Calium only: a manual tap outranks the automatic request that surfaced the card, but only
     // while that request is actually searching or counting down for this same next episode.
     // Legacy playback keeps the guard below exactly as it was.
@@ -512,7 +514,7 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
     val playbackKey = activePlaybackKey
     val nextVideoId = nextEpisode.videoId
     fun isCurrentRequest(): Boolean = playbackKey == activePlaybackKey &&
-        nextEpisodeInfo?.videoId == nextVideoId &&
+        target()?.videoId == nextVideoId &&
         (!automatic || (
             playerSettingsUiState.streamAutoPlayNextEpisodeEnabled &&
                 !nextEpisodeCardDismissed && isAtNextEpisodeThreshold()

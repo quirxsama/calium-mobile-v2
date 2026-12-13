@@ -38,6 +38,7 @@ actual object PlayerSettingsStorage {
     private const val secondaryPreferredAudioLanguageKey = "secondary_preferred_audio_language"
     private const val caliumDefaultAudioGroupKey = "calium_default_audio_group"
     private const val caliumDefaultQualityKey = "calium_default_quality"
+    private const val caliumMainStoryOnlyKey = "calium_main_story_only"
     private const val caliumExperimentalSubtitlesKey = "calium_experimental_subtitles"
     private const val subtitleStyleCustomizedKey = "subtitle_style_customized"
     private const val preferredSubtitleLanguageKey = "preferred_subtitle_language"
@@ -534,6 +535,19 @@ actual object PlayerSettingsStorage {
         preferences
             ?.edit()
             ?.putString(ProfileScopedKey.of(caliumDefaultQualityKey), value)
+            ?.apply()
+    }
+
+    actual fun loadCaliumMainStoryOnly(): Boolean? =
+        preferences?.let { sharedPreferences ->
+            val key = ProfileScopedKey.of(caliumMainStoryOnlyKey)
+            if (sharedPreferences.contains(key)) sharedPreferences.getBoolean(key, false) else null
+        }
+
+    actual fun saveCaliumMainStoryOnly(enabled: Boolean) {
+        preferences
+            ?.edit()
+            ?.putBoolean(ProfileScopedKey.of(caliumMainStoryOnlyKey), enabled)
             ?.apply()
     }
 

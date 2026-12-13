@@ -57,6 +57,8 @@ internal expect object PlayerSettingsStorage {
     fun saveCaliumDefaultAudioGroup(value: String)
     fun loadCaliumDefaultQuality(): String?
     fun saveCaliumDefaultQuality(value: String)
+    fun loadCaliumMainStoryOnly(): Boolean?
+    fun saveCaliumMainStoryOnly(enabled: Boolean)
     fun loadCaliumExperimentalSubtitles(): Boolean?
     fun saveCaliumExperimentalSubtitles(enabled: Boolean)
     fun loadSubtitleStyleCustomized(): Boolean?

@@ -10,4 +10,8 @@
     <string name="calium_video_quality">Video kalitesi</string>
     <string name="calium_missing_dub">Bu bölümde %1$s dublaj bulunmuyor.</string>
     <string name="calium_missing_subtitles">Bu bölümde yerleşik %1$s altyazı bulunmuyor.</string>
+    <string name="calium_main_story_only">Sadece Ana Hikâye</string>
+    <string name="calium_main_story_only_description">Otomatik oynatmada ve akıllı indirmelerde dolgu bölümlerini atla. Bu bölümleri elle oynatabilirsin.</string>
+    <string name="calium_skipped_fillers">%1$d dolgu bölümü atlandı</string>
+    <string name="calium_play_filler_once">S%1$d B%2$d oynat</string>
 </resources>

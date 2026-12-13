@@ -9,7 +9,20 @@ object PlayerNextEpisodeRules {
         videos: List<MetaVideo>,
         currentSeason: Int?,
         currentEpisode: Int?,
-    ): MetaVideo? {
+    ): MetaVideo? = nextEpisodePlan(videos, currentSeason, currentEpisode, mainStoryOnly = false)?.target
+
+    internal data class NextEpisodePlan(
+        val target: MetaVideo,
+        val skippedCount: Int = 0,
+        val firstSkipped: MetaVideo? = null,
+    )
+
+    internal fun nextEpisodePlan(
+        videos: List<MetaVideo>,
+        currentSeason: Int?,
+        currentEpisode: Int?,
+        mainStoryOnly: Boolean,
+    ): NextEpisodePlan? {
         if (currentSeason == null || currentEpisode == null) return null
         val sortedEpisodes = videos
             .filter { it.season != null && it.episode != null }
@@ -22,7 +35,15 @@ object PlayerNextEpisodeRules {
             it.season == currentSeason && it.episode == currentEpisode
         }
         if (currentIndex < 0) return null
-        return sortedEpisodes.getOrNull(currentIndex + 1)
+        // Find the current episode before skipping, so a manually played filler can still advance.
+        val start = currentIndex + 1
+        var index = start
+        while (mainStoryOnly && sortedEpisodes.getOrNull(index)?.filler == true) index++
+        return NextEpisodePlan(
+            target = sortedEpisodes.getOrNull(index) ?: return null,
+            skippedCount = index - start,
+            firstSkipped = if (index > start) sortedEpisodes[start] else null,
+        )
     }
 
     /**

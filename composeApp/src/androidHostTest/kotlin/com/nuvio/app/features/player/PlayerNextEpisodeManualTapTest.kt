@@ -37,6 +37,17 @@ class PlayerNextEpisodeManualTapTest {
     private var dismissals = 0
 
     @Test
+    fun fillerShortcutDoesNotTriggerTheMainStoryCard() {
+        var fillerPlays = 0
+        showOverlays(controlsVisible = false, onPlayFillerOnce = { fillerPlays++ })
+        compose.onNodeWithText("Play S1 E2").assertIsDisplayed().performTouchInput { click() }
+        compose.runOnIdle {
+            assertEquals(1, fillerPlays)
+            assertEquals(0, plays)
+        }
+    }
+
+    @Test
     fun cardPressIsDeliveredWhileTheHudIsVisible() {
         showOverlays(controlsVisible = true)
 
@@ -64,7 +75,7 @@ class PlayerNextEpisodeManualTapTest {
 
     private fun card() = compose.onNodeWithText("Next Episode")
 
-    private fun showOverlays(controlsVisible: Boolean) {
+    private fun showOverlays(controlsVisible: Boolean, onPlayFillerOnce: (() -> Unit)? = null) {
         compose.setContent {
             NuvioTheme {
                 Box(Modifier.size(640.dp, 360.dp)) {
@@ -115,7 +126,15 @@ class PlayerNextEpisodeManualTapTest {
                             hasAired = true,
                             isWatched = false,
                             unairedMessage = null,
-                        ),
+                        ).let { episode ->
+                            if (onPlayFillerOnce == null) episode else episode.copy(
+                                videoId = "series:1:3",
+                                episode = 3,
+                                skippedFillerCount = 1,
+                                firstSkippedFiller = episode,
+                            )
+                        },
+                        onPlayFillerOnce = onPlayFillerOnce,
                         showNextEpisodeCard = true,
                         nextEpisodeAutoPlaySearching = false,
                         nextEpisodeAutoPlaySourceName = null,

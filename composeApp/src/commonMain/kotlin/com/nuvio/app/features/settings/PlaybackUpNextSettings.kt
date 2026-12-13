@@ -53,6 +53,16 @@ internal fun PlaybackUpNextSettings(
                     isTablet = isTablet,
                     onCheckedChange = PlayerSettingsRepository::setStreamAutoPlayNextEpisodeEnabled,
                 )
+                if (caliumShell) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.calium_main_story_only),
+                        description = stringResource(Res.string.calium_main_story_only_description),
+                        checked = settings.caliumMainStoryOnly,
+                        isTablet = isTablet,
+                        onCheckedChange = PlayerSettingsRepository::setCaliumMainStoryOnly,
+                    )
+                }
                 if (!caliumShell &&
                     settings.streamAutoPlayNextEpisodeEnabled &&
                     settings.streamAutoPlayMode == StreamAutoPlayMode.MANUAL

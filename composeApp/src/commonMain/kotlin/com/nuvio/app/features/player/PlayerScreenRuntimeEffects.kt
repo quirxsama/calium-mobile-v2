@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.caliumcontent.CaliumContentIds
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
@@ -921,8 +923,10 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         }
     }
 
+    val mainStoryOnly = playerSettingsUiState.caliumMainStoryOnly && CaliumContentIds.isCaliumId(parentMetaId)
     LaunchedEffect(
         playerMetaVideos,
+        mainStoryOnly,
         shuffleSettings,
         profileId,
         parentMetaId,
@@ -937,24 +941,27 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         }
         val curSeason = activeSeasonNumber ?: return@LaunchedEffect
         val curEpisode = activeEpisodeNumber ?: return@LaunchedEffect
-        val nextVideo = if (shuffleSettings.enabled) {
+        val plan = if (shuffleSettings.enabled) {
+            val pool = if (mainStoryOnly) playerMetaVideos.filterNot { it.filler } else playerMetaVideos
             EpisodeShuffleRepository.shuffle.select(
-                profileId, parentMetaId, playerMetaVideos, shuffleSettings.includeWatched,
+                profileId, parentMetaId, pool, shuffleSettings.includeWatched,
                 watchedShuffleEpisodes(parentMetaId, parentMetaType, playerMetaVideos, watchedUiState.watchedKeys),
                 shuffleEpisodeProgress(parentMetaId, watchProgressUiState.entries),
                 ShuffleSurface.PLAYBACK, current = curSeason to curEpisode,
-            )
+            )?.let { PlayerNextEpisodeRules.NextEpisodePlan(it) }
         } else {
             EpisodeShuffleRepository.shuffle.clearSelection(profileId, parentMetaId, ShuffleSurface.PLAYBACK)
-            PlayerNextEpisodeRules.resolveNextEpisode(
+            PlayerNextEpisodeRules.nextEpisodePlan(
+                mainStoryOnly = mainStoryOnly,
                 videos = playerMetaVideos,
                 currentSeason = curSeason,
                 currentEpisode = curEpisode,
             )
         }
-        val nextSeason = nextVideo?.season
-        val nextEpisode = nextVideo?.episode
-        nextEpisodeInfo = if (nextVideo != null && nextSeason != null && nextEpisode != null) {
+
+        fun episodeInfo(nextVideo: MetaVideo): NextEpisodeInfo? {
+            val nextSeason = nextVideo.season ?: return null
+            val nextEpisode = nextVideo.episode ?: return null
             val playbackVideoId = buildPlaybackVideoId(
                 parentMetaId = parentMetaId,
                 seasonNumber = nextSeason,
@@ -972,7 +979,8 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
                 metaId = parentMetaId,
                 episode = nextVideo,
             )
-            NextEpisodeInfo(
+            val aired = (!mainStoryOnly || nextVideo.available) && PlayerNextEpisodeRules.hasEpisodeAired(nextVideo.released)
+            return NextEpisodeInfo(
                 videoId = nextVideo.id,
                 season = nextSeason,
                 episode = nextEpisode,
@@ -980,13 +988,25 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
                 thumbnail = nextVideo.thumbnail,
                 overview = nextVideo.overview,
                 released = nextVideo.released,
-                hasAired = PlayerNextEpisodeRules.hasEpisodeAired(nextVideo.released),
+                hasAired = aired,
                 isWatched = isWatched,
-                unairedMessage = if (!PlayerNextEpisodeRules.hasEpisodeAired(nextVideo.released)) {
+                unairedMessage = if (!aired) {
                     "$airsPrefix ${nextVideo.released ?: tbaLabel}"
                 } else null,
             )
-        } else null
+        }
+
+        val next = plan?.let {
+            episodeInfo(it.target)?.copy(
+                skippedFillerCount = it.skippedCount,
+                firstSkippedFiller = it.firstSkipped?.let(::episodeInfo),
+            )
+        }
+        if (nextEpisodeInfo?.videoId != next?.videoId) {
+            cancelNextEpisodeAutoPlay()
+            cancelNextEpisodePreload()
+        }
+        nextEpisodeInfo = next
     }
 
     LaunchedEffect(playbackSnapshot.isEnded) {

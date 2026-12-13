@@ -17,6 +17,18 @@ class SmartDownloadsTest {
         MetaVideo("calium:1:$season:$number", "Episode", season = season, episode = number, released = released)
 
     @Test
+    fun storyModeOnlySkipsFlaggedFillersAndWaitsForTheNextRelease() {
+        val filler = episode(1, 2).copy(filler = true)
+        val story = episode(1, 3)
+        val videos = listOf(story, filler)
+        assertEquals(filler, nextSmartDownloadEpisode(videos, finished, "2026-12-03") { false })
+        assertEquals(story, nextSmartDownloadEpisode(videos, finished, "2026-12-03", true) { false })
+        assertNull(nextSmartDownloadEpisode(listOf(filler), finished, "2026-12-03", true) { false })
+        val unreleased = listOf(filler, episode(1, 3, "2099-01-01"), episode(1, 4))
+        assertNull(nextSmartDownloadEpisode(unreleased, finished, "2026-12-03", true) { false })
+    }
+
+    @Test
     fun advancesInEpisodeOrderAndSkipsWatchedEpisodes() {
         val watched = episode(1, 2)
         val next = episode(2, 1)

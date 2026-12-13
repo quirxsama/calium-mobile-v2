@@ -10,4 +10,8 @@
     <string name="calium_video_quality">Video quality</string>
     <string name="calium_missing_dub">This episode has no %1$s dub.</string>
     <string name="calium_missing_subtitles">This episode has no built-in %1$s subtitles.</string>
+    <string name="calium_main_story_only">Main story only</string>
+    <string name="calium_main_story_only_description">Skip episodes marked as filler during autoplay and smart downloads. You can still play them manually.</string>
+    <string name="calium_skipped_fillers">Filler skipped · %1$d</string>
+    <string name="calium_play_filler_once">Play S%1$d E%2$d</string>
 </resources>

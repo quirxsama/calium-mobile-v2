@@ -24,6 +24,22 @@ class CaliumPlaybackStorageTest {
     }
 
     @Test
+    fun mainStoryOnlyDefaultsOffAndSurvivesProfileReloads() {
+        PlayerSettingsRepository.onProfileChanged()
+        assertEquals(false, PlayerSettingsRepository.uiState.value.caliumMainStoryOnly)
+        try {
+            PlayerSettingsRepository.setCaliumMainStoryOnly(true)
+            PlayerSettingsRepository.clearLocalState()
+            PlayerSettingsRepository.ensureLoaded()
+            assertEquals(true, PlayerSettingsRepository.uiState.value.caliumMainStoryOnly)
+        } finally {
+            PlayerSettingsRepository.setCaliumMainStoryOnly(false)
+        }
+        PlayerSettingsRepository.onProfileChanged()
+        assertEquals(false, PlayerSettingsRepository.uiState.value.caliumMainStoryOnly)
+    }
+
+    @Test
     fun caliumDefaultsSurviveAReload() {
         PlayerSettingsStorage.saveCaliumDefaultAudioGroup("tr")
         PlayerSettingsStorage.saveCaliumDefaultQuality("720p")
