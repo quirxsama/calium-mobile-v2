@@ -49,6 +49,7 @@ data class CaliumAnimeSummary(
     val genres: List<CaliumGenre> = emptyList(),
     val releaseYear: Int? = null,
     val status: String? = null,
+    val localizedGenres: List<String> = emptyList(),
 )
 
 data class CaliumGenre(
@@ -101,6 +102,8 @@ data class CaliumAnimeDetail(
     /** Numeric TMDB id from the detail payload, when the backend has one. */
     val tmdbId: Int? = null,
     val imdbId: String? = null,
+    val localizedTitle: Boolean = false,
+    val localizedGenres: List<String> = emptyList(),
 )
 
 /**
@@ -251,6 +254,8 @@ interface CaliumContentSource {
 
     suspend fun details(contentId: String): CaliumAnimeDetail
 
+    suspend fun details(contentId: String, language: String): CaliumAnimeDetail = details(contentId)
+
     suspend fun episodeSources(
         contentId: String,
         season: Int,
@@ -282,6 +287,8 @@ interface CaliumContentSource {
      * Default keeps lightweight test/alternate implementations source-compatible.
      */
     suspend fun cast(tmdbId: Int): List<CaliumCastMember> = emptyList()
+
+    suspend fun cast(tmdbId: Int, language: String, isMovie: Boolean): List<CaliumCastMember> = cast(tmdbId)
 
     /**
      * Release calendar: `GET /api/anizium/calendar`.

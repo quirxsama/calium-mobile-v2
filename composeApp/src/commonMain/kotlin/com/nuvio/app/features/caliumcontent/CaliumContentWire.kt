@@ -79,11 +79,15 @@ internal class CaliumWireApi(
             serializer = CaliumAnimePageWire.serializer(),
         ).toCatalogPage()
 
-    suspend fun detail(animeId: String): CaliumAnimeDetail {
+    suspend fun detail(animeId: String, language: String? = null, summaryOnly: Boolean = false): CaliumAnimeDetail {
         require(animeId.isNotBlank()) { "animeId is required" }
         val response = get(
             path = "/api/anizium/anime/${animeId.encodePathSegment()}",
-            parameters = mapOf("externalIds" to "1"),
+            parameters = buildMap {
+                if (!summaryOnly) put("externalIds", "1")
+                if (language != null) put("language", language)
+                if (summaryOnly) put("summary", "1")
+            },
             serializer = CaliumDetailWireResponse.serializer(),
         )
         val detail = response.data
@@ -110,11 +114,15 @@ internal class CaliumWireApi(
      * `{ success, cast: [{ id: number, name, character, profile_path }] }`;
      * failures answer 400/502 with `{ success: false, error, cast: [] }`.
      */
-    suspend fun credits(tmdbId: Int): List<CaliumCastMember> {
+    suspend fun credits(tmdbId: Int, language: String, isMovie: Boolean): List<CaliumCastMember> {
         require(tmdbId > 0) { "tmdbId must be a positive TMDB id" }
         val response = get(
             path = "/api/anizium/tmdb-credits",
-            parameters = mapOf("tmdb_id" to tmdbId.toString()),
+            parameters = mapOf(
+                "tmdb_id" to tmdbId.toString(),
+                "language" to language,
+                "type" to if (isMovie) "movie" else "tv",
+            ),
             serializer = CaliumCreditsWireResponse.serializer(),
         )
         if (!response.success) {
@@ -283,6 +291,8 @@ internal data class CaliumDetailWire(
     val genre: List<CaliumGenreWire> = emptyList(),
     @Serializable(with = CaliumFlexibleDoubleSerializer::class)
     @SerialName("imdb_point") val imdbPoint: Double? = null,
+    @SerialName("localized_title") val localizedTitle: Boolean = false,
+    @SerialName("localized_genres") val localizedGenres: List<String> = emptyList(),
     val studios: List<CaliumStudioWire> = emptyList(),
     val seasons: List<CaliumSeasonWire> = emptyList(),
     val status: String? = null,
@@ -506,6 +516,8 @@ internal fun CaliumDetailWire.toDomain(): CaliumAnimeDetail =
         releaseYear = releaseYear,
         genres = genre.map { CaliumGenre(id = it.id, name = it.name) },
         imdbPoint = imdbPoint,
+        localizedTitle = localizedTitle,
+        localizedGenres = localizedGenres.filter { it.isNotBlank() },
         studios = studios.map { CaliumStudio(id = it.id, name = it.name, logo = it.logo) },
         seasons = seasons.map { season ->
             CaliumSeason(

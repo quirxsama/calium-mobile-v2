@@ -2,6 +2,8 @@ package com.nuvio.app.features.player
 
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.caliumcontent.CaliumContentIds
+import com.nuvio.app.features.caliumcontent.caliumDetailLanguage
+import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
@@ -90,7 +92,9 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         }
     }
 
-    LaunchedEffect(parentMetaType, parentMetaId) {
+    val appLanguage by ThemeSettingsRepository.selectedAppLanguage.collectAsStateWithLifecycle()
+    val detailLanguage = if (CaliumContentIds.isCaliumId(parentMetaId)) caliumDetailLanguage(appLanguage) else null
+    LaunchedEffect(parentMetaType, parentMetaId, detailLanguage) {
         playerMeta = MetaDetailsRepository.peek(parentMetaType, parentMetaId)
         playerMetaVideos = playerMeta?.videos.orEmpty()
         if (playerMetaVideos.isEmpty()) {
@@ -101,8 +105,11 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         }
     }
 
-    LaunchedEffect(metaUiState.meta, parentMetaType, parentMetaId) {
+    LaunchedEffect(metaUiState.meta, parentMetaType, parentMetaId, detailLanguage) {
         val currentMeta = metaUiState.meta ?: return@LaunchedEffect
+        if (detailLanguage != null && currentMeta !== MetaDetailsRepository.peek(parentMetaType, parentMetaId)) {
+            return@LaunchedEffect
+        }
         if (currentMeta.type == parentMetaType && currentMeta.id == parentMetaId) {
             playerMeta = currentMeta
             playerMetaVideos = currentMeta.videos

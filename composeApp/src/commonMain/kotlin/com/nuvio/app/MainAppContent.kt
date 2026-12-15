@@ -172,6 +172,7 @@ import com.nuvio.app.features.settings.LicensesAttributionsSettingsScreen
 import com.nuvio.app.features.settings.MetaScreenSettingsScreen
 import com.nuvio.app.features.settings.PluginsSettingsScreen
 import com.nuvio.app.features.settings.SupportersContributorsSettingsScreen
+import com.nuvio.app.features.caliumcontent.caliumDetailLanguage
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.features.streams.BingeGroupCacheRepository
 import com.nuvio.app.features.streams.StreamAutoPlayPolicy
@@ -582,7 +583,9 @@ internal fun MainAppContent(
         ServerRepository.uiState
     }.collectMappedAsState { it.revision }
 
-    LaunchedEffect(appContentGeneration, serversRevision) {
+    val appLanguage by ThemeSettingsRepository.selectedAppLanguage.collectAsStateWithLifecycle()
+    val homeLanguage = if (CaliumShellPolicy.caliumSessionEnabled) caliumDetailLanguage(appLanguage) else null
+    LaunchedEffect(appContentGeneration, serversRevision, homeLanguage) {
         if (!ownsAppRuntime) return@LaunchedEffect
         // Calium home is a single provider feed, not an addon catalog composition.
         if (CaliumShellPolicy.caliumSessionEnabled) {

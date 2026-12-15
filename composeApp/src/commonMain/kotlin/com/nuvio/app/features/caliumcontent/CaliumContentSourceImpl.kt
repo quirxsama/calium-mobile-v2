@@ -40,6 +40,7 @@ internal class CaliumContentSourceImpl(
     override suspend fun home(
         onPartial: suspend (CaliumHomeFeed) -> Unit,
     ): CaliumHomeFeed = coroutineScope {
+        val language = caliumDetailLanguage()
         val top = async { safePage { api.top(1) } }
         val latest = async { safePage { api.latest(1) } }
         val seasonal = async { safePage { api.catalog(CaliumContentKind.SERIES, null, 1) } }
@@ -101,7 +102,7 @@ internal class CaliumContentSourceImpl(
             ),
         ).publishPreviewThenEnrich(
             publishPreview = onPartial,
-            enrich = { summary -> summary.withDetailEnrichment() },
+            enrich = { summary -> summary.withDetailEnrichment(language) },
         )
     }
 
@@ -124,6 +125,9 @@ internal class CaliumContentSourceImpl(
 
     override suspend fun details(contentId: String): CaliumAnimeDetail =
         api.detail(contentId.animeIdForRequest()).withResolvedMedia(resolveMediaUrl)
+
+    override suspend fun details(contentId: String, language: String): CaliumAnimeDetail =
+        api.detail(contentId.animeIdForRequest(), language).withResolvedMedia(resolveMediaUrl)
 
     override suspend fun episodeSources(
         contentId: String,
@@ -171,10 +175,13 @@ internal class CaliumContentSourceImpl(
      * yields no cast instead of failing the detail surface. Cancellation is
      * never swallowed.
      */
-    override suspend fun cast(tmdbId: Int): List<CaliumCastMember> {
+    override suspend fun cast(tmdbId: Int): List<CaliumCastMember> =
+        cast(tmdbId, caliumDetailLanguage(), isMovie = false)
+
+    override suspend fun cast(tmdbId: Int, language: String, isMovie: Boolean): List<CaliumCastMember> {
         if (tmdbId <= 0) return emptyList()
         return try {
-            api.credits(tmdbId)
+            api.credits(tmdbId, language, isMovie)
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
@@ -203,9 +210,9 @@ internal class CaliumContentSourceImpl(
     override suspend fun latest(page: Int): CaliumCatalogPage =
         api.latest(page).withResolvedMedia(resolveMediaUrl)
 
-    private suspend fun CaliumAnimeSummary.withDetailEnrichment(): CaliumAnimeSummary {
+    private suspend fun CaliumAnimeSummary.withDetailEnrichment(language: String): CaliumAnimeSummary {
         val detail = try {
-            api.detail(id).withResolvedMedia(resolveMediaUrl)
+            api.detail(id, language, summaryOnly = true).withResolvedMedia(resolveMediaUrl)
         } catch (error: CancellationException) {
             throw error
         } catch (_: Throwable) {
@@ -216,10 +223,11 @@ internal class CaliumContentSourceImpl(
             type = detail.type?.takeIf { it.isNotBlank() } ?: type,
             poster = firstNonBlank(detail.poster, poster),
             banner = firstNonBlank(detail.banner, detail.detailsBanner, banner),
-            logo = firstNonBlank(detail.logo, logo),
+            logo = if (detail.localizedTitle) null else firstNonBlank(detail.logo, logo),
             overview = firstNonBlank(detail.overview, overview),
             imdbPoint = detail.imdbPoint ?: imdbPoint,
             genres = detail.genres.ifEmpty { genres },
+            localizedGenres = detail.localizedGenres,
             releaseYear = detail.releaseYear ?: releaseYear,
             status = firstNonBlank(detail.status, status),
         )

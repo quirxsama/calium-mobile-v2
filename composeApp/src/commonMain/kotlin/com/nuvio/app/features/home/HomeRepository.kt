@@ -3,6 +3,7 @@ package com.nuvio.app.features.home
 import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
+import com.nuvio.app.features.caliumcontent.caliumDetailLanguage
 import com.nuvio.app.features.caliumcontent.CaliumContentProvider
 import com.nuvio.app.features.caliumcontent.CaliumContentSource
 import com.nuvio.app.features.caliumcontent.CaliumHomeFeed
@@ -217,12 +218,13 @@ object HomeRepository {
     private fun refreshCalium(
         source: CaliumContentSource,
     ) {
-        val requestKey = CALIUM_HOME_REQUEST_KEY
+        val requestKey = "$CALIUM_HOME_REQUEST_KEY:${caliumDetailLanguage()}"
         // Dedupe on the live job, not on the published loading flag: after the progressive
         // first paint the state is no longer "loading" while hero enrichment is still in
         // flight, and a redundant refresh must not cancel and restart that work.
         if (activeRequestKey == requestKey && activeJob?.isActive == true) return
 
+        if (activeRequestKey != requestKey) caliumFeed = null
         val cachedFeed = caliumFeed
         if (cachedFeed != null) {
             publishCaliumState(

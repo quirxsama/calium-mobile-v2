@@ -12,6 +12,7 @@ import com.nuvio.app.features.caliumcontent.CaliumCastMember
 import com.nuvio.app.features.caliumcontent.CaliumContentIds
 import com.nuvio.app.features.caliumcontent.CaliumContentProvider
 import com.nuvio.app.features.caliumcontent.CaliumContentSource
+import com.nuvio.app.features.caliumcontent.caliumDetailLanguage
 import com.nuvio.app.features.caliumcontent.toMetaDetails
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.filterReleasedItems
@@ -48,6 +49,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
+internal fun metaRequestKey(type: String, id: String, language: String?): String =
+    if (language == null) "$type:$id" else "$type:$id:lang=$language"
+
 object MetaDetailsRepository {
     private data class CachedMetaEntry(
         val baseMeta: MetaDetails,
@@ -64,9 +68,10 @@ object MetaDetailsRepository {
 
     fun load(type: String, id: String) {
         log.d { "load() called — type=$type id=$id" }
-        val requestKey = "$type:$id"
-        if (CaliumContentIds.isCaliumId(id)) {
-            loadCaliumMeta(requestKey = requestKey, contentId = id)
+        val language = if (CaliumContentIds.isCaliumId(id)) caliumDetailLanguage() else null
+        val requestKey = metaRequestKey(type, id, language)
+        if (language != null) {
+            loadCaliumMeta(requestKey = requestKey, contentId = id, language = language)
             return
         }
         ServerItemRef.parse(id)?.let { ref ->
@@ -199,8 +204,11 @@ object MetaDetailsRepository {
     }
 
     fun peek(type: String, id: String): MetaDetails? {
-        val requestKey = "$type:$id"
-        val currentMeta = _uiState.value.meta?.takeIf { it.type == type && it.id == id }
+        val language = if (CaliumContentIds.isCaliumId(id)) caliumDetailLanguage() else null
+        val requestKey = metaRequestKey(type, id, language)
+        val currentMeta = _uiState.value.meta?.takeIf {
+            it.type == type && it.id == id && (language == null || activeRequestKey == requestKey)
+        }
         if (currentMeta != null) return currentMeta
 
         val metaScreenSettingsFingerprint = buildMetaScreenSettingsFingerprint(MdbListSettingsRepository.snapshot())
@@ -218,11 +226,13 @@ object MetaDetailsRepository {
     }
 
     suspend fun fetch(type: String, id: String, cacheResult: Boolean = true): MetaDetails? {
-        val requestKey = "$type:$id"
-        if (CaliumContentIds.isCaliumId(id)) {
+        val language = if (CaliumContentIds.isCaliumId(id)) caliumDetailLanguage() else null
+        val requestKey = metaRequestKey(type, id, language)
+        if (language != null) {
             return fetchCaliumMeta(
                 requestKey = requestKey,
                 contentId = id,
+                language = language,
                 cacheResult = cacheResult,
             )
         }
@@ -259,6 +269,7 @@ object MetaDetailsRepository {
     private fun loadCaliumMeta(
         requestKey: String,
         contentId: String,
+        language: String,
     ) {
         val cached = cachedMetaByRequestKey[requestKey]?.baseMeta
         if (activeRequestKey == requestKey && _uiState.value.isLoading) return
@@ -273,7 +284,7 @@ object MetaDetailsRepository {
 
         scope.launch {
             val meta = try {
-                resolveCaliumMeta(contentId, includeSimilar = true)
+                resolveCaliumMeta(contentId, language, includeSimilar = true)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
@@ -298,12 +309,13 @@ object MetaDetailsRepository {
     private suspend fun fetchCaliumMeta(
         requestKey: String,
         contentId: String,
+        language: String,
         cacheResult: Boolean,
     ): MetaDetails? {
         cachedMetaByRequestKey[requestKey]?.let { return it.baseMeta }
 
         val meta = try {
-            resolveCaliumMeta(contentId, includeSimilar = false)
+            resolveCaliumMeta(contentId, language, includeSimilar = false)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
@@ -319,12 +331,13 @@ object MetaDetailsRepository {
 
     private suspend fun resolveCaliumMeta(
         contentId: String,
+        language: String,
         includeSimilar: Boolean,
     ): MetaDetails? {
         val source = CaliumContentProvider.source ?: return null
         return withTimeoutOrNull(CALIUM_FETCH_TIMEOUT_MS) {
             coroutineScope {
-                val detail = async { source.details(contentId) }
+                val detail = async { source.details(contentId, language) }
                 val similar = if (includeSimilar) {
                     async {
                         try {
@@ -341,7 +354,9 @@ object MetaDetailsRepository {
                 val resolvedDetail = detail.await()
                 val castDeferred = async {
                     resolvedDetail.tmdbId?.let { tmdbId ->
-                        bestEffortCaliumCast(source, tmdbId)
+                        bestEffortCaliumCast(
+                            source, tmdbId, language, isMovie = caliumTmdbMediaType(resolvedDetail.type) == "movie",
+                        )
                     }.orEmpty()
                 }
                 // Older Calium servers may only return tmdb_id.
@@ -364,10 +379,12 @@ object MetaDetailsRepository {
     private suspend fun bestEffortCaliumCast(
         source: CaliumContentSource,
         tmdbId: Int,
+        language: String,
+        isMovie: Boolean,
     ): List<CaliumCastMember> {
         if (tmdbId <= 0) return emptyList()
         return try {
-            withTimeoutOrNull(CALIUM_CAST_TIMEOUT_MS) { source.cast(tmdbId) }.orEmpty()
+            withTimeoutOrNull(CALIUM_CAST_TIMEOUT_MS) { source.cast(tmdbId, language, isMovie) }.orEmpty()
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {

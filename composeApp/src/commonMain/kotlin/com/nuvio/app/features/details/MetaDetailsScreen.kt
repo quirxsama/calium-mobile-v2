@@ -105,6 +105,8 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import com.nuvio.app.features.details.components.DetailActions
 import com.nuvio.app.features.caliumaccount.CaliumAddToListSheet
+import com.nuvio.app.features.caliumcontent.caliumDetailLanguage
+import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.features.caliumcontent.CaliumContentIds
 import com.nuvio.app.features.caliumtracking.CaliumTrackingTitleSheet
 import com.nuvio.app.features.details.components.CaliumEpisodeSelectionSheet
@@ -223,8 +225,9 @@ fun MetaDetailsScreen(
         shuffleWasInactive = !active
     }
     val uiState by MetaDetailsRepository.uiState.collectAsStateWithLifecycle()
-    val displayedMeta = uiState.meta?.takeIf { it.type == type && it.id == id }
-        ?: MetaDetailsRepository.peek(type, id)
+    val appLanguage by ThemeSettingsRepository.selectedAppLanguage.collectAsStateWithLifecycle()
+    val detailLanguage = if (CaliumContentIds.isCaliumId(id)) caliumDetailLanguage(appLanguage) else null
+    val displayedMeta = MetaDetailsRepository.peek(type, id)
     val metaScreenSettingsUiState by remember {
         MetaScreenSettingsRepository.ensureLoaded()
         MetaScreenSettingsRepository.uiState
@@ -266,7 +269,7 @@ fun MetaDetailsScreen(
         PlayerSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
     val networkStatusUiState by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
-    var autoLoadAttempted by remember(type, id) { mutableStateOf(false) }
+    var autoLoadAttempted by remember(type, id, detailLanguage) { mutableStateOf(false) }
     var observedOfflineState by remember(type, id) { mutableStateOf(false) }
     var selectedEpisodeForActions by remember(type, id) { mutableStateOf<MetaVideo?>(null) }
     var selectedEpisodeZoomAnchor by remember(type, id) { mutableStateOf<PosterZoomAnchor?>(null) }
@@ -430,7 +433,7 @@ fun MetaDetailsScreen(
         )
     }
 
-    LaunchedEffect(type, id, displayedMeta, uiState.isLoading, autoLoadAttempted) {
+    LaunchedEffect(type, id, detailLanguage, displayedMeta, uiState.isLoading, autoLoadAttempted) {
         if (!autoLoadAttempted && displayedMeta == null && !uiState.isLoading) {
             autoLoadAttempted = true
             MetaDetailsRepository.load(type, id)
@@ -440,6 +443,7 @@ fun MetaDetailsScreen(
     LaunchedEffect(
         type,
         id,
+        detailLanguage,
         displayedMeta?.id,
         uiState.isLoading,
         trackingSettingsUiState.moreLikeThisSource,

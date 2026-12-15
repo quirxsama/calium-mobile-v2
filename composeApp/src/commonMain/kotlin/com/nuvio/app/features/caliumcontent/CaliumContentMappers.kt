@@ -82,7 +82,7 @@ fun CaliumAnimeSummary.toMetaPreview(
         releaseInfo = releaseYear?.toString(),
         status = status?.takeIf { it.isNotBlank() },
         imdbRating = imdbPoint.ratingText(),
-        genres = genres.map { it.name }.filter { it.isNotBlank() },
+        genres = localizedGenres.ifEmpty { genres.map { it.name }.filter { it.isNotBlank() } },
         rawPosterUrl = poster,
         landscapePoster = banner,
         rawLandscapePosterUrl = banner,
@@ -125,7 +125,8 @@ fun CaliumAnimeDetail.toMetaDetails(
         name = name,
         poster = resolveCaliumMediaOrNull(resolveMedia, poster),
         background = resolveCaliumMediaOrNull(resolveMedia, detailsBanner ?: banner),
-        logo = resolveCaliumMediaOrNull(resolveMedia, logo),
+        // Detail heroes render either a logo or the title. A source-language logo hides translated text.
+        logo = if (localizedTitle) null else resolveCaliumMediaOrNull(resolveMedia, logo),
         description = overview?.takeIf { it.isNotBlank() },
         releaseInfo = releaseYear?.toString(),
         lastAirDate = lastAirDate,
@@ -133,7 +134,7 @@ fun CaliumAnimeDetail.toMetaDetails(
         imdbRating = imdbPoint.ratingText(),
         imdbId = com.nuvio.app.features.details.validImdbId(imdbId),
         runtime = videos.firstOrNull()?.runtime?.takeIf { metaType == "movie" }?.toString(),
-        genres = genres.map { it.name }.filter { it.isNotBlank() },
+        genres = localizedGenres.ifEmpty { genres.map { it.name }.filter { it.isNotBlank() } },
         cast = cast
             .mapNotNull { member -> member.toMetaPerson() }
             .distinctBy { person -> "${person.name}|${person.role.orEmpty()}" },

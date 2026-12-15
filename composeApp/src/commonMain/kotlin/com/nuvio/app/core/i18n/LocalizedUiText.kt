@@ -70,13 +70,13 @@ fun localizedMediaTypeLabel(type: String): String {
 fun localizedMovieTypeLabel(): String = resourceString("Movie") { getString(Res.string.media_movie) }
 
 
-private val genericEpisodeTitleRegex = Regex("""(?i)^Episode\s+(\d+)$""")
+private val genericEpisodeTitleRegex = Regex("""(?i)^(?:(?:Episode|Bölüm)\s+(\d+)|(\d+)\.\s*Bölüm)$""")
 
 /** Same idea as NuvioTV localizeEpisodeTitle: "Episode 12" -> localized word + number. */
 fun localizedEpisodeTitle(episodeTitle: String?, episodeNumber: Int? = null): String? {
     val title = episodeTitle?.trim()?.takeIf { it.isNotBlank() } ?: return null
     val match = genericEpisodeTitleRegex.matchEntire(title) ?: return title
-    val n = match.groupValues[1].toIntOrNull() ?: episodeNumber ?: return title
+    val n = (match.groups[1] ?: match.groups[2])?.value?.toIntOrNull() ?: episodeNumber ?: return title
     return resourceString("Episode $n") {
         "${getString(Res.string.streams_episode_fallback_title)} $n"
     }
