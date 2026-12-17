@@ -65,8 +65,9 @@ Calium is a full client application rather than a thin wrapper. The main surface
 - **Audio and subtitle track selection**, including preferred-language and quality intents.
 - **Subtitle appearance controls** with font, size, color, weight, and background settings, and a
   reset to the Calium default.
-- **Subtitle sources**: embedded tracks, addon-provided subtitles, and an opt-in OpenSubtitles
-  lookup.
+- **Subtitle sources** include built-in tracks and OpenSubtitles. Anime details show the available
+  languages for the selected episode. OpenSubtitles is enabled by default and can be disabled in
+  playback settings. The details lookup shares only the IMDb ID, media type and episode coordinates.
 - **Automatic subtitle sync** driven by local audio analysis, with voice-activity detection and an
   mpv fallback path.
 - **Audio sync** controls for sources whose audio drifts from the video.

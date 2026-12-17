@@ -26,9 +26,7 @@ object SubtitleForwarder {
         timeoutMs: Long = 10_000L,
     ): List<SubtitleInput>? {
         return try {
-            // Calium playback is Calium-only by default on the internal and external paths.
-            // The same opt-in gate from the player applies here; with the experiment off, no
-            // third-party subtitle service is contacted.
+            // External playback respects the same OpenSubtitles switch as the internal player.
             val caliumPlayback = videoId.startsWith("calium:", ignoreCase = true)
             PlayerSettingsRepository.ensureLoaded()
             val searchEnabled = caliumAddonSubtitleSearchEnabled(

@@ -65,7 +65,7 @@ internal val PlayerScreenRuntime.addonSubtitleFetchKey: String?
     get() {
         val type = activeAddonSubtitleType.takeIf { it.isNotBlank() } ?: return null
         val videoId = activeVideoId?.takeIf { it.isNotBlank() } ?: return null
-        // Calium always carries a key so switching the experiment off also clears the extra
+        // Calium always carries a key so switching OpenSubtitles off also clears the extra
         // list through the same effect. The addon list itself is never consulted for Calium.
         if (isCaliumPlayback()) {
             return "calium-subtitles|$type|$videoId|${caliumSubtitleVideoId.orEmpty()}|" +

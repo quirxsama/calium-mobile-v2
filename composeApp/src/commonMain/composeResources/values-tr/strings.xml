@@ -1003,7 +1003,7 @@
     <string name="settings_playback_calium_quality_high_description">Yalnızca sağlayıcı bu çözünürlüğü sunuyorsa kullanılır; yoksa en iyi kullanılabilir kalite oynatılır.</string>
     <string name="settings_playback_calium_quality_fallback_description">Bu kalite yoksa en iyi kullanılabilir kaliteye geçer.</string>
     <string name="settings_playback_calium_experimental_subtitles">OpenSubtitles</string>
-    <string name="settings_playback_calium_experimental_subtitles_description">Film veya bölümün IMDb kimliğiyle topluluk altyazılarını ara. Calium altyazıları öncelikli kalır.</string>
+    <string name="settings_playback_calium_experimental_subtitles_description">Detay sayfasında ve oynatma sırasında IMDb kimliğiyle OpenSubtitles’da ara. Yerleşik altyazılar öncelikli kalır.</string>
     <string name="settings_playback_preferred_subtitle_language">Tercih edilen altyazı dili</string>
     <string name="settings_playback_presets">Hazır ayarlar</string>
     <string name="settings_playback_regex_matches_against">Yayın adı, etiketi, açıklaması, eklentisi ve URL'siyle eşleşir.</string>

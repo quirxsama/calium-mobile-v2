@@ -1180,7 +1180,7 @@
     <string name="settings_playback_calium_quality_high_description">Used only when the provider offers this resolution; otherwise the best available quality plays.</string>
     <string name="settings_playback_calium_quality_fallback_description">Falls back to the best available quality when this one is missing.</string>
     <string name="settings_playback_calium_experimental_subtitles">OpenSubtitles</string>
-    <string name="settings_playback_calium_experimental_subtitles_description">Look up community subtitles using the movie or episode IMDb ID. Calium subtitles keep priority.</string>
+    <string name="settings_playback_calium_experimental_subtitles_description">Search OpenSubtitles by IMDb ID on the details page and during playback. Built-in subtitles keep priority.</string>
     <string name="settings_playback_preferred_subtitle_language">Preferred Language</string>
     <string name="settings_playback_presets">Presets</string>
     <string name="settings_playback_regex_matches_against">Matches against stream name/title/description/addon/url. Example: 4K|2160p|Remux</string>

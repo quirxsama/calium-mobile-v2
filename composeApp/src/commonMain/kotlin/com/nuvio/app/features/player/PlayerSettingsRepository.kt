@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlin.math.abs
 
+private const val DEFAULT_CALIUM_OPEN_SUBTITLES = true
+
 val STREAM_AUTO_PLAY_TIMEOUT_VALUES: List<Int> = listOf(
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 25, 30, Int.MAX_VALUE
 )
@@ -60,7 +62,7 @@ data class PlayerSettingsUiState(
     /** True once the user chose a subtitle language, so the Calium Turkish default must not apply. */
     val preferredSubtitleLanguageExplicit: Boolean = false,
     val caliumMainStoryOnly: Boolean = false,
-    val caliumExperimentalSubtitles: Boolean = false,
+    val caliumExperimentalSubtitles: Boolean = DEFAULT_CALIUM_OPEN_SUBTITLES,
     val subtitleStyle: SubtitleStyleState = SubtitleStyleState.DEFAULT,
     /**
      * True while the stored size is still Calium's reference size (no explicit size choice), so the
@@ -191,7 +193,7 @@ object PlayerSettingsRepository {
     private var secondaryPreferredSubtitleLanguage: String? = null
     private var preferredSubtitleLanguageExplicit = false
     private var caliumMainStoryOnly = false
-    private var caliumExperimentalSubtitles = false
+    private var caliumExperimentalSubtitles = DEFAULT_CALIUM_OPEN_SUBTITLES
     private var subtitleStyleCustomized: Boolean? = null
     /** True once the user changes the subtitle size; a visual-only change never sets it. */
     private var subtitleFontSizeExplicit = false
@@ -306,7 +308,7 @@ object PlayerSettingsRepository {
         secondaryPreferredSubtitleLanguage = null
         preferredSubtitleLanguageExplicit = false
         caliumMainStoryOnly = false
-        caliumExperimentalSubtitles = false
+        caliumExperimentalSubtitles = DEFAULT_CALIUM_OPEN_SUBTITLES
         subtitleStyleCustomized = null
         subtitleFontSizeExplicit = false
         subtitleStyle = caliumDefaultSubtitleStyle()
@@ -432,7 +434,7 @@ object PlayerSettingsRepository {
         preferredSubtitleLanguageExplicit =
             storedPreferredSubtitleLanguage != null || secondaryPreferredSubtitleLanguage != null
         caliumMainStoryOnly = PlayerSettingsStorage.loadCaliumMainStoryOnly() ?: false
-        caliumExperimentalSubtitles = PlayerSettingsStorage.loadCaliumExperimentalSubtitles() ?: false
+        caliumExperimentalSubtitles = PlayerSettingsStorage.loadCaliumExperimentalSubtitles() ?: DEFAULT_CALIUM_OPEN_SUBTITLES
         val storedSubtitleStyle = SubtitleStyleState(
             textColor = subtitleColorFromStorage(PlayerSettingsStorage.loadSubtitleTextColor())
                 ?: SubtitleStyleState.DEFAULT.textColor,

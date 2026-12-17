@@ -116,7 +116,7 @@ internal suspend fun loadAddonSubtitles(
         async {
             val subtitles = try {
                 withTimeoutOrNull(10_000L) {
-                    parseAddonSubtitles(fetchAddonResponseText(request.url), request)
+                    fetchSubtitleTracks(request)
                 }.orEmpty()
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
@@ -128,6 +128,10 @@ internal suspend fun loadAddonSubtitles(
         }
     }.awaitAll().flatten()
 }
+
+/** A single lookup without changing player state. The caller handles timeouts and errors. */
+internal suspend fun fetchSubtitleTracks(request: SubtitleAddonRequest): List<AddonSubtitle> =
+    parseAddonSubtitles(fetchAddonResponseText(request.url), request)
 
 private suspend fun parseAddonSubtitles(response: String, request: SubtitleAddonRequest): List<AddonSubtitle> {
     val subtitles = Json.parseToJsonElement(response).jsonObject["subtitles"]?.jsonArray.orEmpty()

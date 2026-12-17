@@ -8,13 +8,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Subtitle source policy: Calium tracks only by default, the existing OpenSubtitles integration
- * only after an explicit opt-in, and no credential is ever part of the request.
+ * Calium searches respect the profile switch and keep credentials out of requests.
  */
 class CaliumSubtitleSourcePolicyTest {
 
     @Test
-    fun caliumPlaybackIsCaliumOnlyUntilOptIn() {
+    fun caliumPlaybackRespectsOpenSubtitlesSwitch() {
         assertFalse(caliumAddonSubtitleSearchEnabled(isCaliumPlayback = true, experimentalEnabled = false))
         assertTrue(caliumAddonSubtitleSearchEnabled(isCaliumPlayback = true, experimentalEnabled = true))
     }
@@ -25,7 +24,7 @@ class CaliumSubtitleSourcePolicyTest {
     }
 
     @Test
-    fun openSubtitlesNeedsCaliumOptInAndAVideoId() {
+    fun openSubtitlesNeedsEnabledSettingAndAVideoId() {
         assertFalse(shouldSearchCaliumOpenSubtitles(true, false, "calium:1:1:1"))
         assertFalse(shouldSearchCaliumOpenSubtitles(false, true, "calium:1:1:1"))
         assertFalse(shouldSearchCaliumOpenSubtitles(true, true, null))

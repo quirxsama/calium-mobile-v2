@@ -8,7 +8,7 @@ internal const val CALIUM_OPEN_SUBTITLES_ORIGIN = "https://opensubtitles-v3.stre
 internal const val CALIUM_OPEN_SUBTITLES_ADDON_ID = "opensubtitles-v3"
 internal const val CALIUM_OPEN_SUBTITLES_ADDON_NAME = "OpenSubtitles"
 
-/** The OpenSubtitles search is opt-in and only ever runs for Calium playback with an id. */
+/** Calium OpenSubtitles searches require an enabled profile setting and a video id. */
 internal fun shouldSearchCaliumOpenSubtitles(
     isCaliumPlayback: Boolean,
     experimentalEnabled: Boolean,
@@ -17,7 +17,7 @@ internal fun shouldSearchCaliumOpenSubtitles(
 
 /**
  * Whether any non-Calium subtitle search may run. Non-Calium playback keeps Nuvio's existing
- * add-on behaviour; Calium playback is Calium-only until the user opts in.
+ * add-on behaviour; Calium playback respects the OpenSubtitles switch.
  */
 internal fun caliumAddonSubtitleSearchEnabled(
     isCaliumPlayback: Boolean,

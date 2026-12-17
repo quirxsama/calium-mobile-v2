@@ -14,4 +14,8 @@
     <string name="calium_main_story_only_description">Otomatik oynatmada ve akıllı indirmelerde dolgu bölümlerini atla. Bu bölümleri elle oynatabilirsin.</string>
     <string name="calium_skipped_fillers">%1$d dolgu bölümü atlandı</string>
     <string name="calium_play_filler_once">S%1$d B%2$d oynat</string>
+    <string name="calium_subtitles_builtin">Yerleşik</string>
+    <string name="calium_subtitles_error">Altyazılar yüklenemedi</string>
+    <string name="calium_subtitles_no_imdb">IMDb kimliği bulunamadı</string>
+    <string name="calium_subtitles_choose_episode">Bölüm seç</string>
 </resources>

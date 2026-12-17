@@ -729,6 +729,9 @@ fun MetaDetailsScreen(
                         }
                     }
                 }
+                val subtitleCard = rememberCaliumSubtitleCard(
+                    meta, seriesActionVideo ?: meta.videos.firstOrNull(), playerSettingsUiState,
+                )
                 val seriesPauseDescription = remember(seriesActionVideo) {
                     seriesActionVideo?.overview
                 }
@@ -1415,12 +1418,11 @@ fun MetaDetailsScreen(
                                         }
                                     }
 
-                                    if (caliumAnimeId != null) {
+                                    if (subtitleCard != null) {
                                         item(key = "calium-episode-language-notice") {
                                             CaliumEpisodeLanguageNotice(
                                                 meta = meta,
-                                                video = seriesActionVideo ?: meta.videos.firstOrNull(),
-                                                settings = playerSettingsUiState,
+                                                state = subtitleCard,
                                                 modifier = Modifier.padding(horizontal = contentHorizontalPadding, vertical = 6.dp),
                                             )
                                         }

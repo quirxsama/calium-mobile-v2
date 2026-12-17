@@ -55,7 +55,21 @@ class CaliumPlaybackStorageTest {
     }
 
     @Test
-    fun optInDefaultsOffAndStyleIsNotCustomised() {
+    fun openSubtitlesDefaultsOnAndRemembersExplicitOptOut() {
+        assertEquals(true, PlayerSettingsUiState().caliumExperimentalSubtitles)
+        PlayerSettingsRepository.onProfileChanged()
+        assertEquals(true, PlayerSettingsRepository.uiState.value.caliumExperimentalSubtitles)
+        PlayerSettingsRepository.setCaliumExperimentalSubtitles(false)
+        PlayerSettingsRepository.clearLocalState()
+        PlayerSettingsRepository.ensureLoaded()
+        assertEquals(false, PlayerSettingsRepository.uiState.value.caliumExperimentalSubtitles)
+        PlayerSettingsRepository.setCaliumExperimentalSubtitles(true)
+        PlayerSettingsRepository.onProfileChanged()
+        assertEquals(true, PlayerSettingsRepository.uiState.value.caliumExperimentalSubtitles)
+    }
+
+    @Test
+    fun untouchedProfileHasNoStoredOverrides() {
         assertEquals(null, PlayerSettingsStorage.loadCaliumExperimentalSubtitles())
         assertEquals(null, PlayerSettingsStorage.loadSubtitleStyleCustomized())
     }

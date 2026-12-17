@@ -14,9 +14,7 @@ internal fun PlayerScreenRuntime.fetchAddonSubtitlesForActiveItem() {
         SubtitleRepository.clear()
         return
     }
-    // Calium-provided tracks are the default subtitle source. Community search is opt-in and
-    // only uses the existing OpenSubtitles integration; when the setting is off the extra list
-    // stays empty instead of silently querying a third party.
+    // Calium tracks keep priority. Disabling OpenSubtitles also clears prior community results.
     val openSubtitlesOnly = isCaliumPlayback()
     val searchEnabled = caliumAddonSubtitleSearchEnabled(
         isCaliumPlayback = openSubtitlesOnly,

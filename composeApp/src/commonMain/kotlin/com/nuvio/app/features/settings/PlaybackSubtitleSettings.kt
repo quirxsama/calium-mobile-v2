@@ -126,7 +126,8 @@ internal fun PlaybackSubtitleSettings(
                         title = stringResource(Res.string.settings_playback_calium_experimental_subtitles),
                         description = stringResource(Res.string.settings_playback_calium_experimental_subtitles_description),
                         checked = settings.caliumExperimentalSubtitles,
-                        enabled = !settings.externalPlayerEnabled || settings.externalPlayerForwardSubtitles,
+                        // The details card also uses this setting when external forwarding is off.
+                        enabled = true,
                         isTablet = isTablet,
                         onCheckedChange = PlayerSettingsRepository::setCaliumExperimentalSubtitles,
                     )
