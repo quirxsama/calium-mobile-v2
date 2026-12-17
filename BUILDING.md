@@ -126,3 +126,27 @@ published.
 ## TV and desktop previews
 
 The independent android-mobile, android-tv, windows-x64 and linux-x86_64 workflows verify previews on calium/tv-pc. They upload unsigned desktop or debug-signed Android artifacts with SHA256SUMS. They do not tag or publish releases. The existing main release workflow remains separate. Run Android Mobile and TV in separate Gradle invocations because the shared runtime configuration is generated per invocation. See [TV](docs/tv.md), [Windows](docs/windows.md) and [Linux](docs/linux.md).
+
+### Linux development profile
+
+From the repository root use `scripts/linux-build.sh info` to see the effective CPU and memory limits. The script uses the smaller of host and cgroup limits. It keeps a single Gradle JVM for Kotlin and Java compilation, uses the existing build and configuration caches, and shares the Cargo target directory between the desktop and RPC manifests. Debug and test artifacts retain line numbers. Release debug and optimization settings are unchanged.
+
+| Available RAM limit | Cargo jobs and test threads | Gradle workers | Gradle heap limit |
+| --- | ---: | ---: | ---: |
+| Below 12000 MiB | 2 | 2 | 4 GiB |
+| 12000–23999 MiB | 4 | 3 | 5 GiB |
+| 24000 MiB and above | 8 | 6 | 8 GiB |
+
+Worker counts are capped by the available logical CPUs. These are upper bounds. Machines with very little RAM may still need more memory to compile Android. Override with `CARGO_BUILD_JOBS`, `RUST_TEST_THREADS`, `CALIUM_GRADLE_WORKERS` or `CALIUM_GRADLE_HEAP_GIB`. Set `CARGO_PROFILE_DEV_DEBUG=2 CARGO_PROFILE_TEST_DEBUG=2` for full debugger information.
+
+```sh
+scripts/linux-build.sh rust-test
+scripts/linux-build.sh cargo clippy --locked --all-targets -- -D warnings
+scripts/linux-build.sh android-test --tests '*CaliumTvTest*'
+scripts/linux-build.sh mobile :composeApp:testAndroidHostTest
+scripts/linux-build.sh tv
+```
+
+The mobile shortcut uses the fixture origin. TV uses the live origin. Pass `-PCALIUM_BACKEND_ORIGIN=fixture` for an isolated TV build. The `test` shortcut runs both Rust suites followed by the Android host suite sequentially. Standard Gradle and Cargo invocations, user configuration and automatic release settings remain independent.
+
+The Android preview workflows preload Robolectric 4.16 instrumented Android runtimes for SDK 26, 28, 34 and 36 through `.github/ci/robolectric.sh`. The SHA-256 manifest covers the JAR and POM files. The same command verifies the local Maven cache before offline tests. When adding an SDK or updating Robolectric, verify the new artifact versions before changing the manifest.

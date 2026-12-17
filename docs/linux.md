@@ -31,3 +31,7 @@ MPRIS adı `org.mpris.MediaPlayer2.Calium`. Oturum veri yolu yoksa uygulama aç�
 - Discord denemesi için yerel ve Flatpak Discord'u ayrı ayrı başlatıp paylaşımı açın. Uygulama soket sahibini kontrol eder. Flatpak paketinde yalnızca iki olası `discord-ipc-0` yolu paylaşılır. Gerçek Discord oturumu doğrulanmadı.
 
 Test için `xvfb-run -a dbus-run-session -- bash tests/linux-smoke.sh target/release/calium-pc` kullanın. Betik geçici XDG alanında yerel çubuğu ve D-Bus çağrılarını sınar.
+
+## Geliştirme performansı
+
+Depo kökünde `scripts/linux-build.sh info` işlemci ve bellek sınırlarını gösterir. `scripts/linux-build.sh test` Rust ve Android testlerini sırayla çalıştırır. Rust testlerinde satır bilgisi korunur ve iki Cargo projesi ortak derleme dizini kullanır. Android derleyicileri aynı JVM'de çalışır. [Kaynak sınırlarını ve komutları](../BUILDING.md#linux-development-profile) makineye göre değiştirebilirsiniz.

@@ -5,6 +5,8 @@ pkgdesc="Calium PC preview for Linux"
 arch=('x86_64')
 url='https://github.com/quirxsama/calium-mobile-v2'
 license=('GPL-3.0-only')
+# GCC LTO archives from ring cannot be linked by rust-lld.
+options=('!lto')
 depends=('gtk3' 'webkit2gtk-4.1' 'gst-plugins-good' 'gst-libav' 'mpv')
 makedepends=('git' 'rust' 'pkgconf' 'python')
 provides=('calium-pc')

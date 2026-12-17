@@ -22,14 +22,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Gradle 9 runs --no-daemon builds in a single-use daemon whose JVM options
-  # come from org.gradle.jvmargs, not GRADLE_OPTS. Passing the property as a
-  # system property through GRADLE_OPTS is Gradle's documented override for
-  # daemon memory (https://docs.gradle.org/9.4.1/userguide/build_environment.html).
-  # The checked-in gradle.properties targets a 64 GB workstation.
-  GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"'
-  # Locale-sensitive assertions in the host suite assume engine-independent en-US.
-  JAVA_TOOL_OPTIONS: "-Duser.language=en -Duser.country=US"
+  CALIUM_GRADLE_HEAP_GIB: "5"
+  CALIUM_GRADLE_WORKERS: "3"
   ANDROID_PLATFORM_PACKAGE: "platforms;android-37.1"
   ANDROID_BUILD_TOOLS_PACKAGE: "build-tools;37.0.0"
   ANDROID_BUILD_TOOLS_VERSION: "37.0.0"
@@ -67,19 +61,11 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6.4.1
 
-      # The wrapper splits GRADLE_OPTS with xargs. Fail before a long build if
-      # the daemon heap override did not survive as one argument.
-      - name: Check daemon JVM override
-        run: |
-          printf '%s\n' "${GRADLE_OPTS}" | xargs -n1 \
-            | grep -Fx -- '-Dorg.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8'
+      - name: Verify Robolectric Android runtimes
+        run: .github/ci/robolectric.sh
 
-      - name: Run Android host tests
-        run: >
-          ./gradlew --no-daemon --console=plain --stacktrace
-          -Pkotlin.daemon.jvmargs=-Xmx3g
-          :composeApp:testAndroidHostTest
-          -Pnuvio.android.distribution=full
+      - name: Run host tests and build preview in one Gradle invocation
+        run: scripts/linux-build.sh mobile --no-daemon --console=plain --stacktrace :composeApp:testAndroidHostTest
 
       - name: Summarize host test results
         if: always()
@@ -100,10 +86,8 @@ jobs:
           )
           PY
 
-      - name: Build FullDebug and verify package
+      - name: Verify package and checksum
         run: |
-          ./gradlew --no-daemon --console=plain -Pkotlin.daemon.jvmargs=-Xmx3g \
-            :androidApp:assembleFullDebug -Pnuvio.android.distribution=full -PCALIUM_BACKEND_ORIGIN=fixture
           mkdir preview
           cp androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk preview/Calium-mobile.apk
           cd preview
