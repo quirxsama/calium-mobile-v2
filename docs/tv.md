@@ -10,7 +10,7 @@ Televizyondaki dosya yöneticisinden `Calium-tv.apk` dosyasını açın veya bil
 
 ```sh
 adb install -r Calium-tv.apk
-adb shell am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -p com.calium.nuvio.tv.debug
+adb shell monkey -p com.calium.nuvio.tv.debug -c android.intent.category.LEANBACK_LAUNCHER 1
 ```
 
 ## Kumanda
