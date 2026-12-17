@@ -1568,7 +1568,9 @@ fun MetaDetailsScreen(
                             }
                         }
 
-                        DetailHeaderOverlay(
+                        // TV uses the remote Back key. The floating touch header overlaps the
+                        // focused row and traps vertical focus outside the lazy list.
+                        if (!television) DetailHeaderOverlay(
                             meta = meta,
                             isSaved = isSaved,
                             isHeroCollapsed = isHeroCollapsed,
