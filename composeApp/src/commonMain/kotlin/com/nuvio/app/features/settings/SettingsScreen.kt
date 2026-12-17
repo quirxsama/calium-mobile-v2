@@ -3,6 +3,11 @@ package com.nuvio.app.features.settings
 import com.nuvio.app.CaliumShellPolicy
 import com.nuvio.app.core.build.AppFeaturePolicy
 
+import com.nuvio.app.core.ui.LocalCaliumTv
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -375,7 +380,7 @@ fun SettingsScreen(
 
         if (isSelectedTab || page == SettingsPage.Root) {
             pageStateHolder.SaveableStateProvider("content") {
-                if (maxWidth >= 768.dp) {
+                if (LocalCaliumTv.current || maxWidth >= 768.dp) {
                     TabletSettingsScreen(
                         page = page,
                         scrollToTopRequests = scrollToTopRequests,
@@ -867,7 +872,8 @@ private fun TabletSettingsScreen(
         .takeIf { it in caliumSettingsRootCategories }
         ?: caliumSettingsRootCategories.first()
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val topOffset = max(statusBarPadding + 24.dp, 48.dp) + 64.dp
+    val television = LocalCaliumTv.current
+    val topOffset = if (television) 12.dp else max(statusBarPadding + 24.dp, 48.dp) + 64.dp
 
     LaunchedEffect(page) {
         if (page.opensInlineOnTablet) {
@@ -885,14 +891,15 @@ private fun TabletSettingsScreen(
     Row(modifier = Modifier.fillMaxSize()) {
         Surface(
             modifier = Modifier
-                .width(280.dp)
+                .width(if (television) 238.dp else 280.dp)
                 .fillMaxSize(),
             color = MaterialTheme.colorScheme.surface,
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = topOffset),
+                    .padding(top = topOffset)
+                    .then(if (television) Modifier.focusRestorer().focusGroup().verticalScroll(rememberScrollState()) else Modifier),
             ) {
                 Text(
                     text = stringResource(Res.string.compose_settings_page_root),
@@ -900,7 +907,7 @@ private fun TabletSettingsScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp)
                         .padding(bottom = 20.dp),
-                    style = MaterialTheme.typography.displayLarge,
+                    style = if (television) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displayLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
                 )
@@ -1025,7 +1032,7 @@ private fun TabletSettingsScreen(
                                 ).filter { it.target.isExposedInCaliumSearchTarget() }
                             },
                             isTablet = true,
-                            showSearchField = rootSearchVisible,
+                            showSearchField = television || rootSearchVisible,
                             animateSearchField = rootSearchRevealAnimating,
                             onQueryChange = { settingsSearchQuery = it },
                             onTargetClick = { openSearchTarget(it) },

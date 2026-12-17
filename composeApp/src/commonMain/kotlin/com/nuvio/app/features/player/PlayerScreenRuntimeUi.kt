@@ -206,6 +206,12 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             Key.MediaPlayPause -> togglePlayback()
             Key.MediaPlay -> setPlaybackPlaying(true)
             Key.MediaPause -> setPlaybackPlaying(false)
+            Key.MediaNext -> {
+                if (playbackGesturesEnabled && nextEpisodeInfo?.hasAired == true &&
+                    !nextEpisodeAutoPlaySearching && nextEpisodeAutoPlayCountdown == null &&
+                    !partyBlocksControl()
+                ) playNextEpisode()
+            }
             Key.MediaRewind -> if (playbackGesturesEnabled) seekBy(-10_000L)
             Key.MediaFastForward -> if (playbackGesturesEnabled) seekBy(10_000L)
             else -> return@onPreviewKeyEvent false

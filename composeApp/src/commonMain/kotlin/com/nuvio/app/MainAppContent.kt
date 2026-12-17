@@ -241,7 +241,7 @@ internal fun MainAppContent(
             MetaScreenSettingsRepository.ensureLoaded()
             MetaScreenSettingsRepository.uiState
         }.collectMappedAsState { it.posterTransitionEnabled }
-        val posterNavigationEnabled = supportsPosterNavigationMotion &&
+        val posterNavigationEnabled = !com.nuvio.app.core.ui.LocalCaliumTv.current && supportsPosterNavigationMotion &&
             posterTransitionEnabled && onNavigate == null
         val routeDisposalDecorator = remember {
             RouteDisposalNavEntryDecorator<NavKey> { key ->

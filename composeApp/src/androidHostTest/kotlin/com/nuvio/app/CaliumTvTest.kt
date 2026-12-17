@@ -2,6 +2,13 @@ package com.nuvio.app
 
 import android.app.Application
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.Text
+import com.nuvio.app.features.player.PlayerOverlayScaffold
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import com.nuvio.app.features.details.components.DetailActionButtons
+import com.nuvio.app.features.details.components.DetailSecondaryAction
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
@@ -74,6 +81,66 @@ class CaliumTvTest {
             .assertIsFocused()
             .performKeyInput { pressKey(Key.DirectionCenter) }
         compose.runOnIdle { assertEquals(preview, opened) }
+    }
+
+    @Test
+    fun detailActionsHaveVisibleLabelsAndFocusNeverStartsPlayback() {
+        var played = false
+        var saved = false
+        compose.setContent {
+            CaliumTvWindow {
+                NuvioTheme {
+                    DetailActionButtons(
+                        playLabel = "Continue",
+                        onPlayClick = { played = true },
+                        secondaryActions = listOf(
+                            DetailSecondaryAction("Save", Icons.Default.Add, onClick = { saved = true }),
+                        ),
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Continue").assertIsFocused().performKeyInput { pressKey(Key.DirectionRight) }
+        compose.onNodeWithText("Save").assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.runOnIdle {
+            assertEquals(false, played)
+            assertEquals(true, saved)
+        }
+    }
+
+    @Test
+    fun unavailablePlaybackDoesNotTrapRemoteFocus() {
+        compose.setContent {
+            CaliumTvWindow {
+                NuvioTheme {
+                    DetailActionButtons(
+                        playEnabled = false,
+                        secondaryActions = listOf(DetailSecondaryAction("Save", Icons.Default.Add)),
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Save").assertIsFocused()
+    }
+
+    @Test
+    fun openingPlayerOverlayFocusesContentInsteadOfDismissScrim() {
+        var selected = false
+        var dismissed = false
+        compose.setContent {
+            CaliumTvWindow {
+                NuvioTheme {
+                    PlayerOverlayScaffold(visible = true, onDismiss = { dismissed = true }) {
+                        Text("Audio", modifier = Modifier.clickable { selected = true })
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Audio").assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.runOnIdle {
+            assertEquals(true, selected)
+            assertEquals(false, dismissed)
+        }
     }
 
     @Test

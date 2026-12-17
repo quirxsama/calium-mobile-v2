@@ -5,6 +5,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import com.nuvio.app.core.ui.LocalCaliumTv
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -42,6 +48,7 @@ internal fun PlayerOverlayScaffold(
             modifier = Modifier
                 .fillMaxSize()
                 .clickable(
+                    enabled = !LocalCaliumTv.current,
                     interactionSource = interactionSource,
                     indication = null,
                     onClick = onDismiss,
@@ -68,9 +75,23 @@ internal fun PlayerOverlayScaffold(
                             drawRect(verticalGradient)
                         }
                     }
-                    .padding(contentPadding),
+                    .padding(contentPadding)
+                    .tvPanelFocus(visible),
                 content = content,
             )
         }
     }
+}
+
+// The touch scrim and its pointer interceptor must not absorb remote input.
+@Composable
+internal fun Modifier.tvPanelFocus(visible: Boolean): Modifier {
+    if (!LocalCaliumTv.current) return this
+    val group = remember { FocusRequester() }
+    LaunchedEffect(visible) {
+        if (visible) group.requestFocus()
+    }
+    return focusRequester(group)
+        .focusProperties { onExit = { if (visible) cancelFocusChange() } }
+        .focusGroup()
 }

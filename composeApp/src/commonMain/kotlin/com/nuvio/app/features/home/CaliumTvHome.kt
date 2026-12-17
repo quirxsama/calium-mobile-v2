@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -54,7 +55,7 @@ internal fun CaliumTvHome(
         if (home.heroItems.isNotEmpty()) {
             item(key = "tv-featured") {
                 LazyRow(
-                    modifier = Modifier.focusGroup(),
+                    modifier = Modifier.focusRestorer().focusGroup(),
                     contentPadding = PaddingValues(horizontal = tvGutter, vertical = 5.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
@@ -95,7 +96,7 @@ internal fun CaliumTvHome(
         }
         item(key = "tv-shortcuts") {
             LazyRow(
-                modifier = Modifier.focusGroup(),
+                modifier = Modifier.focusRestorer().focusGroup(),
                 contentPadding = PaddingValues(horizontal = tvGutter, vertical = 5.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -145,7 +146,7 @@ internal fun CaliumTvHome(
                     }
                 }
                 LazyRow(
-                    modifier = Modifier.focusGroup(),
+                    modifier = Modifier.focusRestorer().focusGroup(),
                     contentPadding = PaddingValues(horizontal = tvGutter, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
@@ -184,7 +185,7 @@ private fun TvProgressRow(
     Column {
         Text(title, modifier = Modifier.padding(horizontal = tvGutter), style = MaterialTheme.typography.titleMedium)
         LazyRow(
-            modifier = Modifier.focusGroup(),
+            modifier = Modifier.focusRestorer().focusGroup(),
             contentPadding = PaddingValues(horizontal = tvGutter, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {

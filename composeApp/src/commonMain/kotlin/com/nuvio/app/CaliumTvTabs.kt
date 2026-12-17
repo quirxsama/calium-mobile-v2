@@ -28,9 +28,9 @@ internal fun CaliumTvTabs(
     selected: AppScreenTab,
     active: Boolean,
     unread: Int,
+    requester: FocusRequester = remember { FocusRequester() },
     onTabSelected: (AppScreenTab) -> Unit,
 ) {
-    val requester = remember { FocusRequester() }
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 36.dp, vertical = 12.dp).focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -61,7 +61,7 @@ internal fun CaliumTvTabs(
             )
         }
     }
-    LaunchedEffect(selected, active) {
+    LaunchedEffect(selected, active, requester) {
         if (active) requester.requestFocus()
     }
 }

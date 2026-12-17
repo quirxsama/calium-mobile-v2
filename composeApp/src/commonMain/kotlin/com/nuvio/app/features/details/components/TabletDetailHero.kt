@@ -289,25 +289,26 @@ fun TabletDetailHero(
         animationSpec = tween(durationMillis = NuvioTokens.Motion.sheetEnterMillis),
         label = "tablet_detail_hero_controls_alpha",
     )
+    val television = com.nuvio.app.core.ui.LocalCaliumTv.current
     var logoLoadError by remember(meta.id, meta.logo) { mutableStateOf(false) }
-    val logoUrl = meta.logo?.takeIf { it.isNotBlank() }
+    val logoUrl = meta.logo?.takeIf { !television && it.isNotBlank() }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = TabletHeroHeight)
+            .heightIn(min = if (television) 320.dp else TabletHeroHeight)
             .onSizeChanged { onHeightChanged(it.height) },
     ) {
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(LocalVerticalBarPadding.current)
-                .widthIn(max = 760.dp)
+                .widthIn(max = if (television) 1040.dp else 760.dp)
                 .padding(
                     start = horizontalPadding,
                     end = space.s32,
-                    top = TabletHeroTopInset,
-                    bottom = space.s40,
+                    top = if (television) 42.dp else TabletHeroTopInset,
+                    bottom = if (television) 20.dp else space.s40,
                 ),
         ) {
             if (logoUrl != null && !logoLoadError) {
@@ -324,7 +325,7 @@ fun TabletDetailHero(
             } else {
                 Text(
                     text = meta.name,
-                    style = MaterialTheme.typography.displayLarge.copy(
+                    style = if (television) MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.displayLarge.copy(
                         fontSize = NuvioTokens.Type.displayMd,
                         lineHeight = NuvioTokens.LineHeight.displayMd,
                         fontWeight = FontWeight.ExtraBold,
@@ -381,7 +382,8 @@ fun TabletDetailHero(
                 Spacer(modifier = Modifier.height(space.s16))
                 ExpandableDescription(
                     text = synopsis,
-                    collapsedMaxLines = 4,
+                    collapsedMaxLines = if (television) 2 else 4,
+                    modifier = if (television) Modifier.widthIn(max = 620.dp) else Modifier,
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontSize = NuvioTokens.Type.bodyLg,
                         lineHeight = NuvioTokens.LineHeight.bodyLg,

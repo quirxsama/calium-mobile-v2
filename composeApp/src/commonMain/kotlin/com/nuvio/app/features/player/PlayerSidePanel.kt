@@ -74,6 +74,7 @@ internal fun PlayerSidePanel(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
+    val television = com.nuvio.app.core.ui.LocalCaliumTv.current
     val backgroundInteraction = remember { MutableInteractionSource() }
     val panelInteraction = remember { MutableInteractionSource() }
     val slideDirection = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
@@ -95,6 +96,7 @@ internal fun PlayerSidePanel(
                         Modifier
                             .background(Color.Black.copy(alpha = 0.34f))
                             .clickable(
+                                enabled = !television,
                                 interactionSource = backgroundInteraction,
                                 indication = null,
                                 onClick = onDismiss,
@@ -120,11 +122,13 @@ internal fun PlayerSidePanel(
                     .clip(shape)
                     .background(tokens.colors.surfaceElevated)
                     .clickable(
+                        enabled = !television,
                         interactionSource = panelInteraction,
                         indication = null,
                         onClick = {},
                     )
-                    .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.End)),
+                    .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.End))
+                    .tvPanelFocus(visible && modal),
                 content = content,
             )
         }

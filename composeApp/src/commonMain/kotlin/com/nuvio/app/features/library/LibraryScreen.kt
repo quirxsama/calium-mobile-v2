@@ -6,6 +6,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusRestorer
+import com.nuvio.app.core.ui.LocalCaliumTv
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -368,11 +371,13 @@ fun LibraryScreen(
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val gridColumns = remember(maxWidth) { posterGridColumnCountForWidth(maxWidth) }
+        val television = LocalCaliumTv.current
+        val gridColumns = if (television) (maxWidth.value / 146).toInt().coerceIn(3, 9) else remember(maxWidth) { posterGridColumnCountForWidth(maxWidth) }
 
         NuvioScreen(
             modifier = Modifier.fillMaxSize(),
-            horizontalPadding = 0.dp,
+            horizontalPadding = if (television) 20.dp else 0.dp,
+            topPadding = if (television) 4.dp else null,
             listState = listState,
         ) {
             stickyHeader {
@@ -393,6 +398,7 @@ fun LibraryScreen(
                             .padding(LocalVerticalBarPadding.current),
                     ) {
                         NuvioScreenHeader(
+                            topPadding = if (television) 0.dp else null,
                             title = when {
                                 caliumShell && caliumTab == CaliumLibraryTab.History ->
                                     stringResource(Res.string.calium_library_tab_history)
@@ -1084,7 +1090,7 @@ private fun LibraryChip(
             modifier = Modifier
                 .padding(horizontal = 14.dp, vertical = 8.dp)
                 .shimmer(loading),
-            style = MaterialTheme.typography.labelMedium,
+            style = if (LocalCaliumTv.current) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelMedium,
             color = when {
                 error -> colorScheme.error
                 selected -> colorScheme.onPrimaryContainer
@@ -1477,6 +1483,7 @@ private fun CaliumLibraryTabRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .then(if (LocalCaliumTv.current) Modifier.focusRestorer().focusGroup() else Modifier)
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

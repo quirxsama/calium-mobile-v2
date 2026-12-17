@@ -94,6 +94,10 @@ fun DetailActionButtons(
     onPlayClick: () -> Unit = {},
     onPlayLongClick: (() -> Unit)? = null,
 ) {
+    if (com.nuvio.app.core.ui.LocalCaliumTv.current) {
+        CaliumTvActions(modifier, playLabel, playEnabled, pinnedAction, secondaryActions, onPlayClick, onPlayLongClick)
+        return
+    }
     val playPainter = appIconPainter(AppIconResource.PlayerPlay)
     val buttonHeight = if (isTablet) 56.dp else 52.dp
     val iconButtonSize = buttonHeight

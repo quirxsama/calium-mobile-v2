@@ -72,6 +72,11 @@ internal fun Modifier.posterCardClickable(
     zoomImageUrl: String? = null,
     zoomCornerRadius: Dp = NuvioTokens.Radius.poster,
 ): Modifier {
+    // TV navigation never lifts a touch target into a separate graphics layer.
+    if (LocalCaliumTv.current) {
+        if (onClick == null && onLongClick == null) return this
+        return combinedClickable(onClick = { onClick?.invoke() }, onLongClick = onLongClick)
+    }
     val graphicsContext = LocalGraphicsContext.current
     val source = remember(graphicsContext, zoomImageUrl) { PosterLiftSource(graphicsContext) }
     val onPosterClickAnchor = LocalPosterClickAnchor.current

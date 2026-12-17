@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import com.nuvio.app.core.ui.LocalCaliumTv
@@ -20,6 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -67,22 +72,29 @@ internal fun MainTabsDestination(
     onTabSelected: (AppScreenTab) -> Unit,
     socialTabContent: (@Composable () -> Unit)? = null,
 ) {
-    PlatformBackHandler(enabled = rootRouteActive, onBack = onBack)
-
     if (LocalCaliumTv.current) {
+        val selectedTabFocus = remember(state.profileId) { FocusRequester() }
+        var inContent by remember { mutableStateOf(false) }
+        // Screen-specific handlers (e.g. a settings subpage) take precedence.
+        PlatformBackHandler(enabled = rootRouteActive) {
+            if (!inContent || !initialHomeReady || !selectedTabFocus.requestFocus()) onBack()
+        }
         Column(modifier = Modifier.fillMaxSize()) {
-            CaliumTvTabs(selectedTab, rootRouteActive && initialHomeReady, state.socialUnreadCount, onTabSelected)
+            CaliumTvTabs(selectedTab, rootRouteActive && initialHomeReady, state.socialUnreadCount, selectedTabFocus, onTabSelected)
             AppTabHost(
                 selectedTab = selectedTab,
                 requests = requests,
                 state = state,
                 actions = actions(true),
                 socialContent = socialTabContent,
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxWidth().weight(1f).onFocusChanged { inContent = it.hasFocus }
+                    .focusGroup(),
             )
         }
         return
     }
+
+    PlatformBackHandler(enabled = rootRouteActive, onBack = onBack)
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isTabletLayout = useTabletFloatingTabBar || maxWidth >= 768.dp

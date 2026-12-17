@@ -1,6 +1,10 @@
 package com.nuvio.app.features.search
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.focus.focusRestorer
+import com.nuvio.app.core.ui.LocalCaliumTv
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -102,6 +106,7 @@ fun SearchScreen(
     searchFocusRequestCount: Int = 0,
     scrollToTopRequests: Flow<Unit> = emptyFlow(),
 ) {
+    val television = LocalCaliumTv.current
     val focusRequester = remember { FocusRequester() }
     val coroutineScope = rememberCoroutineScope()
     var isSearchFocused by remember { mutableStateOf(false) }
@@ -139,7 +144,7 @@ fun SearchScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var lastRequestedQuery by rememberSaveable { mutableStateOf<String?>(null) }
     var observedOfflineState by remember { mutableStateOf(false) }
-    var showAllCaliumResults by rememberSaveable(query) { mutableStateOf(false) }
+    var showAllCaliumResults by rememberSaveable(query, television) { mutableStateOf(television) }
     val discoverInFocus by remember(query, listState) {
         derivedStateOf {
             query.isBlank() && listState.firstVisibleItemIndex > 0
@@ -265,7 +270,7 @@ fun SearchScreen(
     BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
     ) {
-        val discoverColumns = remember(maxWidth) {
+        val discoverColumns = if (television) (maxWidth.value / 146).toInt().coerceIn(3, 9) else remember(maxWidth) {
             posterGridColumnCountForWidth(maxWidth)
         }
         val homeSectionPadding = remember(maxWidth) {
@@ -278,7 +283,8 @@ fun SearchScreen(
         }
 
         NuvioScreen(
-            horizontalPadding = 0.dp,
+            topPadding = if (television) 4.dp else null,
+            horizontalPadding = if (television) 20.dp else 0.dp,
             listState = listState,
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -293,7 +299,7 @@ fun SearchScreen(
                 androidx.compose.foundation.layout.Column(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    NuvioScreenHeader(
+                    if (!television) NuvioScreenHeader(
                         title = headerTitle,
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
@@ -329,7 +335,7 @@ fun SearchScreen(
         }
 
         if (query.isBlank()) {
-            if (isSearchFocused && recentSearches.isNotEmpty()) {
+            if ((television || isSearchFocused) && recentSearches.isNotEmpty()) {
                 item(key = "recent_searches") {
                     SearchRecentSection(
                         recentSearches = recentSearches,
@@ -561,7 +567,21 @@ private fun SearchRecentSection(
             color = MaterialTheme.colorScheme.onBackground,
         )
         Spacer(modifier = Modifier.height(4.dp))
-        recentSearches.forEach { recentQuery ->
+        if (LocalCaliumTv.current) {
+            LazyRow(
+                modifier = Modifier.focusRestorer(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(recentSearches) { recentQuery ->
+                    SearchRecentRow(
+                        query = recentQuery,
+                        onSearchPress = { onSearchPress(recentQuery) },
+                        onRemovePress = { onRemoveSearch(recentQuery) },
+                        modifier = Modifier.width(232.dp),
+                    )
+                }
+            }
+        } else recentSearches.forEach { recentQuery ->
             SearchRecentRow(
                 query = recentQuery,
                 onSearchPress = { onSearchPress(recentQuery) },

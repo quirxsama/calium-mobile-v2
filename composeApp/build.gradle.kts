@@ -34,6 +34,9 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
     abstract val appVersionCode: Property<Int>
 
     @get:Input
+    abstract val tvPreview: Property<Boolean>
+
+    @get:Input
     abstract val supabaseUrl: Property<String>
 
     @get:Input
@@ -207,6 +210,7 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
                 |object AppVersionConfig {
                 |    const val VERSION_NAME = "${appVersionName.get()}"
                 |    const val VERSION_CODE = ${appVersionCode.get()}
+                |    const val TV_PREVIEW = ${tvPreview.get()}
                 |}
                 """.trimMargin()
             )
@@ -284,10 +288,15 @@ val generatedRuntimeConfigDir = layout.buildDirectory.dir("generated/runtime-con
 val requestedGradleTasks = gradle.startParameter.taskNames.map { taskName ->
     taskName.substringAfterLast(':').lowercase()
 }
+// The KMP Android target generates one shared runtime configuration per invocation.
+val buildingTv = requestedGradleTasks.any { "tvdebug" in it }
+require(!buildingTv || requestedGradleTasks.none { "full" in it || "playstore" in it }) {
+    "Build TV separately from Mobile."
+}
 val requestedAndroidDistributions = requestedGradleTasks.mapNotNull { taskName ->
     when {
         "playstore" in taskName -> "playstore"
-        "full" in taskName -> "full"
+        "full" in taskName || "tvdebug" in taskName -> "full"
         else -> null
     }
 }.toSet()
@@ -347,9 +356,20 @@ val caliumDebugFixtureDefaultValue = caliumBackendOrigin != "live"
 
 val generateRuntimeConfigs = tasks.register<GenerateRuntimeConfigsTask>("generateRuntimeConfigs") {
     outputDir.set(generatedRuntimeConfigDir)
-    localPropertiesFile.set(rootProject.layout.projectDirectory.file("local.properties"))
-    appVersionName.set(releaseAppVersionName)
-    appVersionCode.set(releaseAppVersionCode)
+    val localFile = rootProject.layout.projectDirectory.file("local.properties")
+    if (localFile.asFile.isFile) localPropertiesFile.set(localFile)
+    tvPreview.set(buildingTv)
+    if (buildingTv) {
+        require(androidDistribution == "full") { "TV requires -Pnuvio.android.distribution=full." }
+        val version = Properties().apply {
+            rootProject.file("androidApp/src/tv/version.properties").inputStream().use { load(it) }
+        }
+        appVersionName.set(version.getProperty("versionName"))
+        appVersionCode.set(version.getProperty("versionCode").toInt())
+    } else {
+        appVersionName.set(releaseAppVersionName)
+        appVersionCode.set(releaseAppVersionCode)
+    }
     supabaseUrl.set(runtimeConfigValue("NUVIO_SUPABASE_URL"))
     supabaseAnonKey.set(runtimeConfigValue("NUVIO_SUPABASE_ANON_KEY"))
     supabaseFallbackUrl.set(runtimeConfigValue("NUVIO_SUPABASE_FALLBACK_URL"))

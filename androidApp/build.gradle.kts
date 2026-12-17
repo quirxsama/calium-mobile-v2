@@ -77,6 +77,9 @@ val releaseAppVersionCode = readXcconfigValue(appVersionConfigFile, "CURRENT_PRO
     ?.toIntOrNull()
     ?: error("CURRENT_PROJECT_VERSION is missing or invalid in ${appVersionConfigFile.path}")
 val requestedTaskNames = gradle.startParameter.taskNames.map { it.substringAfterLast(':') }
+val tvVersion = Properties().apply {
+    file("src/tv/version.properties").inputStream().use { load(it) }
+}
 val buildsReleaseApks = requestedTaskNames.any {
     it.startsWith("assemble", ignoreCase = true) && it.endsWith("Release", ignoreCase = true)
 }
@@ -115,6 +118,12 @@ android {
         create("full") {
             dimension = "distribution"
         }
+        create("tv") {
+            dimension = "distribution"
+            applicationId = "com.calium.nuvio.tv"
+            versionCode = tvVersion.getProperty("versionCode").toInt()
+            versionName = tvVersion.getProperty("versionName")
+        }
         create("playstore") {
             dimension = "distribution"
         }
@@ -125,6 +134,7 @@ android {
         jniLibs.directories.add("../composeApp/src/full/jniLibs")
     }
 
+    sourceSets.getByName("tv").jniLibs.directories.add("../composeApp/src/full/jniLibs")
     sourceSets.getByName("androidTest").assets.srcDir("../testFixtures")
     sourceSets.getByName("main").baselineProfiles.directories.add("src/main/generated/baselineProfiles")
 
@@ -193,8 +203,16 @@ android {
 }
 
 androidComponents {
+    // Keep the preview out of release signing, splits and baseline-profile builds.
+    beforeVariants(selector().withFlavor("distribution" to "tv")) { variant ->
+        variant.enable = variant.buildType == "debug" && requestedTaskNames.any {
+            it.contains("TvDebug", ignoreCase = true)
+        }
+    }
     onVariants(selector().withBuildType("debug")) { variant ->
-        variant.applicationId.set("com.calium.nuvio.debug")
+        variant.applicationId.set(
+            if (variant.flavorName == "tv") "com.calium.nuvio.tv.debug" else "com.calium.nuvio.debug"
+        )
     }
     onVariants(selector().withBuildType("benchmark")) { variant ->
         variant.applicationId.set("com.calium.nuvio.benchmark")
