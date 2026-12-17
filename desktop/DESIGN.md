@@ -23,3 +23,7 @@ Araç çubuğunda soldan sağa Calium, gezinme ve içerik kısayolları gelir. S
 ## Kabul denemesi
 
 800 × 540 ve 1360 × 840 boyutlarında, yüzde 100 ve 150 ölçekte klavye ile ayarları aç, değiştir, vazgeç ve tekrar kaydet. Video oynarken tam ekrana girip çık. Ardından Discord'u kapatıp aç ve bölüm değiştir. Videonun yeniden başlamadığını ve eski bölümün etkinliğinin temizlendiğini doğrula. Performansı [platform ölçüm adımlarına](../docs/platform-parity.md) göre kaydet.
+
+## Yerel oynatma
+
+mpv erişilebilir olduğunda çubukta yerel dosya ve İndirmeler eylemleri görünür. İndirme, ayarlarla aynı yükseklikte ayrı bir panel kullanır. İşlem sürerken iptal, tamamlandıktan sonra oynat ve onaylı silme sunulur. Esc paneli kapatır. Discord ve Sadece Ana Hikâye ilk kurulumda kapalıdır. Bölüm adı, genel kapak ve detay bağlantısı yalnızca paylaşım etkinse Discord'a gider.

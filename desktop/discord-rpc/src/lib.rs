@@ -9,11 +9,15 @@ use std::{
 use tokio::sync::watch;
 
 /// Pass the anime title (not the source filename) only while video is playing.
-/// Positions and lengths are seconds. No URLs, accounts, or artwork are needed.
+/// Positions and lengths are seconds. The host supplies the catalog ID from the trusted route.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Playback {
     pub title: String,
+    #[serde(skip)]
+    pub anime_id: Option<String>,
+    pub poster: Option<String>,
+    pub episode_title: Option<String>,
     pub season: Option<u32>,
     pub episode: Option<u32>,
     pub position_secs: u64,
@@ -24,6 +28,8 @@ pub struct Playback {
 struct Activity {
     title: String,
     episode: Option<String>,
+    poster: Option<String>,
+    anime_id: Option<String>,
     start: u64,
     end: Option<u64>,
 }
@@ -35,22 +41,65 @@ fn now() -> u64 {
         .as_secs()
 }
 
+fn display_text(input: &str) -> Option<String> {
+    let text = input.trim();
+    let lower = text.to_ascii_lowercase();
+    if text.is_empty()
+        || text.chars().any(char::is_control)
+        || [
+            "//",
+            "magnet:",
+            "data:",
+            "bearer ",
+            "cookie:",
+            "token=",
+            "session=",
+            "authorization:",
+            "api_key=",
+            ".m3u8",
+            ".mp4",
+            "%2f",
+            "\\",
+        ]
+        .iter()
+        .any(|word| lower.contains(word))
+    {
+        return None;
+    }
+    let mut length = text.len().min(128);
+    while !text.is_char_boundary(length) {
+        length -= 1;
+    }
+    Some(text[..length].trim_end().to_owned())
+}
+
+// The Anizium asset proxy can carry private media credentials. Only accept simple
+// public poster paths, never a proxy, arbitrary authority, encoded path or query.
+fn public_poster(value: &str) -> bool {
+    let Some(path) = [
+        "https://image.tmdb.org/t/p/",
+        "https://s4.anilist.co/file/anilistcdn/media/anime/cover/",
+        "https://cdn.myanimelist.net/images/anime/",
+    ]
+    .iter()
+    .find_map(|base| value.strip_prefix(base)) else {
+        return false;
+    };
+    value.len() <= 256
+        && path
+            .split('/')
+            .all(|part| !part.is_empty() && !part.starts_with('.'))
+        && path
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-_./".contains(&b))
+        && path
+            .rsplit_once('.')
+            .is_some_and(|(_, ext)| matches!(ext, "jpg" | "jpeg" | "png" | "webp"))
+}
+
 impl Playback {
     fn activity(self, at: u64) -> Option<Activity> {
-        let title = self.title.trim();
-        if title.is_empty()
-            || title.chars().any(char::is_control)
-            || title.contains("://")
-            || title.starts_with("magnet:")
-            || title.to_ascii_lowercase().contains("bearer ")
-        {
-            return None;
-        }
-        let mut length = title.len().min(128);
-        while !title.is_char_boundary(length) {
-            length -= 1;
-        }
-        let mut details = title[..length].trim_end().to_owned();
+        let mut details = display_text(&self.title)?;
         if details.chars().count() == 1 {
             details.push_str(" · Calium");
         }
@@ -62,9 +111,23 @@ impl Playback {
         };
         Some(Activity {
             title: details,
-            episode: self.episode.map(|ep| match self.season {
-                Some(season) => format!("S{season:02} E{ep:02}"),
-                None => format!("E{ep:02}"),
+            anime_id: self.anime_id.filter(|id| {
+                (1..=64).contains(&id.len())
+                    && id
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
+            }),
+            poster: self.poster.filter(|url| public_poster(url)),
+            episode: self.episode.map(|ep| {
+                let label = match self.season {
+                    Some(season) => format!("S{season:02} E{ep:02}"),
+                    None => format!("E{ep:02}"),
+                };
+                self.episode_title
+                    .as_deref()
+                    .and_then(display_text)
+                    .and_then(|name| display_text(&format!("{label} · {name}")))
+                    .unwrap_or(label)
             }),
             start,
             end,
@@ -76,6 +139,8 @@ impl Activity {
     // Timer rounding and player ticks do not need another Discord update.
     fn equivalent(&self, other: &Self) -> bool {
         self.title == other.title
+            && self.anime_id == other.anime_id
+            && self.poster == other.poster
             && self.episode == other.episode
             && self.start.abs_diff(other.start) <= 2
             && match (self.end, other.end) {
@@ -188,6 +253,9 @@ mod tests {
     fn playback(title: &str) -> Playback {
         Playback {
             title: title.to_owned(),
+            anime_id: None,
+            poster: None,
+            episode_title: None,
             season: Some(2),
             episode: Some(5),
             position_secs: 60,

@@ -1,6 +1,6 @@
-# Calium PC 0.1.0 • Windows x64 önizlemesi
+# Calium PC 0.2.0 • Windows x64 ve Linux x86_64 önizlemesi
 
-Windows 10 veya 11 x64, Microsoft Edge WebView2 Runtime ve internet bağlantısı gerekir. Microsoft çalışma zamanı kurulu değilse https://developer.microsoft.com/microsoft-edge/webview2/ adresinden Evergreen sürümünü yükle.
+[Linux kurulumu](../docs/linux.md) ve [Windows paketleme](../docs/windows.md) ayrı anlatılır. Windows için Windows 10 veya 11 x64, Microsoft Edge WebView2 Runtime ve internet bağlantısı gerekir. Microsoft çalışma zamanı kurulu değilse https://developer.microsoft.com/microsoft-edge/webview2/ adresinden Evergreen sürümünü yükle.
 
 ZIP dosyasını tamamen çıkar. Aynı klasördeki dosyaları birlikte tutarak `Calium.exe` dosyasını aç. Bu önizlemenin Authenticode imzası yoktur. Paketin kaynağını ve SHA-256 değerini kontrol et.
 
@@ -13,6 +13,14 @@ ZIP dosyasını tamamen çıkar. Aynı klasördeki dosyaları birlikte tutarak `
 - Anime detayındaki altyazı kartında bölüm seçilebilir. OpenSubtitles açık başlar. Ayarlardan kapatabilirsin. Bu kart kullanılabilir dilleri listeler. Web oynatıcısı şu aşamada kendi sunduğu parçaları oynatır.
 - Tercihler Windows kullanıcısı başına `%LOCALAPPDATA%\Calium\desktop.json` dosyasına yazılır. Web oturumu aynı dizindeki WebView2 profilinde kalır. Paylaşılan bilgisayarda önce Discord paylaşımını kapatıp web hesabından çıkış yap.
 
+## Yerel video ve indirme
+
+PATH üzerinde mpv varsa klasör düğmesiyle MKV, WebM, MOV, MP4 ve M4V açılır. mpv 0.42 ile denendi. Ses için `#`, altyazı için `J` kullanın. Aynı dizinde eşleşen ASS, SRT ve VTT dosyaları aranır. Uygulama kapandığında yerel oynatıcı kapanır. Yerel dosya Discord'a veya hesap geçmişine gönderilmez.
+
+Bir bölümün Calium MP4 akışı oynarken İndirmeler düğmesinden **Bu bölümü indir** seçin. Tek seferde bir dosya alınır. Üst sınır 32 GiB. HLS, doğrudan harici kaynak ve oturum gerektiren dosya desteklenmez. İndirmeler aynı işletim sistemi kullanıcısına bağlıdır. Tamamlanan bölümleri ağsız açabilir veya iki adımda silebilirsiniz. Uygulama zorla kapatılırsa yarım .part dosyası kalabilir.
+
+Sadece Ana Hikâye kapalı başlar. Etkinse desteklenen web oynatıcı geçişinde doğrulanmış dolgu bölümleri atlanır. Elle seçilen bölüm açılır. Discord açıkken bölüm adı, doğrulanmış genel afiş ve anime sayfası bağlantısı da gösterilebilir.
+
 ## Kapsam
 
 Pencere, menü komutları, yerel tercihler ve Discord IPC Rust ile çalışır. Katalog, oturum ve video deneyimini Calium web sürümü sağlar. Harici pencereler ve başka kökenlere üst düzey gezinme engellidir. Bu nedenle bazı üçüncü tarafla giriş akışları kullanılamayabilir. Bu önizlemede masaüstü araç çubuğu Türkçedir. Çevrimdışı bölüm indirme, mobil oynatıcının tüm özellikleri ve 30 dil için tam eşlik henüz doğrulanmadı.
@@ -21,13 +29,13 @@ Pencere, menü komutları, yerel tercihler ve Discord IPC Rust ile çalışır. 
 
 Kaynak deposu https://github.com/quirxsama/calium-mobile-v2/tree/calium/tv-pc/desktop
 
-Windows'ta Rust stable 1.92 veya üstü, MSVC C++ Build Tools, Windows SDK ve Python 3 gerekir. Komutları `desktop` dizininde çalıştır.
+Windows'ta Rust stable 1.92 veya üstü, MSVC C++ Build Tools, Windows SDK, NSIS 3 ve Python 3 gerekir. Komutları `desktop` dizininde çalıştır.
 
 ```sh
 cargo test --locked
 cargo test --locked --manifest-path discord-rpc/Cargo.toml
 cargo build --locked --release --target x86_64-pc-windows-msvc
-python package.py
+python package.py --installer
 ```
 
 Linux üzerinde Rust hedefini `rustup target add x86_64-pc-windows-gnu` ile kur. MinGW-w64 x64 derleyicisi ve windres PATH içinde olmalı. `python3 package.py --target x86_64-pc-windows-gnu` komutu ZIP paketini `target/packages` dizinine yazar.

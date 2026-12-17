@@ -1,0 +1,35 @@
+pkgname=calium-pc-git
+pkgver=0.2.0
+pkgrel=1
+pkgdesc="Calium PC preview for Linux"
+arch=('x86_64')
+url='https://github.com/quirxsama/calium-mobile-v2'
+license=('GPL-3.0-only')
+depends=('gtk3' 'webkit2gtk-4.1' 'gst-plugins-good' 'gst-libav' 'mpv')
+makedepends=('git' 'rust' 'pkgconf' 'python')
+provides=('calium-pc')
+conflicts=('calium-pc')
+source=("calium::git+$url.git#branch=calium/tv-pc")
+sha256sums=('SKIP')
+
+pkgver() {
+    cd calium
+    printf '%s.r%s.g%s' "$(awk -F'"' '/^version =/{print $2;exit}' desktop/Cargo.toml)" \
+        "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+    cd calium/desktop
+    cargo build --release --locked
+}
+
+check() {
+    cd calium/desktop
+    cargo test --locked
+    cargo test --locked --manifest-path discord-rpc/Cargo.toml
+}
+
+package() {
+    cd calium/desktop
+    linux/install.sh "$pkgdir/usr"
+}

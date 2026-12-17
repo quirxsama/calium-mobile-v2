@@ -78,7 +78,7 @@ test("uses opaque ID match and only playback fields, seeks and a single heartbea
   await f.play();
   await f.play();
   assert.equal(f.requests.length, 1);
-  assert.equal(f.requests[0].url, "/api/anizium/anime/42");
+  assert.equal(f.requests[0].url, "/api/anizium/anime/42?language=tr");
   assert.equal(f.requests[0].credentials, "omit");
   assert.equal(f.requests[0].referrerPolicy, "no-referrer");
   assert.deepEqual(f.messages, [{
@@ -126,7 +126,7 @@ test("late metadata cannot resurrect an old episode", async () => {
   assert.equal(f.timers.size, 0);
 });
 
-test("films skip episode lookup; opt-out and media lifecycle clear immediately", async () => {
+test("films omit episode coordinates; opt-out and media lifecycle clear immediately", async () => {
   const f = fixture({ pathname: "/izle/42/film", paused: false, enabled: false });
   f.consent("true");
   assert.equal(f.messages.length, 0);
@@ -147,7 +147,8 @@ test("films skip episode lookup; opt-out and media lifecycle clear immediately",
   }
   f.window.emit("pagehide");
   assert.deepEqual(f.messages.at(-1), { kind: "clear" });
-  assert.equal(f.requests.length + f.timers.size, 0);
+  assert.equal(f.timers.size, 0);
+  assert.equal(f.requests.length, 2);
 });
 
 test("unavailable or invalid metadata falls back to the verified title, never guessed numbers", async () => {
@@ -157,5 +158,24 @@ test("unavailable or invalid metadata falls back to the verified title, never gu
     assert.equal(f.messages[0].title, "Calium Test");
     assert.equal(f.messages[0].season, null);
     assert.equal(f.messages[0].episode, null);
+  }
+});
+
+test("reports matched episode names and allows only public posters", async () => {
+  for (const poster of [
+    "https://image.tmdb.org/t/p/w500/cover.jpg",
+    "https://image.tmdb.org/t/p/w500/cover.jpg?token=private",
+    "/api/anizium/asset?url=private",
+    "https://image.tmdb.org.example/cover.jpg",
+  ]) {
+    const f = fixture({ response: async () => ({ data: {
+      ID: "42", poster,
+      seasons: [{ number: 2, episodes: [
+        { ID: "other", name: "Other", number: 1 }, { ID: "abc", name: "Son", number: 7 },
+      ] }],
+    } }) });
+    await f.play();
+    assert.equal(f.messages[0].episode_title, "Son");
+    assert.equal(f.messages[0].poster, poster.endsWith("w500/cover.jpg") ? poster : undefined);
   }
 });

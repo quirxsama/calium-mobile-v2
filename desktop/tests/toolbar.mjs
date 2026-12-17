@@ -34,7 +34,7 @@ test("settings remain local, emit only booleans and fit both desktop heights", {
   await page.evaluate(settings => window.caliumConfigure(settings), defaults);
   assert.equal((await page.locator("nav").boundingBox()).height, 46);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 800);
-  for (const action of ["home", "back", "forward", "reload", "library", "calendar", "fullscreen"]) {
+  for (const action of ["home", "back", "forward", "reload", "library", "calendar", "open", "fullscreen"]) {
     await page.locator('[data-action="' + action + '"]').click();
     assert.deepEqual(await last(), { action });
   }
@@ -53,9 +53,11 @@ test("settings remain local, emit only booleans and fit both desktop heights", {
   assert.deepEqual(await last(), { action: "expand" });
   assert.equal(await page.locator("#presence").isChecked(), false);
   await page.locator("#presence").click();
+  assert.equal(await page.locator("#story").isChecked(), false);
+  await page.locator("#story").click();
   await page.locator("#subtitles").click();
   await page.locator("#save").click();
-  const changed = { discord_enabled: true, open_subtitles: false };
+  const changed = { discord_enabled: true, open_subtitles: false, main_story_only: true };
   assert.deepEqual(await last(), { action: "save", ...changed });
   assert.ok(await page.locator("#save").isDisabled());
   await page.evaluate(() => window.caliumError("<b>failed</b>"));
@@ -68,6 +70,21 @@ test("settings remain local, emit only booleans and fit both desktop heights", {
   assert.equal(await page.locator("#sharing").innerText(), "Paylaşım açık");
   await page.keyboard.press("F11");
   assert.deepEqual(await last(), { action: "fullscreen" });
+  await page.locator("#downloads").click();
+  assert.deepEqual(await last(), {action:"downloads"});
+  await page.locator("#fetch").click();
+  assert.deepEqual(await last(), {action:"download"});
+  await page.evaluate(() => window.caliumDownloads({keys:["23_42"],busy:true,message:"4 MiB"}));
+  await page.locator("#abort").click();
+  assert.deepEqual(await last(), {action:"cancel"});
+  await page.locator("#files button").first().click();
+  assert.deepEqual(await last(), {action:"offline",key:"23_42"});
+  await page.locator("#files button").last().click();
+  assert.equal((await last()).action, "offline");
+  await page.locator("#files button").last().click();
+  assert.deepEqual(await last(), {action:"remove",key:"23_42"});
+  await page.keyboard.press("Escape");
+  assert.deepEqual(await last(), {action:"collapse"});
   assert.deepEqual(errors, []);
   assert.deepEqual(network, []);
 });

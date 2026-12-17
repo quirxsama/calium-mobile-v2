@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Calium PC
+Exec=calium-pc
+Icon=fun.calium.PC
+Terminal=false
+Categories=AudioVideo;Video;Player;
+StartupWMClass=fun.calium.PC

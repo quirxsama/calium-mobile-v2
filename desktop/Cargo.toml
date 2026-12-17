@@ -1,10 +1,10 @@
 [package]
 name = "calium-pc"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.92"
 license = "GPL-3.0-only"
-description = "Calium for Windows"
+description = "Calium for Windows and Linux"
 publish = false
 
 [dependencies]
@@ -12,11 +12,18 @@ calium-discord-rpc = { path = "discord-rpc" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 url = "2"
+ureq = { version = "3.4", default-features = false, features = ["rustls"] }
+
+tao = { version = "0.38", default-features = false, features = ["rwh_06"] }
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
+webkit2gtk = "3.1"
+mpris-server = "0.10"
+wry = { version = "0.58", default-features = false, features = ["os-webview"] }
 
 [target.'cfg(windows)'.dependencies]
-tao = { version = "0.38", default-features = false, features = ["rwh_06"] }
 wry = { version = "0.58", default-features = false }
-windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging", "Win32_UI_Controls_Dialogs"] }
 
 [build-dependencies]
 winresource = "0.1"

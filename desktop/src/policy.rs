@@ -10,12 +10,15 @@ pub const DISCORD_APP: &str = "1583088989726838846";
 pub struct Preferences {
     pub discord_enabled: bool,
     pub open_subtitles: bool,
+    #[serde(default)]
+    pub main_story_only: bool,
 }
 
 impl Default for Preferences {
     fn default() -> Self {
         Self {
             discord_enabled: false,
+            main_story_only: false,
             open_subtitles: true,
         }
     }
@@ -33,6 +36,7 @@ impl Preferences {
     fn disabled() -> Self {
         Self {
             discord_enabled: false,
+            main_story_only: false,
             open_subtitles: false,
         }
     }
@@ -48,6 +52,12 @@ impl Preferences {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "action", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Control {
+    Downloads,
+    Download,
+    Cancel,
+    Offline { key: String },
+    Remove { key: String },
+    Open,
     Ready,
     Home,
     Library,
@@ -64,6 +74,10 @@ pub enum Control {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
 pub enum SiteEvent {
+    #[cfg(target_os = "linux")]
+    Media {
+        playing: bool,
+    },
     Ready,
     Playing(Playback),
     Clear,
@@ -87,10 +101,13 @@ pub fn parse_site(url: &str, json: &str) -> Option<SiteEvent> {
     if json.len() > 2048 || !trusted(url) {
         return None;
     }
-    let event = serde_json::from_str(json).ok()?;
-    if let SiteEvent::Playing(ref playback) = event {
+    let mut event = serde_json::from_str(json).ok()?;
+    if let SiteEvent::Playing(ref mut playback) = event {
         let url = Url::parse(url).ok()?;
-        let path: Vec<_> = url.path_segments()?.collect();
+        let mut path: Vec<_> = url.path_segments()?.collect();
+        if path.last() == Some(&"") {
+            path.pop();
+        }
         if !matches!(path.as_slice(), ["izle", anime, episode] if !anime.is_empty() && !episode.is_empty())
             || playback.title.len() > 512
             || playback.position_secs > 604800
@@ -98,6 +115,7 @@ pub fn parse_site(url: &str, json: &str) -> Option<SiteEvent> {
         {
             return None;
         }
+        playback.anime_id = Some(path[1].to_owned());
     }
     Some(event)
 }
@@ -111,7 +129,13 @@ mod tests {
     #[test]
     fn commands_are_separate_and_activity_is_watch_only() {
         let watch = "https://calium.fun/izle/42/1234";
-        assert!(parse_site(watch, PLAY).is_some());
+        let Some(SiteEvent::Playing(item)) =
+            parse_site("https://calium.fun/izle/42/1234/?token=private", PLAY)
+        else {
+            panic!()
+        };
+        assert_eq!(item.anime_id.as_deref(), Some("42"));
+        assert!(parse_site(watch, &PLAY.replace("1300", "1300, \"anime_id\":\"99\"")).is_none());
         assert!(parse_site("https://calium.fun/anime/42", PLAY).is_none());
         assert!(
             parse_site(
@@ -151,9 +175,13 @@ mod tests {
             std::env::temp_dir().join(format!("calium-settings-{}.json", std::process::id()));
         let _ = fs::remove_file(&path);
         let prefs = Preferences::load(&path);
-        assert!(!prefs.discord_enabled && prefs.open_subtitles);
+        assert!(!prefs.discord_enabled && prefs.open_subtitles && !prefs.main_story_only);
+        fs::write(&path, br#"{"discord_enabled":true,"open_subtitles":false}"#).unwrap();
+        let legacy = Preferences::load(&path);
+        assert!(legacy.discord_enabled && !legacy.open_subtitles && !legacy.main_story_only);
         let saved = Preferences {
             discord_enabled: true,
+            main_story_only: true,
             open_subtitles: false,
         };
         saved.save(&path).unwrap();

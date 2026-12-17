@@ -1,4 +1,4 @@
-// WebView2 document-start script. The native host separately enforces origin and consent.
+// WebView document-start script. The native host separately enforces origin and consent.
 (() => {
   "use strict";
   if (window !== window.top || location.origin !== "https://calium.fun") return;
@@ -47,6 +47,8 @@
     send({
       kind: "playing",
       title: session.title,
+      poster: session.coordinates?.poster,
+      episode_title: session.coordinates?.name,
       season: session.coordinates?.season ?? null,
       episode: session.coordinates?.episode ?? null,
       position_secs: Math.max(0, Math.floor(video.currentTime)),
@@ -56,11 +58,12 @@
   }
 
   // Route episode IDs are opaque. Resolve by ID, not position or a localized heading.
-  // Retain only the numeric coordinates for the current series, never media links.
+  // Only public image paths can enter the cache. The host independently verifies these.
+  const publicPoster = /^https:\/\/(?:image\.tmdb\.org\/t\/p|s4\.anilist\.co\/file\/anilistcdn\/media\/anime\/cover|cdn\.myanimelist\.net\/images\/anime)\/[A-Za-z0-9_/-]+\.(?:jpg|jpeg|png|webp)$/;
   async function coordinates(animeId, episodeId, signal) {
-    if (episodeId === "film") return null;
-    if (cached?.id !== animeId) {
-      const response = await fetch("/api/anizium/anime/" + animeId, {
+    const language = document.documentElement?.lang?.split("-")[0] === "en" ? "en" : "tr";
+    if (cached?.id !== animeId || cached.language !== language) {
+      const response = await fetch("/api/anizium/anime/" + animeId + "?language=" + language, {
         credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", signal,
       });
       if (!response.ok) return null;
@@ -71,12 +74,15 @@
         if (!/^\d+$/.test(season.number)) continue;
         for (const episode of season.episodes ?? []) {
           if (!/^\d+$/.test(episode.number) || Number(episode.number) < 1) continue;
-          episodes.set(String(episode.ID), { season: Number(season.number), episode: Number(episode.number) });
+          const name = typeof episode.name === "string" && episode.name.length <= 160 ? episode.name.trim() : undefined;
+          episodes.set(String(episode.ID), { season: Number(season.number), episode: Number(episode.number), name });
         }
       }
-      cached = { id: animeId, episodes };
+      const poster = typeof data.poster === "string" && data.poster.length <= 256 &&
+        publicPoster.test(data.poster) ? data.poster : undefined;
+      cached = { id: animeId, language, episodes, poster };
     }
-    return cached.episodes.get(episodeId);
+    return { ...cached.episodes.get(episodeId), poster: cached.poster };
   }
 
   async function playing(video) {

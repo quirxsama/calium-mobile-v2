@@ -30,11 +30,16 @@ pub(super) async fn connect() -> io::Result<tokio::net::windows::named_pipe::Nam
 #[cfg(unix)]
 pub(super) async fn connect() -> io::Result<tokio::net::UnixStream> {
     use std::{env, path::PathBuf};
-    use tokio::net::UnixStream;
 
     let runtime = env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(env::temp_dir);
+    connect_in(&runtime).await
+}
+
+#[cfg(unix)]
+async fn connect_in(runtime: &std::path::Path) -> io::Result<tokio::net::UnixStream> {
+    use tokio::net::UnixStream;
     let uid = rustix::process::geteuid().as_raw();
     for subdir in [
         "",
@@ -83,6 +88,13 @@ fn payload(item: Option<&Activity>, nonce: u64) -> Value {
         });
         if let Some(label) = &item.episode {
             data["state"] = json!(label);
+        }
+        if let Some(id) = &item.anime_id {
+            data["buttons"] =
+                json!([{"label":"Calium'da aç", "url":format!("https://calium.fun/anime/{id}")}]);
+        }
+        if let Some(poster) = &item.poster {
+            data["assets"] = json!({"large_image":poster, "large_text":item.title});
         }
         if let Some(end) = item.end {
             data["timestamps"]["end"] = json!(end);
@@ -206,6 +218,8 @@ mod tests {
             enabled: true,
             activity: Some(Activity {
                 title: title.into(),
+                poster: None,
+                anime_id: None,
                 episode: Some("S01 E02".into()),
                 start: now() - 60,
                 end: Some(now() + 1200),
@@ -223,6 +237,80 @@ mod tests {
         assert_eq!(op, FRAME);
         assert_eq!(command["cmd"], "SET_ACTIVITY");
         command["args"]["activity"].clone()
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn discovers_native_and_flatpak_unix_sockets() {
+        use std::fs;
+        use tokio::net::UnixListener;
+        let runtime = std::env::temp_dir().join(format!("calium-rpc-{}", std::process::id()));
+        fs::create_dir(&runtime).unwrap();
+        for subdir in [
+            "",
+            "app/com.discordapp.Discord",
+            ".flatpak/com.discordapp.Discord/xdg-run",
+        ] {
+            let directory = runtime.join(subdir);
+            fs::create_dir_all(&directory).unwrap();
+            let path = directory.join("discord-ipc-7");
+            let listener = UnixListener::bind(&path).unwrap();
+            let mut client = connect_in(&runtime).await.unwrap();
+            let (mut server, _) = timeout(Duration::from_secs(1), listener.accept())
+                .await
+                .unwrap()
+                .unwrap();
+            send(&mut client, PING, &json!({"nonce":1})).await.unwrap();
+            assert_eq!(
+                receive(&mut server).await.unwrap(),
+                (PING, json!({"nonce":1}))
+            );
+            fs::remove_file(path).unwrap();
+        }
+        assert_eq!(
+            connect_in(&runtime).await.unwrap_err().kind(),
+            io::ErrorKind::NotFound
+        );
+        fs::remove_dir_all(runtime).unwrap();
+    }
+
+    #[test]
+    fn only_public_catalog_details_reach_discord() {
+        let mut item = super::super::Playback {
+            title: "Dizi".into(),
+            anime_id: Some("42".into()),
+            poster: Some("https://image.tmdb.org/t/p/w500/cover.jpg".into()),
+            episode_title: Some("Buluşma".into()),
+            season: Some(1),
+            episode: Some(7),
+            position_secs: 15,
+            duration_secs: Some(90),
+        };
+        let command = payload(item.clone().activity(100).as_ref(), 1);
+        let activity = &command["args"]["activity"];
+        assert_eq!(activity["state"], "S01 E07 · Buluşma");
+        assert_eq!(activity["buttons"][0]["url"], "https://calium.fun/anime/42");
+        assert_eq!(
+            activity["assets"]["large_image"],
+            item.poster.as_ref().unwrap().as_str()
+        );
+        assert_eq!(activity["timestamps"], json!({"start":85,"end":175}));
+        item.episode_title = Some("Cookie: private".into());
+        item.anime_id = Some("42?token=private".into());
+        for poster in [
+            "https://image.tmdb.org/t/p/w500/cover.jpg?token=private",
+            "https://image.tmdb.org/t/p/../private.jpg",
+            "https://image.tmdb.org/t/p/private.mp4",
+            "https://image.tmdb.org@private.example/t/p/cover.jpg",
+            "https://calium.fun/api/anizium/asset?url=private",
+        ] {
+            item.poster = Some(poster.into());
+            let command = payload(item.clone().activity(100).as_ref(), 2);
+            let activity = &command["args"]["activity"];
+            assert!(activity.get("buttons").is_none() && activity.get("assets").is_none());
+            assert_eq!(activity["state"], "S01 E07");
+            assert!(!command.to_string().contains("private"));
+        }
     }
 
     #[tokio::test(start_paused = true)]

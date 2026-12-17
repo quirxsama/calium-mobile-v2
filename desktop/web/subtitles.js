@@ -62,17 +62,22 @@
 
   function episodeOptions(data, movie, text) {
     if (movie) return [{ season: 1, episode: 1, id: "film" }];
-    return data.seasons.flatMap(season => season.episodes.flatMap(item => {
+    return (data.seasons ?? []).flatMap(season => (season?.episodes ?? []).flatMap(item => {
+      if (item?.ID == null || !String(item.ID).trim()) return [];
       const s = Number(season.number), e = Number(item.number);
       if (season.number == null || !Number.isSafeInteger(s) || s < 0 || !Number.isSafeInteger(e) || e < 1) return [];
-      return [{ season: s, episode: e, id: String(item.ID), label: `S${s} ${text.prefix}${e}  ·  ${item.name}` }];
+      const name = typeof item.name === "string" ? item.name.trim() : "";
+      const overview = typeof item.overview === "string" ? item.overview.trim() : "";
+      const number = `S${s} ${text.prefix}${e}`;
+      return [{ season: s, episode: e, id: String(item.ID), overview,
+        label: name ? `${number}  ·  ${name}` : number }];
     }));
   }
 
   let enabled = window.__caliumOpenSubtitlesEnabled === true;
   let panel;
 
-  function mount(parent, id, locale, watch) {
+  function mount(parent, id, locale, watch, manualId) {
     const text = strings[locale];
     const lifetime = new AbortController();
     const host = element("section");
@@ -83,6 +88,8 @@
     title.prepend(element("span", "CC"));
     title.firstChild.setAttribute("aria-hidden", "true");
     header.append(title);
+    const detail = element("div", "", "episode");
+    detail.setAttribute("aria-live", "polite");
     const builtIn = element("div", text.loading, "row");
     const community = element("div", "", "row");
     root.append(element("style", `
@@ -94,7 +101,9 @@
       h2 {font-size:15px; margin:0; letter-spacing:-.02em}
       h2 span {color:var(--primary); border:1.5px solid; padding:0 3px; font-size:11px; border-radius:5px}
       .row {border-top:1px solid var(--border)}
-      .row:empty {display:none}
+      .row:empty,.episode:empty {display:none}
+      .episode {padding:0 16px 12px; overflow-wrap:anywhere; font-size:14px}
+      .episode p {margin:5px 0 0; color:var(--muted-foreground); font-size:13px; line-height:1.5}
       strong {min-width:110px; font-weight:600}
       .list {flex:1 1 250px; gap:6px; color:var(--muted-foreground)}
       .list span,select {color:var(--foreground); background:var(--muted); padding:4px 9px; border-radius:9px}
@@ -102,7 +111,7 @@
       select {max-width:min(320px,100%); text-overflow:ellipsis; padding:7px}
       button {background:transparent; color:var(--primary); font-weight:600; padding:5px 7px}
       button:focus-visible,select:focus-visible {outline:2px solid var(--primary); outline-offset:2px}
-    `), header, builtIn, community);
+    `), header, detail, builtIn, community);
     parent.append(host);
 
     function retry(row, run) {
@@ -129,7 +138,6 @@
     }
 
     let selection, imdb, movie, followWatch;
-    let selectedManually = false;
     const pending = new Map();
     async function refresh(row) {
       if (!selection || lifetime.signal.aborted) return;
@@ -172,6 +180,14 @@
         function pick() {
           const index = Number(select.value);
           selection = episodes[index];
+          if (!movie) {
+            detail.replaceChildren(element("strong", selection.label));
+            if (selection.overview) {
+              const summary = element("p", selection.overview);
+              summary.dir = "auto";
+              detail.append(summary);
+            }
+          }
           refresh(builtIn);
           refresh(community);
         }
@@ -181,13 +197,15 @@
         }
         if (!movie) {
           episodes.forEach((episode, i) => select.add(new Option(episode.label, i)));
-          select.selectedIndex = Math.max(0, episodes.findIndex(item => item.id === watch));
+          // Locale changes can reorder seasons. Carry only the ID across remounts.
+          if (!episodes.some(item => item.id === manualId)) manualId = undefined;
+          select.selectedIndex = Math.max(0, episodes.findIndex(item => item.id === (manualId ?? watch)));
           select.onchange = () => {
-            selectedManually = true;
+            manualId = episodes[select.selectedIndex].id;
             pick();
           };
           followWatch = episodeId => {
-            if (selectedManually || watch === episodeId) return;
+            if (manualId || watch === episodeId) return;
             watch = episodeId;
             const index = episodes.findIndex(item => item.id === watch);
             if (index < 0 || select.selectedIndex === index) return;
@@ -204,6 +222,7 @@
     load();
     return {
       host, parent, id, locale,
+      get manualId() { return manualId; },
       refresh: () => refresh(community),
       // WatchCta can change after Calium finishes loading the account history.
       resume(episodeId) {
@@ -218,7 +237,7 @@
   // actual WatchCta so that an outgoing page cannot receive the next show's panel.
   function sync() {
     const id = /^\/anime\/(\d+)\/?$/.exec(location.pathname)?.[1];
-    const locale = document.documentElement.lang.startsWith("en") ? "en" : "tr";
+    const locale = /^en(?:-|$)/i.test(document.documentElement.lang) ? "en" : "tr";
     const parent = id && document.querySelector("main h1")?.parentElement;
     const link = parent && parent.querySelector(`a[href^="/izle/${id}/"]`);
     const watch = link && link.pathname.split("/")[3];
@@ -226,8 +245,9 @@
       panel.resume(watch);
       return;
     }
+    const manualId = panel?.id === id ? panel?.manualId : undefined;
     panel?.remove();
-    panel = link ? mount(parent, id, locale, watch) : null;
+    panel = link ? mount(parent, id, locale, watch, manualId) : null;
   }
   window.addEventListener("calium-subtitles", event => {
     if (typeof event.detail !== "boolean" || enabled === event.detail) return;

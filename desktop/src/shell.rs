@@ -1,7 +1,8 @@
+use crate::platform;
 use crate::policy::{Control, DISCORD_APP, Preferences, SiteEvent, parse_site, trusted};
 use calium_discord_rpc::DiscordPresence;
 use std::{
-    env, fs, io,
+    fs, io,
     path::PathBuf,
     time::{Duration, Instant},
 };
@@ -9,13 +10,9 @@ use tao::{
     dpi::LogicalSize,
     event::{Event, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder},
-    platform::windows::IconExtWindows,
-    window::{Fullscreen, Icon, Window, WindowBuilder},
+    window::{Fullscreen, Window},
 };
-use wry::{
-    NewWindowResponse, Rect, WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows,
-    dpi::{PhysicalPosition, PhysicalSize},
-};
+use wry::{NewWindowResponse, WebContext, WebView, WebViewBuilder};
 
 const HOME: &str = "https://calium.fun/";
 const SHORTCUTS: &str = r#"
@@ -37,13 +34,18 @@ const SHORTCUTS: &str = r#"
 })();
 "#;
 
-enum Message {
+pub(crate) enum Message {
+    #[cfg(target_os = "linux")]
+    Media(&'static str),
+    Download(String, bool),
     Panel(Control),
     Site(SiteEvent),
     Navigating,
 }
 
 struct Shell {
+    downloads: crate::downloads::Downloads,
+    local: Option<std::process::Child>,
     strip: WebView,
     content: WebView,
     _context: WebContext,
@@ -55,31 +57,9 @@ struct Shell {
     expires: Option<Instant>,
 }
 
-fn bounds(window: &Window, expanded: bool, fullscreen: bool) -> (Rect, Rect) {
-    let size = window.inner_size();
-    let logical = if expanded { 386.0 } else { 46.0 };
-    let height = if fullscreen {
-        0
-    } else {
-        ((logical * window.scale_factor()).round() as u32).min(size.height.saturating_sub(1))
-    };
-    let rect = |y, height| Rect {
-        position: PhysicalPosition::new(0, y).into(),
-        size: PhysicalSize::new(size.width.max(1), height).into(),
-    };
-    (
-        rect(0, height.max(1)),
-        rect(height, size.height.saturating_sub(height).max(1)),
-    )
-}
-
 impl Shell {
     fn layout(&self) {
-        let fullscreen = self.window.fullscreen().is_some();
-        let (top, body) = bounds(&self.window, self.expanded, fullscreen);
-        let _ = self.strip.set_visible(!fullscreen);
-        let _ = self.strip.set_bounds(top);
-        let _ = self.content.set_bounds(body);
+        platform::layout(&self.window, &self.strip, &self.content, self.expanded);
     }
 
     fn fullscreen(&mut self, enabled: bool) {
@@ -92,7 +72,8 @@ impl Shell {
     }
 
     fn configure_panel(&self) {
-        let json = serde_json::to_string(&self.settings).expect("boolean preferences");
+        let mut json = serde_json::json!(self.settings);
+        json["native_player"] = crate::native::available().into();
         let _ = self
             .strip
             .evaluate_script(&format!("window.caliumConfigure({json})"));
@@ -105,9 +86,11 @@ impl Shell {
             if (location.origin === 'https://calium.fun') {{
               window.__caliumPresenceEnabled = {presence};
               window.__caliumOpenSubtitlesEnabled = {subs};
+              window.dispatchEvent(new CustomEvent('calium-story', {{detail: {story}}}));
               window.dispatchEvent(new CustomEvent('calium-presence', {{detail: {presence}}}));
               window.dispatchEvent(new CustomEvent('calium-subtitles', {{detail: {subs}}}));
             }}"#,
+            story = self.settings.main_story_only,
             presence = self.settings.discord_enabled,
             subs = self.settings.open_subtitles
         ));
@@ -137,9 +120,76 @@ impl Shell {
         Ok(())
     }
 
+    fn stop_local(&mut self) {
+        if let Some(mut child) = self.local.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+
+    fn play_local(&mut self, path: &std::path::Path) {
+        match crate::native::play(path) {
+            Ok(child) => {
+                self.stop_local();
+                self.local = Some(child);
+                self.clear();
+                let _ = self
+                    .content
+                    .evaluate_script("document.querySelectorAll('video').forEach(v => v.pause())");
+            }
+            Err(_) => self.player_error(),
+        }
+    }
+
+    fn player_error(&self) {
+        let _ = self.strip.evaluate_script("window.caliumPlayerError()");
+    }
+
+    fn show_downloads(&self, message: &str) {
+        let state = serde_json::json!({"keys":self.downloads.list(),"busy":self.downloads.busy(),"message":message});
+        let _ = self
+            .strip
+            .evaluate_script(&format!("window.caliumDownloads({state})"));
+    }
+
     fn panel(&mut self, cmd: Control) {
         match cmd {
+            Control::Downloads => self.show_downloads(""),
+            Control::Download => {
+                if self.downloads.start(&self.content).is_err() {
+                    self.show_downloads("Oynatıcıya ulaşılamadı.")
+                } else {
+                    self.show_downloads("İndirme başlatılıyor…")
+                }
+            }
+            Control::Cancel => {
+                self.downloads.cancel();
+                self.show_downloads("İptal ediliyor…");
+            }
+            Control::Offline { key } => {
+                if let Some(path) = self.downloads.file(&key) {
+                    self.play_local(&path)
+                } else {
+                    self.show_downloads("Dosya bulunamadı.")
+                }
+            }
+            Control::Remove { key } => {
+                let removed = self
+                    .downloads
+                    .file(&key)
+                    .is_some_and(|p| fs::remove_file(p).is_ok());
+                self.show_downloads(if removed {
+                    "Silindi."
+                } else {
+                    "Dosya silinemedi."
+                });
+            }
             Control::Ready => self.configure_panel(),
+            Control::Open => {
+                if let Some(path) = crate::native::choose(&self.window) {
+                    self.play_local(&path);
+                }
+            }
             Control::Expand | Control::Collapse => {
                 self.expanded = matches!(cmd, Control::Expand);
                 self.layout();
@@ -178,6 +228,8 @@ impl Shell {
 
     fn site(&mut self, event: SiteEvent) {
         match event {
+            #[cfg(target_os = "linux")]
+            SiteEvent::Media { .. } => {}
             SiteEvent::Ready => self.configure_site(),
             SiteEvent::Settings => {
                 self.fullscreen(false);
@@ -202,9 +254,11 @@ impl Shell {
 }
 
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
-    let data =
-        PathBuf::from(env::var_os("LOCALAPPDATA").ok_or_else(|| io::Error::other("LOCALAPPDATA"))?)
-            .join("Calium");
+    let mut panel_start = std::env::var_os("CALIUM_TIMINGS")
+        .filter(|value| value == "1")
+        .map(|_| Instant::now());
+    let mut site_start = panel_start;
+    let data = platform::config_dir()?;
     fs::create_dir_all(&data)?;
     let path = data.join("desktop.json");
     let mut settings = Preferences::load(&path);
@@ -220,20 +274,18 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let event_loop = EventLoopBuilder::<Message>::with_user_event().build();
-    let window = WindowBuilder::new()
+    #[cfg(target_os = "linux")]
+    let media = crate::media::start(event_loop.create_proxy());
+    let window = platform::window()
         .with_title("Calium PC")
         .with_inner_size(LogicalSize::new(1360.0, 840.0))
         .with_min_inner_size(LogicalSize::new(800.0, 540.0))
-        .with_window_icon(Icon::from_resource(1, None).ok())
         .build(&event_loop)?;
-    let mut context = WebContext::new(Some(data.join("WebView2")));
-    let (top, body) = bounds(&window, false, false);
+    let mut context = platform::context(&data);
     let panel_proxy = event_loop.create_proxy();
     // The strip is bundled HTML. It cannot navigate to a website or accept messages from the site.
     let strip = WebViewBuilder::new_with_web_context(&mut context)
-        .with_bounds(top)
         .with_background_color((15, 15, 19, 255))
-        .with_browser_accelerator_keys(false)
         .with_hotkeys_zoom(false)
         .with_devtools(false)
         .with_html(include_str!("../web/toolbar.html"))
@@ -245,14 +297,12 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             {
                 let _ = panel_proxy.send_event(Message::Panel(control));
             }
-        })
-        .build_as_child(&window)?;
+        });
+    let strip = platform::attach(&window, strip, true)?;
     let site_proxy = event_loop.create_proxy();
     let navigation = event_loop.create_proxy();
     let content = WebViewBuilder::new_with_web_context(&mut context)
-        .with_bounds(body)
         .with_background_color((10, 10, 12, 255))
-        .with_browser_accelerator_keys(false)
         .with_devtools(false)
         .with_url(HOME)
         .with_navigation_handler(move |url| {
@@ -264,15 +314,21 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         })
         .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
         .with_initialization_script(SHORTCUTS)
+        .with_initialization_script(include_str!("../web/story.js"))
         .with_initialization_script(include_str!("../web/watch.js"))
         .with_initialization_script(include_str!("../web/subtitles.js"))
         .with_ipc_handler(move |req| {
             if let Some(msg) = parse_site(&req.uri().to_string(), req.body()) {
                 let _ = site_proxy.send_event(Message::Site(msg));
             }
-        })
-        .build_as_child(&window)?;
+        });
+    #[cfg(target_os = "linux")]
+    let content = content.with_initialization_script(include_str!("../web/media.js"));
+    let content = platform::attach(&window, content, false)?;
+    let storage = platform::storage_dir(&data);
     let mut app = Shell {
+        downloads: crate::downloads::Downloads::new(storage, event_loop.create_proxy()),
+        local: None,
         strip,
         content,
         window,
@@ -283,7 +339,20 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         discord,
         expires: None,
     };
+    app.layout();
+    let mut poll_player = None;
     event_loop.run(move |event, _, flow| {
+        if poll_player.is_some_and(|deadline| deadline <= Instant::now()) {
+            poll_player = None;
+            if let Some(child) = app.local.as_mut()
+                && let Ok(Some(status)) = child.try_wait()
+            {
+                app.local = None;
+                if !status.success() {
+                    app.player_error();
+                }
+            }
+        }
         if app.expires.is_some_and(|t| t <= Instant::now()) {
             app.clear();
         }
@@ -293,6 +362,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 ..
             } => {
                 app.clear();
+                app.downloads.cancel();
+                app.stop_local();
                 drop(app.discord.take());
                 *flow = ControlFlow::Exit;
                 return;
@@ -301,13 +372,51 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 event: WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. },
                 ..
             } => app.layout(),
-            Event::UserEvent(Message::Panel(command)) => app.panel(command),
-            Event::UserEvent(Message::Site(event)) => app.site(event),
-            Event::UserEvent(Message::Navigating) => app.clear(),
+            Event::UserEvent(Message::Download(message, done)) => {
+                if done {
+                    app.downloads.done()
+                }
+                app.show_downloads(&message);
+            }
+            Event::UserEvent(Message::Panel(command)) => {
+                if matches!(command, Control::Ready)
+                    && let Some(start) = panel_start.take()
+                {
+                    eprintln!("toolbar_ready_ms={}", start.elapsed().as_millis());
+                }
+                app.panel(command);
+            }
+            #[cfg(target_os = "linux")]
+            Event::UserEvent(Message::Site(SiteEvent::Media { playing })) => {
+                media.status(Some(playing))
+            }
+            #[cfg(target_os = "linux")]
+            Event::UserEvent(Message::Media(script)) => {
+                let _ = app.content.evaluate_script(script);
+            }
+            Event::UserEvent(Message::Site(event)) => {
+                if matches!(event, SiteEvent::Ready)
+                    && let Some(start) = site_start.take()
+                {
+                    eprintln!("site_ready_ms={}", start.elapsed().as_millis());
+                }
+                app.site(event);
+            }
+            Event::UserEvent(Message::Navigating) => {
+                #[cfg(target_os = "linux")]
+                media.status(None);
+                app.clear();
+            }
             _ => {}
         }
-        *flow = app
-            .expires
-            .map_or(ControlFlow::Wait, ControlFlow::WaitUntil);
+        let mut deadline = app.expires;
+        if app.local.is_some() {
+            // Keep one deadline even during mouse movement and WebView updates.
+            let next = *poll_player.get_or_insert_with(|| Instant::now() + Duration::from_secs(1));
+            deadline = Some(deadline.map_or(next, |t| t.min(next)));
+        } else {
+            poll_player = None;
+        }
+        *flow = deadline.map_or(ControlFlow::Wait, ControlFlow::WaitUntil);
     })
 }

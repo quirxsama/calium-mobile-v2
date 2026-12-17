@@ -43,12 +43,15 @@ test("Calium PC subtitle availability", { skip: chromium ? false : "Install Play
     queries.push(url.href);
     if (url.pathname.startsWith("/api/anizium/anime/")) {
       const id = url.pathname.split("/").pop();
+      const tr = url.searchParams.get("language") === "tr";
+      const seasons = [
+        { number: 1, episodes: [{ number: 1, name: null, ID: "31" }] },
+        { number: 2, episodes: [{ number: 3, name: tr ? "Yeni" : "<b>New</b>", ID: "32",
+          overview: tr ? "Bölüm özeti" : "An <i>unexpected</i> return" }] },
+      ];
       return route.fulfill({ json: { success: true, data: {
         ID: id, imdb_id: id === "5" ? null : "tt2560140", type: id === "6" ? "movie" : "series",
-        seasons: [
-          { number: 1, episodes: [{ number: 1, name: "First", ID: "31" }] },
-          { number: 2, episodes: [{ number: 3, name: "<b>New</b>", ID: "32" }] },
-        ],
+        seasons: tr ? seasons.reverse() : seasons,
       } } });
     }
     if (url.pathname.endsWith("/episode")) {
@@ -86,7 +89,10 @@ test("Calium PC subtitle availability", { skip: chromium ? false : "Install Play
   assert.ok(queries.includes(root + "/api/anizium/episode?animeId=9&season=2&episode=3"));
   assert.ok(queries.includes("https://opensubtitles-v3.strem.io/subtitles/series/tt2560140%3A2%3A3.json"));
   assert.equal(await panel.locator("select").inputValue(), "1");
-  assert.equal(await panel.locator("b").count(), 0);
+  const detail = panel.locator(".episode");
+  assert.equal(await panel.locator("b,i").count(), 0);
+  assert.equal(await detail.locator("strong").textContent(), "S2 E3  ·  <b>New</b>");
+  assert.equal(await detail.locator("p").textContent(), "An <i>unexpected</i> return");
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
   await open.getByRole("button").click();
   await open.getByText("French").waitFor();
@@ -98,6 +104,7 @@ test("Calium PC subtitle availability", { skip: chromium ? false : "Install Play
   await page.evaluate(() => { document.querySelector("a").href = "/izle/9/31"; });
   await page.waitForFunction(() => document.querySelector("section").shadowRoot.querySelector("select").value === "0");
   await panel.locator(".row").first().getByText("Turkish").waitFor();
+  assert.equal(await detail.textContent(), "S1 E1");
   const previous = queries.length;
   await panel.locator("select").selectOption("1");
   await panel.locator(".row").first().getByText("Turkish").waitFor();
@@ -112,13 +119,25 @@ test("Calium PC subtitle availability", { skip: chromium ? false : "Install Play
   await open.getByText("English (2)").waitFor();
   assert.ok(queries.at(-1).endsWith("tt2560140%3A2%3A3.json"));
 
+  // A manual episode choice survives a locale change, even when the season order changes.
+  await page.evaluate(() => { document.documentElement.lang = "tr-TR"; });
+  await detail.getByText("Bölüm özeti").waitFor();
+  assert.match(await detail.innerText(), /S2 B3.*Yeni/);
+  assert.doesNotMatch(await detail.innerText(), /unexpected/);
+  assert.equal(await panel.locator("select").inputValue(), "0");
+  assert.ok(queries.includes(root + "/api/anizium/anime/9?externalIds=1&language=tr"));
+  await page.evaluate(() => { document.documentElement.lang = "EN-us"; });
+  await detail.getByText("An <i>unexpected</i> return").waitFor();
+  assert.equal(await panel.locator("select").inputValue(), "1");
   await navigate("5");
   await open.getByText("IMDb ID unavailable").waitFor();
+  assert.equal(await detail.textContent(), "S1 E1");
   await page.evaluate(() => { document.documentElement.lang = "tr"; });
   await open.getByText("IMDb kimliği bulunamadı").waitFor();
   await navigate("6");
   await open.getByText("İngilizce (2)").waitFor();
   assert.equal(await panel.locator("select").count(), 0);
+  assert.equal(await detail.textContent(), "");
   assert.ok(queries.includes("https://opensubtitles-v3.strem.io/subtitles/movie/tt2560140.json"));
   await page.evaluate(() => history.pushState(null, "", "/"));
   await panel.waitFor({ state: "detached" });
