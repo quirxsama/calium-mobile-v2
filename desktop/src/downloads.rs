@@ -15,12 +15,8 @@ use url::Url;
 
 const MAX: u64 = 32 << 30;
 
-pub const SOURCE: &str = r#"(() => {
- if(location.origin !== 'https://calium.fun' || !/^\/izle\/[^/]+\/[^/]+\/?$/.test(location.pathname)) return null;
- const video = document.querySelector('.watch-page-shell .anizium-player video');
- if (!video || !video.readyState || video.error) return null;
- return [location.pathname, video.currentSrc];
-})()"#;
+pub const SOURCE: &str =
+    r#"location.origin === 'https://calium.fun' ? window.caliumDownloadSource?.() : null"#;
 
 fn source(raw: &str) -> Option<(String, Url)> {
     let [route, link]: [String; 2] = serde_json::from_str(raw).ok()?;

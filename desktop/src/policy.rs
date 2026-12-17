@@ -74,10 +74,7 @@ pub enum Control {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
 pub enum SiteEvent {
-    #[cfg(target_os = "linux")]
-    Media {
-        playing: bool,
-    },
+    Media { playing: Option<bool> },
     Ready,
     Playing(Playback),
     Clear,

@@ -228,8 +228,11 @@ impl Shell {
 
     fn site(&mut self, event: SiteEvent) {
         match event {
-            #[cfg(target_os = "linux")]
-            SiteEvent::Media { .. } => {}
+            SiteEvent::Media { playing } => {
+                if playing == Some(true) {
+                    self.stop_local()
+                }
+            }
             SiteEvent::Ready => self.configure_site(),
             SiteEvent::Settings => {
                 self.fullscreen(false);
@@ -322,7 +325,6 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 let _ = site_proxy.send_event(Message::Site(msg));
             }
         });
-    #[cfg(target_os = "linux")]
     let content = content.with_initialization_script(include_str!("../web/media.js"));
     let content = platform::attach(&window, content, false)?;
     let storage = platform::storage_dir(&data);
@@ -374,9 +376,15 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             } => app.layout(),
             Event::UserEvent(Message::Download(message, done)) => {
                 if done {
-                    app.downloads.done()
+                    app.downloads.done();
+                    app.show_downloads(&message);
+                } else {
+                    // Keep selection and keyboard focus stable during a transfer.
+                    let message = serde_json::json!(message);
+                    let _ = app
+                        .strip
+                        .evaluate_script(&format!("window.caliumProgress({message})"));
                 }
-                app.show_downloads(&message);
             }
             Event::UserEvent(Message::Panel(command)) => {
                 if matches!(command, Control::Ready)
@@ -388,7 +396,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             #[cfg(target_os = "linux")]
             Event::UserEvent(Message::Site(SiteEvent::Media { playing })) => {
-                media.status(Some(playing))
+                media.status(playing);
+                app.site(SiteEvent::Media { playing });
             }
             #[cfg(target_os = "linux")]
             Event::UserEvent(Message::Media(script)) => {

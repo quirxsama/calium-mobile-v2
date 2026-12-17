@@ -171,10 +171,11 @@ footer button { padding: 0 16px; height: 34px }
   get('hide').onclick = closeDownloads;
   get('fetch').onclick = () => send('download');
   get('abort').onclick = () => send('cancel');
+  window.caliumProgress = message => { get('status').textContent = message; };
   window.caliumDownloads = ({keys,busy,message}) => {
     get('fetch').hidden = busy;
     get('abort').hidden = !busy;
-    get('status').textContent = message;
+    window.caliumProgress(message);
     const files = get('files');
     if (files.dataset.keys === JSON.stringify(keys)) return;
     files.dataset.keys = JSON.stringify(keys);

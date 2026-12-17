@@ -75,6 +75,10 @@ test("settings remain local, emit only booleans and fit both desktop heights", {
   await page.locator("#fetch").click();
   assert.deepEqual(await last(), {action:"download"});
   await page.evaluate(() => window.caliumDownloads({keys:["23_42"],busy:true,message:"4 MiB"}));
+  await page.locator("#abort").focus();
+  await page.evaluate(() => window.caliumProgress("8 MiB"));
+  assert.equal(await page.locator("#status").textContent(), "8 MiB");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "abort");
   await page.locator("#abort").click();
   assert.deepEqual(await last(), {action:"cancel"});
   await page.locator("#files button").first().click();
