@@ -28,10 +28,12 @@ Dokunma hedeflerinde en az 48 dp alan bırak. Altyazı kartında yerleşik ve to
 - Beyaz odak çizgisinin altındaki koyu dış çizgi parlak afişlerde görünürlüğü korur. Yükleme, boş liste ve hata durumlarında da kumandayla ulaşılabilen bir hedef bulunsun.
 - Uzun bölüm başlıklarını, Türkçe ve sağdan sola dilleri, 720p ve 1080p ekranları kumandayla gözden geçir. Sırf odak geldiği için video başlatma.
 
-## Windows PC
+## Windows ve Linux PC
 
 [Masaüstü tasarımı](desktop/DESIGN.md) pencere düzenini ve Discord paylaşımını tanımlar. Kullanıcı, web hesabından bağımsız masaüstü tercihlerini açıkça görebilmeli. Bir yerel uygulamanın çalışmaması oynatmayı kesmemeli.
 
 ## İlk sürüm için kontrol
 
 Boş ve dolu kütüphane, oturum açma, bir filme başlama, sezon değiştirme, tam ekrandan çıkma, ağ kesintisi ve ayarların yeniden açılışta korunmasını dene. Otomatik testten ayrı olarak çalışılan cihazı ve elle denenmeyen akışları kaydet.
+
+TV detayında oynat ve ikincil eylemler etiketleriyle aynı yatay sırada yer alır. Kütüphane ve aramada seçili kart kaydırma sonrasında da görünür olmalı. PC'de İndirmeler paneli ağ kesildiğinde de yerel dosyalara erişim sağlar. Silme için ikinci bir onay gerekir.

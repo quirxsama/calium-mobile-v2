@@ -1,6 +1,6 @@
 # Calium geliştirme rehberi
 
-Bu depo Calium Mobile, Android TV ve Windows PC istemcilerini içerir. Kullanıcıya görünen marka Calium. Paket kimliklerinde ve kaynak yollarında kalan Nuvio adlarını değiştirirken mevcut kurulumların güncellenebilmesini ve saklanan ayarları kontrol et.
+Bu depo Calium Mobile, Android TV ve Windows/Linux PC istemcilerini içerir. Kullanıcıya görünen marka Calium. Paket kimliklerinde ve kaynak yollarında kalan Nuvio adlarını değiştirirken mevcut kurulumların güncellenebilmesini ve saklanan ayarları kontrol et.
 
 ## Çalışma alanları
 
@@ -34,3 +34,5 @@ git diff --check
 Canlı servis kullanan TV önizlemesinin ayrı komutu [TV rehberinde](docs/tv.md). PC doğrulaması için [desktop/README.md](desktop/README.md) içindeki komutları uygula. Test sonuçlarında fiziksel cihaz, emülatör, sahte sunucu ve çapraz derleme ayrımını belirt.
 
 `main` dalına kod gönderildiğinde imzalı mobil sürüm otomatik yayımlanır. Önizlemeleri çalışma dalında tut. Yayın istenirse sürüm kodunu, değişiklik listesini, hedef dalı ve imzayı doğrula. Derlenmiş dosyaları, imza anahtarlarını ve yerel ayarları Git'e ekleme. Dağıtımda [NOTICE](NOTICE) ve [LICENSE](LICENSE) koşullarını ve bağımlılıkların kaynaklarını incele.
+
+Önizlemeler için [mimariyi](ARCHITECTURE.md), [Linux](docs/linux.md) ve [Windows](docs/windows.md) adımlarını izleyin. TV ve mobil APK görevlerini ayrı Gradle çağrılarında çalıştırın. TV sürümünü yalnızca `androidApp/src/tv/version.properties` üzerinden değiştirin. Çıktıları dala eklemeyin.

@@ -122,3 +122,7 @@ distributed Calium binary is this tree plus the pinned upstream tags, submodule 
 checksum-verified build inputs listed in `NOTICE`. Distribution is blocked until the Calium artwork
 provenance is documented and the exact build inputs for the prebuilt native components are
 published.
+
+## TV and desktop previews
+
+The independent android-mobile, android-tv, windows-x64 and linux-x86_64 workflows verify previews on calium/tv-pc. They upload unsigned desktop or debug-signed Android artifacts with SHA256SUMS. They do not tag or publish releases. The existing main release workflow remains separate. Run Android Mobile and TV in separate Gradle invocations because the shared runtime configuration is generated per invocation. See [TV](docs/tv.md), [Windows](docs/windows.md) and [Linux](docs/linux.md).
