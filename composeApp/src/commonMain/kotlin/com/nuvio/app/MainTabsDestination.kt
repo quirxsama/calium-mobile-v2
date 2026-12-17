@@ -1,11 +1,14 @@
 package com.nuvio.app
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import com.nuvio.app.core.ui.LocalCaliumTv
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
@@ -65,6 +68,21 @@ internal fun MainTabsDestination(
     socialTabContent: (@Composable () -> Unit)? = null,
 ) {
     PlatformBackHandler(enabled = rootRouteActive, onBack = onBack)
+
+    if (LocalCaliumTv.current) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            CaliumTvTabs(selectedTab, rootRouteActive && initialHomeReady, state.socialUnreadCount, onTabSelected)
+            AppTabHost(
+                selectedTab = selectedTab,
+                requests = requests,
+                state = state,
+                actions = actions(true),
+                socialContent = socialTabContent,
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            )
+        }
+        return
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isTabletLayout = useTabletFloatingTabBar || maxWidth >= 768.dp

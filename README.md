@@ -5,7 +5,7 @@
 <h1 align="center">Calium</h1>
 
 <p align="center">
-  A media companion for Android and iOS, built with Kotlin Multiplatform and Compose Multiplatform.
+  A media companion for Android and iOS, with previews for Android TV and Windows PC.
 </p>
 
 Calium is an independent, GPL-3.0 fork of [Nuvio Mobile](https://github.com/NuvioMedia/NuvioMobile).
@@ -14,6 +14,10 @@ surfaces, and a Calium-specific release pipeline. Calium is developed and mainta
 
 Calium does not host, bundle, or sell media. It is a client: you connect it to the addons, media
 servers, and accounts you already have, and you are responsible for how you use those sources.
+
+## TV and PC previews
+
+The Android TV layout shares the mobile player, accounts, and catalog. Calium PC uses a Rust host and the system WebView2 runtime on Windows x64, with optional Discord Rich Presence. These are early previews. See the [TV build guide](docs/tv.md), [PC guide](desktop/README.md), [feature verification matrix](docs/platform-parity.md), [design guide](DESIGN.md), and [contributor instructions](AGENTS.md).
 
 ## Status
 

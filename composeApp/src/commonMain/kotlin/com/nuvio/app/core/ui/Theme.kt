@@ -222,7 +222,13 @@ fun NuvioTheme(
             colorScheme = colorScheme,
             typography = NuvioTypography,
         ) {
-            SkeletonAnimationProvider(content = content)
+            if (LocalCaliumTv.current) {
+                CompositionLocalProvider(androidx.compose.foundation.LocalIndication provides CaliumTvFocusIndication) {
+                    SkeletonAnimationProvider(content = content)
+                }
+            } else {
+                SkeletonAnimationProvider(content = content)
+            }
         }
     }
 }

@@ -31,7 +31,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalFocusManager
+import com.nuvio.app.core.ui.LocalCaliumTv
+import com.nuvio.app.core.ui.PlatformBackHandler
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -169,14 +176,43 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     }
     val playbackGesturesEnabled = initialLoadCompleted && errorMessage == null
     val keyFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(keyFocusRequester) {
-        keyFocusRequester.requestFocus()
+    val television = LocalCaliumTv.current
+    val tvFocus = LocalFocusManager.current
+    val tvScope = rememberCoroutineScope()
+    LaunchedEffect(keyFocusRequester, television && controlsVisible) {
+        if (!television || !controlsVisible) keyFocusRequester.requestFocus()
+    }
+    if (television) {
+        PlatformBackHandler(enabled = controlsVisible) {
+            controlsVisible = false
+            keyFocusRequester.requestFocus()
+        }
     }
 
     BindAutoSyncRuntimeEffects() // AutoSync hook
     BindCaliumAudioDefaults()
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    val remote = if (!television) Modifier else Modifier.onPreviewKeyEvent { event ->
+        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        if (controlsVisible) controlsActivityTick++
+        if (playerControlsLocked) {
+            if (event.key == Key.DirectionCenter || event.key == Key.Enter) {
+                unlockPlayerControls()
+                return@onPreviewKeyEvent true
+            }
+            return@onPreviewKeyEvent false
+        }
+        when (event.key) {
+            Key.MediaPlayPause -> togglePlayback()
+            Key.MediaPlay -> setPlaybackPlaying(true)
+            Key.MediaPause -> setPlaybackPlaying(false)
+            Key.MediaRewind -> if (playbackGesturesEnabled) seekBy(-10_000L)
+            Key.MediaFastForward -> if (playbackGesturesEnabled) seekBy(10_000L)
+            else -> return@onPreviewKeyEvent false
+        }
+        true
+    }
+    Box(modifier = Modifier.fillMaxSize().then(remote)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -186,6 +222,15 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 .onKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown || playerControlsLocked) return@onKeyEvent false
                     when {
+                        television && (event.key == Key.DirectionCenter || event.key == Key.Enter) -> togglePlayback()
+                        television && (event.key == Key.DirectionUp || event.key == Key.DirectionDown) -> {
+                            controlsVisible = true
+                            tvScope.launch {
+                                // The HUD buttons only exist after the next composition.
+                                withFrameNanos { }
+                                tvFocus.moveFocus(FocusDirection.Next)
+                            }
+                        }
                         event.key == Key.Spacebar -> togglePlayback()
                         event.key == Key.DirectionLeft && playbackGesturesEnabled -> seekBy(-10_000L)
                         event.key == Key.DirectionRight && playbackGesturesEnabled -> seekBy(10_000L)

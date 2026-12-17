@@ -28,6 +28,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.Download
+import com.nuvio.app.core.ui.LocalCaliumTv
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlaylistPlay
@@ -1126,6 +1128,36 @@ fun HomeScreen(
         }
     }
 
+    if (LocalCaliumTv.current && caliumActive) {
+        val tvShortcuts = caliumShortcuts.toMutableList()
+        if (onDownloadsClick != null) {
+            tvShortcuts += HomeShortcut("downloads", stringResource(Res.string.compose_settings_root_downloads_title),
+                Icons.Rounded.Download, onDownloadsClick)
+        }
+        if (randomPool.isNotEmpty() && onPosterClick != null) {
+            tvShortcuts += HomeShortcut("random", stringResource(Res.string.calium_home_random_action),
+                Icons.Rounded.Casino, { onPosterClick(randomPool.random()) })
+        }
+        CaliumTvHome(
+            modifier = modifier,
+            listState = homeListState,
+            home = homeUiState,
+            shortcuts = tvShortcuts,
+            watching = if (continueWatchingPreferences.isVisible) continueWatchingItems else emptyList(),
+            upcoming = if (continueWatchingPreferences.isVisible) upcomingItems else emptyList(),
+            onResume = onContinueWatchingClick,
+            onResumeLongClick = onContinueWatchingLongPress,
+            onPoster = onPosterClick,
+            onPosterLongClick = onPosterLongClick,
+            onCatalog = onCatalogClick,
+            onRetry = {
+                NetworkStatusRepository.requestRefresh(force = true)
+                HomeRepository.refresh(emptyList(), force = true)
+            },
+        )
+        return
+    }
+
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val homeSectionPadding = homeSectionHorizontalPaddingForWidth(maxWidth.value)
         val posterCardStyle = rememberPosterCardStyleUiState()
@@ -1434,7 +1466,7 @@ fun HomeScreen(
     }
 }
 
-private data class HomeShortcut(
+internal data class HomeShortcut(
     val key: String,
     val label: String,
     val icon: ImageVector,

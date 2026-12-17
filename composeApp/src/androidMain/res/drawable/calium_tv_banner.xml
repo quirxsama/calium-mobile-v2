@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 320 × 180 at xhdpi. Reuse the Calium crescent rather than a mobile launcher alias. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="160dp" android:height="90dp">
+        <shape>
+            <gradient android:angle="0" android:startColor="#42102E" android:endColor="#100A17"/>
+        </shape>
+    </item>
+    <item android:width="94dp" android:height="94dp" android:left="-14dp" android:gravity="left|center_vertical" android:drawable="@drawable/ic_splash_logo"/>
+    <item android:width="92dp" android:height="26dp" android:right="9dp" android:gravity="right|center_vertical">
+        <vector android:width="92dp" android:height="26dp" android:viewportWidth="184" android:viewportHeight="52">
+            <path android:strokeColor="#FFF4F7" android:strokeWidth="5" android:strokeLineJoin="round"
+                android:strokeLineCap="round" android:pathData="M27,13 C-3,-2 -3,55 27,39 M35,42 L48,10 L61,42 M40,31 H56 M72,10 V42 H90 M101,10 V42 M115,10 V30 C115,47 139,47 139,30 V10 M152,42 V10 L166,32 L180,10 V42"/>
+        </vector>
+    </item>
+</layer-list>

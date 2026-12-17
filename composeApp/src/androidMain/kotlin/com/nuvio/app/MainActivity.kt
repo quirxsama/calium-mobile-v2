@@ -6,6 +6,8 @@ import com.nuvio.app.features.audiosync.AudioSyncFallback
 import com.nuvio.app.features.autosync.AutoSyncPreferencesAndroid
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.compose.ui.platform.LocalConfiguration
+import com.nuvio.app.core.ui.CaliumTvWindow
 
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
@@ -154,7 +156,12 @@ open class MainActivity : AppCompatActivity() {
         handleIncomingAppIntent(intent)
 
         setContent {
-            App()
+            val mode = LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK
+            if (mode == Configuration.UI_MODE_TYPE_TELEVISION) {
+                CaliumTvWindow { App() }
+            } else {
+                App()
+            }
         }
     }
 
