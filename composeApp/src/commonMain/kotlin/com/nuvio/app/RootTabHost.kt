@@ -76,6 +76,7 @@ private fun RootTabPane(
     stateHolder: SaveableStateHolder,
     content: @Composable (AppScreenTab) -> Unit,
 ) {
+    val television = com.nuvio.app.core.ui.LocalCaliumTv.current
     val lifecycleOwner = rememberLifecycleOwner(
         maxLifecycle = if (active) Lifecycle.State.RESUMED else Lifecycle.State.CREATED,
     )
@@ -87,7 +88,8 @@ private fun RootTabPane(
             Box(
                 Modifier.fillMaxSize()
                     .graphicsLayer()
-                    .focusProperties { canFocus = active }
+                    // Forcing canFocus=true turns TV scroll containers into invisible DPAD stops.
+                    .then(if (television && active) Modifier else Modifier.focusProperties { canFocus = active })
                     .pointerInput(active) {
                         if (!active) {
                             awaitPointerEventScope {

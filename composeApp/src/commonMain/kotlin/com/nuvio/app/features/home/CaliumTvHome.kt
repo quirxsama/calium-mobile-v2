@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.Modifier
@@ -45,21 +46,25 @@ internal fun CaliumTvHome(
     onPosterLongClick: ((MetaPreview) -> Unit)?,
     onCatalog: ((HomeCatalogSection) -> Unit)?,
     onRetry: () -> Unit,
+    heroEnabled: Boolean = true,
 ) {
+    val featured = remember(home.heroItems, home.sections, heroEnabled) {
+        tvFeaturedItems(heroEnabled, home.heroItems, home.sections.firstOrNull()?.items.orEmpty())
+    }
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 6.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (home.heroItems.isNotEmpty()) {
+        if (featured.isNotEmpty()) {
             item(key = "tv-featured") {
                 LazyRow(
                     modifier = Modifier.focusRestorer().focusGroup(),
                     contentPadding = PaddingValues(horizontal = tvGutter, vertical = 5.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    items(home.heroItems) { preview ->
+                    items(featured) { preview ->
                         Box(
                             Modifier.width(386.dp).height(166.dp).clip(tvTile)
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
@@ -69,7 +74,7 @@ internal fun CaliumTvHome(
                                 ),
                         ) {
                             AsyncImage(
-                                model = preview.banner ?: preview.poster,
+                                model = preview.banner?.takeIf { it.isNotBlank() } ?: preview.poster,
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize(),
@@ -213,4 +218,18 @@ private fun TvProgressRow(
             }
         }
     }
+}
+
+internal fun tvFeaturedItems(
+    enabled: Boolean,
+    featured: List<MetaPreview>,
+    firstShelf: List<MetaPreview>,
+): List<MetaPreview> {
+    if (!enabled) return emptyList()
+    if (featured.isNotEmpty()) return featured
+    return firstShelf.asSequence()
+        .filter { !it.banner.isNullOrBlank() || !it.poster.isNullOrBlank() }
+        .distinctBy { it.stableKey() }
+        .take(5)
+        .toList()
 }

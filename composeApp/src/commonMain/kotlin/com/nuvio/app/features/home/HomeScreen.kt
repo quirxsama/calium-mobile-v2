@@ -1143,6 +1143,7 @@ fun HomeScreen(
             listState = homeListState,
             home = homeUiState,
             shortcuts = tvShortcuts,
+            heroEnabled = homeSettingsUiState.heroEnabled,
             watching = if (continueWatchingPreferences.isVisible) continueWatchingItems else emptyList(),
             upcoming = if (continueWatchingPreferences.isVisible) upcomingItems else emptyList(),
             onResume = onContinueWatchingClick,

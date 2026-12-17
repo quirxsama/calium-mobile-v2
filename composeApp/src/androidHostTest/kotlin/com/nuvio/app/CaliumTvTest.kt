@@ -3,6 +3,8 @@ package com.nuvio.app
 import android.app.Application
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import com.nuvio.app.features.home.tvFeaturedItems
 import androidx.compose.material3.Text
 import com.nuvio.app.features.player.PlayerOverlayScaffold
 import androidx.compose.material.icons.Icons
@@ -141,6 +143,47 @@ class CaliumTvTest {
             assertEquals(true, selected)
             assertEquals(false, dismissed)
         }
+    }
+
+    @Test
+    fun dpadEntersVisibleCardInsteadOfFocusingTheScrollContainer() {
+        val preview = MetaPreview("calium:7", "series", "Featured")
+        compose.setContent {
+            CaliumTvWindow {
+                NuvioTheme {
+                    Column {
+                        CaliumTvTabs(AppScreenTab.Home, active = true, unread = 0) {}
+                        RootTabHost(selectedTab = AppScreenTab.Home) {
+                            CaliumTvHome(
+                                modifier = Modifier,
+                                listState = rememberLazyListState(),
+                                home = HomeUiState(heroItems = listOf(preview)),
+                                shortcuts = emptyList(),
+                                watching = emptyList(),
+                                upcoming = emptyList(),
+                                onResume = null,
+                                onResumeLongClick = null,
+                                onPoster = {},
+                                onPosterLongClick = null,
+                                onCatalog = null,
+                                onRetry = {},
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Home").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNodeWithText("Featured").assertIsFocused()
+    }
+
+    @Test
+    fun featuredFallbackHonorsDisabledPreferenceAndKeepsTheFirstFiveUniquePosters() {
+        val items = (1..7).map { MetaPreview("calium:$it", "series", "Show $it", poster = "poster-$it") }
+        val shelf = listOf(MetaPreview("calium:0", "series", "No artwork"), items.first()) + items
+        assertEquals(emptyList(), tvFeaturedItems(false, items, shelf))
+        assertEquals(items.take(1), tvFeaturedItems(true, items.take(1), shelf))
+        assertEquals(items.take(5), tvFeaturedItems(true, emptyList(), shelf))
     }
 
     @Test
