@@ -185,7 +185,11 @@ private fun PlayerScreenRuntime.applyCarriedOverSubtitleSelection(
                     useCustomSubtitles = true
                     preferredSubtitleSelectionApplied = true
                     isUserExplicitSubtitleSelection = true
-                    controller.setSubtitleUri(subtitle.url)
+                    if (isCaliumPlayback()) {
+                        attachSelectedAddonSubtitleWithAutoSync(subtitle.url, controller)
+                    } else {
+                        controller.setSubtitleUri(subtitle.url)
+                    }
                     SubtitleCarryOverOutcome.Applied
                 }
                 isLoadingAddonSubtitles -> SubtitleCarryOverOutcome.Pending

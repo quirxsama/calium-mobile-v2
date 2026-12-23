@@ -37,7 +37,7 @@ internal interface AutoSyncMpvAudioFallback {
 
 /**
  * AutoSync for one mpv source (Android libmpv, iOS MPVKit). mpv exposes no embedded subtitle
- * timing while it plays, so only the container's own subtitle index serves as the reference.
+ * timing while it plays. Use the episode's own subtitle file or the container index.
  * The original subtitle shows right away; a confident result replaces it with a copy whose
  * timestamps are rewritten.
  */
@@ -53,6 +53,7 @@ internal class AutoSyncMpvCoordinator(
     private var job: Job? = null
     private var operationToken = 0L
     private var candidates: List<AutoSyncSubtitleCandidate> = emptyList()
+    private var streamReferences: List<AutoSyncSubtitleCandidate> = emptyList()
     private var contentType: String? = null
     private var videoId: String? = null
     private var appliedListener: ((subtitleUrl: String, delayMs: Int) -> Unit)? = null
@@ -75,7 +76,9 @@ internal class AutoSyncMpvCoordinator(
     }
 
     fun setCandidates(value: List<AutoSyncSubtitleCandidate>) {
-        candidates = value.distinctBy { it.url }
+        val (references, alternatives) = value.distinctBy { it.url }.partition { it.isStreamReference }
+        streamReferences = references
+        candidates = alternatives
         audioFallback?.setCandidates(candidates)
     }
 
@@ -130,7 +133,8 @@ internal class AutoSyncMpvCoordinator(
         val subtitleHeaders = getSubtitleHeaders(url)
         val subtitleLanguage = candidates.firstOrNull { it.url == url }?.language
             ?.takeIf { it.isNotBlank() } ?: getPreferredLanguage()
-        EmbeddedSubtitleTimelineLoader.prefetch(scope, sourceUrl, sourceHeaders)
+        val references = streamReferences
+        if (references.isEmpty()) EmbeddedSubtitleTimelineLoader.prefetch(scope, sourceUrl, sourceHeaders)
 
         val fallback = ensureAudioFallback()
         fallback?.arm()
@@ -145,6 +149,7 @@ internal class AutoSyncMpvCoordinator(
                         sourceKey = sourceUrl,
                         sourceHeaders = sourceHeaders,
                         selectedSubtitleUrl = url,
+                        streamReferences = references,
                         selectedSubtitleHeaders = subtitleHeaders,
                         preferredLanguage = subtitleLanguage,
                         alternativeSubtitles = searchScope.alternativeCandidates(candidates),

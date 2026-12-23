@@ -198,6 +198,7 @@ fun CaliumEpisodeSources.toStreamItems(
             url = url,
             language = subtitle.group?.takeIf { it.isNotBlank() } ?: subtitle.name,
             name = subtitle.name.takeIf { it.isNotBlank() },
+            isCaliumBuiltIn = true,
         )
     }
 

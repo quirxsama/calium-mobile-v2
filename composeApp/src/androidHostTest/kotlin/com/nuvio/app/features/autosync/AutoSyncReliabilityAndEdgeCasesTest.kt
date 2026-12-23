@@ -1,6 +1,13 @@
 package com.nuvio.app.features.autosync
 
 import android.app.Application
+import com.nuvio.app.features.caliumcontent.CaliumEpisodeSources
+import com.nuvio.app.features.caliumcontent.CaliumSourceGroup
+import com.nuvio.app.features.caliumcontent.CaliumSourceItem
+import com.nuvio.app.features.caliumcontent.CaliumSubtitle
+import com.nuvio.app.features.caliumcontent.toStreamItems
+import com.nuvio.app.features.player.AddonSubtitle
+import com.nuvio.app.features.player.autoSyncCandidates
 import com.nuvio.app.features.player.SubtitleSyncCue
 import java.io.ByteArrayOutputStream
 import kotlin.math.abs
@@ -30,6 +37,102 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class AutoSyncReliabilityAndEdgeCasesTest {
+
+    @Test
+    fun caliumEpisodeSidecarAlignsExternalTracksWithoutReadingTheVideo() = runBlocking {
+        val dialogue = realisticMovieCues(180, seed = 128)
+        val intro = 8_750L
+        val native = shiftCues(dialogue, intro)
+        val files = mapOf(
+            "/builtin.srt" to buildSrt(native).toByteArray(),
+            "/opensubtitles.srt" to buildSrt(dialogue).toByteArray(),
+            "/late.srt" to buildSrt(shiftCues(native, 2_300L)).toByteArray(),
+            "/already.srt" to buildSrt(native).toByteArray(),
+        )
+        serveFiles(files) { server ->
+            val media = server.url("/episode.m3u8").toString()
+            val builtin = server.url("/builtin.srt").toString()
+            val episode = CaliumEpisodeSources(
+                groups = listOf(CaliumSourceGroup(items = listOf(CaliumSourceItem(link = media)))),
+                subtitles = listOf(CaliumSubtitle(group = "tr", name = "Türkçe", link = builtin)),
+            )
+            val streams = episode.toStreamItems().single().externalSubtitles
+            val cases = listOf(
+                Triple("OpenSubtitles", "/opensubtitles.srt", intro),
+                Triple("OpenSubtitles", "/late.srt", -2_300L),
+                Triple("OpenSubtitles", "/already.srt", 0L),
+            )
+            for ((provider, path, expected) in cases) {
+                val url = server.url(path).toString()
+                val selected = AddonSubtitle(path, url, "en", "English", addonName = provider)
+                val candidates = autoSyncCandidates(listOf(selected), streams)
+                assertEquals(builtin, candidates.single { it.isStreamReference }.url)
+                assertEquals(url, candidates.single { !it.isStreamReference }.url)
+                // An explicit selection has no alternative pool. The Turkish timing
+                // reference must still be available and must never replace the selection.
+                val resolved = AutomaticSubtitleSync.findTimelineRetime(
+                    sourceKey = media,
+                    selectedSubtitleUrl = url,
+                    selectedSubtitleHeaders = emptyMap(),
+                    preferredLanguage = selected.language,
+                    streamReferences = candidates,
+                    allowLiveReference = false,
+                )
+                assertNotNull(provider, resolved)
+                assertEquals(url, resolved!!.subtitleUrl)
+                assertTrue(resolved.timeline.confident)
+                assertEquals(expected.toDouble(), resolved.timeline.alignmentInterceptMs, 100.0)
+                if (expected == 0L) assertTrue(resolved.timeline.maxAlignmentShiftMs() <= 100)
+            }
+            // The reference is cached, and the media playlist was never requested.
+            assertEquals(4, server.requestCount)
+        }
+    }
+
+    @Test
+    fun caliumDoesNotSyncBuiltinAgainstItselfOrUseCommunityTrackAsReference() = runBlocking {
+        val base = realisticMovieCues(150)
+        val files = mapOf(
+            "/builtin.srt" to buildSrt(base).toByteArray(),
+            "/wrong.srt" to buildSrt(realisticMovieCues(170, seed = 964)).toByteArray(),
+        )
+        serveFiles(files) { server ->
+            val media = server.url("/episode.m3u8").toString()
+            val builtin = AutoSyncSubtitleCandidate(
+                server.url("/builtin.srt").toString(), "tr", isStreamReference = true,
+            )
+            val other = AutoSyncSubtitleCandidate(server.url("/wrong.srt").toString(), "en", "OpenSubtitles")
+            assertNull(AutomaticSubtitleSync.findTimelineRetime(
+                media, builtin.url, emptyMap(), preferredLanguage = "tr", streamReferences = listOf(builtin),
+            ))
+            assertEquals(0, server.requestCount)
+            assertNull(AutomaticSubtitleSync.findTimelineRetime(
+                media, other.url, emptyMap(), preferredLanguage = "en", allowLiveReference = false,
+                streamReferences = listOf(other.copy(url = server.url("/fake.srt").toString()), builtin),
+            ))
+            assertEquals(2, server.requestCount)
+        }
+    }
+
+    @Test
+    fun caliumUnavailableSidecarFallsBackToContainerIndex() = runBlocking {
+        val base = realisticMovieCues(150, seed = 35)
+        val mkv = buildMkv(listOf(MkvTrackSpec(
+            3, "S_TEXT/UTF8", "eng", "English",
+            events = shiftCues(base, 5_000L).map { it.startTimeMs to it.endTimeMs - it.startTimeMs },
+        )), dummyClusterBytes = 600 * 1024)
+        serveFiles(mapOf("/backup.mkv" to mkv, "/late.srt" to buildSrt(base).toByteArray())) { server ->
+            val resolved = AutomaticSubtitleSync.findTimelineRetime(
+                server.url("/backup.mkv").toString(), server.url("/late.srt").toString(), emptyMap(),
+                preferredLanguage = "en", allowLiveReference = false,
+                streamReferences = listOf(AutoSyncSubtitleCandidate(
+                    server.url("/missing.srt").toString(), "en", isStreamReference = true,
+                )),
+            )
+            assertNotNull(resolved)
+            assertEquals(5_000.0, resolved!!.timeline.alignmentInterceptMs, 100.0)
+        }
+    }
 
     @Test
     fun activityTimelineWordBoundaryBitOperationsAreExact() {

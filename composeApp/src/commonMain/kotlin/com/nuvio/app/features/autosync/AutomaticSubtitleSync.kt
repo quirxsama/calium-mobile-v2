@@ -225,6 +225,37 @@ internal object AutomaticSubtitleSync {
         return deduplicateReferenceTracks(refs) to deduplicateReferenceTracks(forcedFallbackTracks)
     }
 
+    // Anizium can prepend a slate to the video. Its episode tracks already include that
+    // time, even when the container has no text index. Never infer a delay from cue #1.
+    private suspend fun loadStreamReference(
+        references: List<AutoSyncSubtitleCandidate>,
+        selectedUrl: String,
+        language: String?,
+    ): ReferenceTrack? {
+        if (references.isEmpty()) return null
+        val ordered = references.asSequence()
+            .filter { it.isStreamReference && it.url != selectedUrl && it.url.isNotBlank() }
+            .distinctBy { it.url }
+            .sortedByDescending {
+                !language.isNullOrBlank() && SubtitleLanguageMatching.matchesLanguageCode(it.language, language)
+            }
+            .take(2)
+        for (candidate in ordered) {
+            val loaded = withTimeoutOrNull(3_000L) {
+                loadSelectedSubtitle(candidate.url, candidate.headers, languageHint = candidate.language)
+            } ?: continue
+            val track = ReferenceTrack(
+                key = "calium-episode",
+                language = candidate.language,
+                label = candidate.name,
+                cues = loaded.cues,
+            )
+            val profile = withContext(autoSyncCpuDispatcher) { buildReferenceProfile(track) }
+            if (profile.fullDialogue && profile.spanMs >= MIN_INDEXED_REFERENCE_SPAN_MS) return track
+        }
+        return null
+    }
+
     suspend fun findTimelineRetime(
         sourceKey: String,
         selectedSubtitleUrl: String,
@@ -237,18 +268,20 @@ internal object AutomaticSubtitleSync {
         onNoSubtitleTracks: () -> Unit = {},
         onAnalysisOutcome: ((AutoSyncAnalysisOutcome) -> Unit)? = null,
         sourceHeaders: Map<String, String> = emptyMap(),
-        /** False when the player does not feed [EmbeddedSubtitleCueStore] (libmpv): indexed references only. */
+        /** False when the player does not feed [EmbeddedSubtitleCueStore] (libmpv). */
         allowLiveReference: Boolean = true,
+        streamReferences: List<AutoSyncSubtitleCandidate> = emptyList(),
     ): AutoSyncResolvedTimeline? {
-        Unit
+        if (streamReferences.any { it.isStreamReference && it.url == selectedSubtitleUrl }) return null
         val aggressiveMode = AutoSyncPreferencesRepository.aggressiveMode.value
 
         val result = supervisorScope {
             val indexedTimelineDeferred = async {
-                EmbeddedSubtitleTimelineLoader.load(
-                    sourceUrl = sourceKey,
-                    sourceHeaders = sourceHeaders,
-                )
+                val reference = loadStreamReference(streamReferences, selectedSubtitleUrl, preferredLanguage)
+                val index = if (reference == null) {
+                    EmbeddedSubtitleTimelineLoader.load(sourceUrl = sourceKey, sourceHeaders = sourceHeaders)
+                } else null
+                reference to index
             }
             val selectedSubtitleDeferred = async {
                 val sharedBody = if (selectedSubtitleBodyDeferred != null) {
@@ -369,7 +402,7 @@ internal object AutomaticSubtitleSync {
                 }
             }
 
-            val indexedTimeline = indexedTimelineDeferred.await()
+            val (streamReference, indexedTimeline) = indexedTimelineDeferred.await()
             var selectedResolved = selectedSubtitleDeferred.isCompleted
             var selected =
                 if (selectedResolved) {
@@ -531,7 +564,7 @@ internal object AutomaticSubtitleSync {
                 return@supervisorScope null
             }
 
-            var referenceTracks: List<ReferenceTrack> = emptyList()
+            var referenceTracks: List<ReferenceTrack> = listOfNotNull(streamReference)
             var forcedFallbackTracks: List<ReferenceTrack> = emptyList()
             var referenceActivityCache =
                 mutableMapOf<String, AutoSyncTimelineRetimer.PreparedActivity?>()

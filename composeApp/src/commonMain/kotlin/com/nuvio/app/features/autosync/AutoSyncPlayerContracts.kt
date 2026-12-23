@@ -5,6 +5,7 @@ internal data class AutoSyncSubtitleCandidate(
     val language: String,
     val name: String? = null,
     val headers: Map<String, String> = emptyMap(),
+    val isStreamReference: Boolean = false,
 )
 
 /**

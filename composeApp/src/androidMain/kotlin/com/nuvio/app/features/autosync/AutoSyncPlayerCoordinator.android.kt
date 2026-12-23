@@ -40,6 +40,7 @@ internal class AutoSyncPlayerCoordinator(
     private var selectedBodyJob: Job? = null
     private var operationToken = 0L
     private var candidates: List<AutoSyncSubtitleCandidate> = emptyList()
+    private var streamReferences: List<AutoSyncSubtitleCandidate> = emptyList()
     private var contentType: String? = null
     private var videoId: String? = null
     private var appliedListener: ((subtitleUrl: String, delayMs: Int) -> Unit)? = null
@@ -55,7 +56,9 @@ internal class AutoSyncPlayerCoordinator(
     }
 
     fun setCandidates(value: List<AutoSyncSubtitleCandidate>) {
-        candidates = value.distinctBy { it.url }
+        val (references, alternatives) = value.distinctBy { it.url }.partition { it.isStreamReference }
+        streamReferences = references
+        candidates = alternatives
         audioFallback?.setCandidates(candidates)
     }
 
@@ -147,7 +150,8 @@ internal class AutoSyncPlayerCoordinator(
         }
 
         // Start index requests only once an add-on subtitle actually needs AutoSync.
-        EmbeddedSubtitleTimelineLoader.prefetch(scope, sourceUrl, sourceHeaders)
+        val references = streamReferences
+        if (references.isEmpty()) EmbeddedSubtitleTimelineLoader.prefetch(scope, sourceUrl, sourceHeaders)
         val bodyDeferred = CompletableDeferred<String?>()
         if (!sidecar.startSidecarAddonSubtitle(
                 url = url,
@@ -193,6 +197,7 @@ internal class AutoSyncPlayerCoordinator(
                         sourceKey = sourceUrl,
                         sourceHeaders = sourceHeaders,
                         selectedSubtitleUrl = url,
+                        streamReferences = references,
                         selectedSubtitleHeaders = subtitleHeaders,
                         selectedSubtitleBodyDeferred = bodyDeferred,
                         preferredLanguage = subtitleLanguage,
@@ -295,7 +300,8 @@ internal class AutoSyncPlayerCoordinator(
         attach: (String) -> Unit,
     ) {
         attach(url)
-        EmbeddedSubtitleTimelineLoader.prefetch(scope, sourceUrl, sourceHeaders)
+        val references = streamReferences
+        if (references.isEmpty()) EmbeddedSubtitleTimelineLoader.prefetch(scope, sourceUrl, sourceHeaders)
         fun isAss(candidateUrl: String) =
             PlayerSubtitleUtils.mimeTypeFromUrl(candidateUrl) == MimeTypes.TEXT_SSA
 
@@ -311,6 +317,7 @@ internal class AutoSyncPlayerCoordinator(
                         sourceKey = sourceUrl,
                         sourceHeaders = sourceHeaders,
                         selectedSubtitleUrl = url,
+                        streamReferences = references,
                         selectedSubtitleHeaders = subtitleHeaders,
                         preferredLanguage = subtitleLanguage,
                         alternativeSubtitles = searchScope.alternativeCandidates(pool()),

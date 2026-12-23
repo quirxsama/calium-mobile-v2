@@ -6,25 +6,28 @@ import androidx.compose.runtime.LaunchedEffect
 import com.nuvio.app.features.autosync.AutoSyncPlayerController
 import com.nuvio.app.features.autosync.AutoSyncPreferencesRepository
 import com.nuvio.app.features.autosync.AutoSyncSubtitleCandidate
+import com.nuvio.app.features.streams.StreamSubtitle
 import kotlinx.coroutines.flow.collect
 
-private fun List<AddonSubtitle>.toAutoSyncCandidates(
-    headersByUrl: Map<String, Map<String, String>> = emptyMap(),
-): List<AutoSyncSubtitleCandidate> =
-    map { subtitle ->
+internal fun autoSyncCandidates(
+    addons: List<AddonSubtitle>,
+    streams: List<StreamSubtitle>,
+): List<AutoSyncSubtitleCandidate> {
+    val tracks = streams.associateBy { it.url }
+    return mergeStreamAndAddonSubtitles(addons, streams).map { subtitle ->
+        val stream = tracks[subtitle.url]
         AutoSyncSubtitleCandidate(
             url = subtitle.url,
             language = subtitle.language,
             name = subtitle.addonName?.takeIf { it.isNotBlank() } ?: subtitle.display,
-            headers = headersByUrl[subtitle.url].orEmpty(),
+            headers = stream?.headers.orEmpty(),
+            isStreamReference = stream?.isCaliumBuiltIn == true,
         )
     }
-
-private fun PlayerScreenRuntime.externalSubtitleHeadersByUrl(): Map<String, Map<String, String>> =
-    externalSubtitles.associate { it.url to it.headers.orEmpty() }
+}
 
 private fun PlayerScreenRuntime.currentAutoSyncCandidates(): List<AutoSyncSubtitleCandidate> =
-    addonSubtitles.toAutoSyncCandidates(externalSubtitleHeadersByUrl())
+    autoSyncCandidates(addonSubtitles, externalSubtitles)
 
 internal fun PlayerScreenRuntime.configureAutoSyncController(
     controller: PlayerEngineController,
@@ -83,34 +86,45 @@ internal fun PlayerScreenRuntime.BindAutoSyncRuntimeEffects() {
     }
     LaunchedEffect(playerController, externalSubtitles) {
         val controller = playerController ?: return@LaunchedEffect
-        val headersByUrl = externalSubtitleHeadersByUrl()
         SubtitleRepository.addonSubtitles.collect { repositorySubtitles ->
             controller.setAutoSyncSubtitleCandidates(
-                mergeStreamAndAddonSubtitles(
-                    repositorySubtitles,
-                    externalSubtitles,
-                ).toAutoSyncCandidates(headersByUrl),
+                autoSyncCandidates(repositorySubtitles, externalSubtitles),
             )
         }
     }
 }
 
 /** The user picked an addon subtitle: let AutoSync check it without replacing their choice. */
-internal fun PlayerScreenRuntime.attachSelectedAddonSubtitleWithAutoSync(url: String) {
+internal fun PlayerScreenRuntime.attachSelectedAddonSubtitleWithAutoSync(
+    url: String,
+    controller: PlayerEngineController? = playerController,
+) {
     subtitleAutoSyncState = SubtitleAutoSyncUiState()
-    playerController?.setSubtitleUriWithSelectedAutoSync(url)
+    controller ?: return
+    if (keepOriginalCaliumTiming(url)) {
+        controller.setSubtitleUri(url)
+        return
+    }
+    controller.setAutoSyncSubtitleCandidates(currentAutoSyncCandidates())
+    controller.setSubtitleUriWithSelectedAutoSync(url)
 }
+
+private fun PlayerScreenRuntime.keepOriginalCaliumTiming(url: String): Boolean =
+    externalSubtitles.any { it.isCaliumBuiltIn && it.url == url } ||
+        (isCaliumPlayback() && subtitleDelayMs != 0)
 
 /**
  * The user's own pick for this content: try it first and keep it if it fits; only when it does
  * not, look for another same-language subtitle that does.
  */
 internal fun PlayerScreenRuntime.maybeAutoSyncRestoredSubtitleAtStart(url: String): Boolean {
+    if (keepOriginalCaliumTiming(url)) return false
     val controller = playerController ?: return false
     if (controller !is AutoSyncPlayerController) return false
     if (!AutoSyncPreferencesRepository.claimStartupRun(hashCode(), activePlaybackIdentity)) {
         return false
     }
+    controller.setAutoSyncSubtitleCandidates(currentAutoSyncCandidates())
     controller.setSubtitleUriWithRestoredAutoSync(url)
     return true
 }
@@ -118,7 +132,7 @@ internal fun PlayerScreenRuntime.maybeAutoSyncRestoredSubtitleAtStart(url: Strin
 internal fun PlayerScreenRuntime.maybeAutoSyncPreferredSubtitleAtStart(
     subtitle: AddonSubtitle,
 ): Boolean {
-    if (isUserExplicitSubtitleSelection) return false
+    if (isUserExplicitSubtitleSelection || keepOriginalCaliumTiming(subtitle.url)) return false
     val preferredLanguage =
         normalizeLanguageCode(playerSettingsUiState.preferredSubtitleLanguage) ?: return false
     if (
@@ -134,6 +148,7 @@ internal fun PlayerScreenRuntime.maybeAutoSyncPreferredSubtitleAtStart(
     if (!AutoSyncPreferencesRepository.claimStartupRun(hashCode(), activePlaybackIdentity)) {
         return false
     }
+    controller.setAutoSyncSubtitleCandidates(currentAutoSyncCandidates())
     controller.setSubtitleUriWithAutoSync(subtitle.url)
     return true
 }

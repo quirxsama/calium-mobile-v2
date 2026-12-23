@@ -9,7 +9,9 @@ data class StreamSubtitle(
     val url: String,
     val language: String,
     val name: String? = null,
-    val headers: Map<String, String>? = null
+    val headers: Map<String, String>? = null,
+    // Only tracks supplied by the Calium episode response share the stream's time origin.
+    val isCaliumBuiltIn: Boolean = false,
 )
 
 data class StreamItem(
